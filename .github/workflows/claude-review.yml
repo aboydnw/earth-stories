@@ -36,9 +36,26 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
           persist-credentials: false
           fetch-depth: 1
-      - uses: anthropics/claude-code-action@4d75e5f390ee76b2e09c1980ecc99ff3a2e088c8 # v1.0.275
+      # Claude Code's GitHub Action markers currently cause first-party OAuth
+      # requests to be rejected before a review starts. Keep the CLI version
+      # explicit and remove only those markers in a small launcher wrapper.
+      # Remove this workaround when the upstream action fixes the regression.
+      - name: Install Claude Code review CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://claude.ai/install.sh | bash -s -- 2.1.337
+          cat > "${RUNNER_TEMP}/claude-review-cli" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          unset CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_ACTION
+          exec "${HOME}/.local/bin/claude" "$@"
+          EOF
+          chmod +x "${RUNNER_TEMP}/claude-review-cli"
+      - uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1 (2026-12-04)
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          path_to_claude_code_executable: ${{ runner.temp }}/claude-review-cli
           # Explicit prompt + no tracking selects agent mode: tag mode checks out PR head.
           track_progress: false
           # Scope GitHub access to this job: no repository-content writes or App token.
