@@ -8,6 +8,7 @@ import {
   TextInput,
 } from "@earth-stories/ui";
 import { prepareArtworkImage } from "./api";
+import { normalizeArtworkFile } from "./artwork-file";
 export function SuppliedArtworkFields({
   references,
   onChange,
@@ -65,13 +66,7 @@ export function SuppliedArtworkFields({
           throw new Error(`${file.name} exceeds 20 MiB.`);
         if (!/\.(png|jpe?g|webp)$/i.test(file.name))
           throw new Error("Use PNG, JPEG or WebP artwork.");
-        const data = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () =>
-            resolve(String(reader.result).split(",")[1] ?? "");
-          reader.onerror = () => reject(new Error("Could not read artwork."));
-          reader.readAsDataURL(file);
-        });
+        const data = await normalizeArtworkFile(file);
         const image = await prepareArtworkImage(data);
         if (
           Math.min(image.width, image.height) < 100 ||
