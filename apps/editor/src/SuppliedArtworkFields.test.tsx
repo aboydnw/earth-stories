@@ -13,7 +13,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { ReferenceInput } from "@earth-stories/story-schema";
 import { SuppliedArtworkFields } from "./SuppliedArtworkFields";
 import * as api from "./api";
+import * as artworkFile from "./artwork-file";
 vi.mock("./api", () => ({ prepareArtworkImage: vi.fn() }));
+vi.mock("./artwork-file", () => ({ normalizeArtworkFile: vi.fn() }));
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -63,6 +65,37 @@ it("uploads actual illustration for generation, supports prepared layers, and re
   expect(api.prepareArtworkImage).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByText("Remove illustration"));
   expect(values).toEqual([]);
+});
+
+it("normalizes a selected raster before sending it to the local service", async () => {
+  vi.mocked(artworkFile.normalizeArtworkFile).mockResolvedValue("canonical");
+  vi.mocked(api.prepareArtworkImage).mockResolvedValue({
+    data: "canonical",
+    thumbnail: "canonical",
+    width: 800,
+    height: 600,
+    hasTransparency: false,
+  });
+  const onChange = vi.fn();
+  const file = new File(["source"], "ice.png", { type: "image/png" });
+  render(
+    <EarthStoriesProvider>
+      <SuppliedArtworkFields
+        references={[]}
+        onChange={onChange}
+        disabled={false}
+        onBusy={() => {}}
+      />
+    </EarthStoriesProvider>,
+  );
+
+  fireEvent.change(screen.getByLabelText("Original illustration"), {
+    target: { files: [file] },
+  });
+
+  await waitFor(() => expect(onChange).toHaveBeenCalledOnce());
+  expect(artworkFile.normalizeArtworkFile).toHaveBeenCalledWith(file);
+  expect(api.prepareArtworkImage).toHaveBeenCalledWith("canonical");
 });
 
 it("preserves reference edits made while artwork preparation is pending", async () => {
