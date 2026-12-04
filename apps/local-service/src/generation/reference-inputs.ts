@@ -25,8 +25,32 @@ function rasterType(bytes: Uint8Array): string | null {
     return "image/webp";
   return null;
 }
+
+function pngDecodingCopy(bytes: Buffer): Buffer {
+  // Content credentials can contain SVG thumbnails. The native decoder sniffs
+  // those as SVG even when the file has a valid PNG signature. Omit only caBX
+  // metadata from the decoding copy; retain pixel, palette, and alpha chunks.
+  const output = Buffer.allocUnsafe(bytes.length);
+  let written = bytes.copy(output, 0, 0, 8);
+  let offset = 8;
+  while (offset + 12 <= bytes.length) {
+    const length = bytes.readUInt32BE(offset);
+    const end = offset + 12 + length;
+    if (end > bytes.length) break;
+    const type = bytes.toString("latin1", offset + 4, offset + 8);
+    if (type !== "caBX") written += bytes.copy(output, written, offset, end);
+    if (type === "IEND") {
+      if (length !== 0) break;
+      return output.subarray(0, written);
+    }
+    offset = end;
+  }
+  throw new Error("This PNG image is incomplete or malformed.");
+}
+
 export async function normalizeRaster(bytes: Uint8Array): Promise<Buffer> {
-  if (bytes.byteLength > MAX || !rasterType(bytes))
+  const type = bytes.byteLength <= MAX ? rasterType(bytes) : null;
+  if (!type)
     throw new Error("Use a PNG, JPEG, or WebP image smaller than 20 MiB.");
   const { imageSize } = await import("image-size");
   const size = imageSize(bytes);
@@ -41,7 +65,10 @@ export async function normalizeRaster(bytes: Uint8Array): Promise<Buffer> {
       "Images must contain at most 16 million pixels with neither edge above 8192 pixels.",
     );
   const { loadImage, createCanvas } = await import("@napi-rs/canvas");
-  const image = await loadImage(Buffer.from(bytes));
+  const buffer = Buffer.from(bytes);
+  const image = await loadImage(
+    type === "image/png" ? pngDecodingCopy(buffer) : buffer,
+  );
   if (image.width !== size.width || image.height !== size.height)
     throw new Error("Image dimensions failed validation.");
   const canvas = createCanvas(size.width, size.height);

@@ -129,3 +129,89 @@ it("extracts PDF text and rejects PDFs without extractable text", async () => {
     ),
   ).rejects.toThrow("no extractable text");
 });
+
+// Content credentials may embed an SVG thumbnail in a valid PNG's caBX chunk.
+// Use synthetic metadata: the reporter's artwork is not a test fixture.
+function withContentCredentials(png: Buffer): Buffer {
+  const payload = Buffer.from(
+    'image/svg+xml\0<svg xmlns="http://www.w3.org/2000/svg"/>',
+  );
+  const chunk = Buffer.alloc(payload.length + 12);
+  chunk.writeUInt32BE(payload.length);
+  chunk.write("caBX", 4);
+  payload.copy(chunk, 8);
+  let crc = 0xffffffff;
+  for (const byte of chunk.subarray(4, -4)) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++)
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  chunk.writeUInt32BE((crc ^ 0xffffffff) >>> 0, chunk.length - 4);
+  return Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]);
+}
+
+it("decodes PNG references and artwork with embedded SVG content credentials", async () => {
+  const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+  const { prepareArtworkImage } = await import("./artwork.js");
+  const canvas = createCanvas(2, 2);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ff0000";
+  ctx.fillRect(0, 0, 1, 1);
+  const bytes = withContentCredentials(await canvas.encode("png"));
+  const refs = await prepareReferences(
+    [
+      {
+        kind: "upload",
+        name: "art.png",
+        classification: "visual-style",
+        mediaType: "image/png",
+        data: bytes.toString("base64"),
+      },
+    ],
+    new AbortController().signal,
+  );
+  const normalized = Buffer.from(refs[0]!.image!.split(",")[1]!, "base64");
+  const image = await loadImage(normalized);
+  expect([image.width, image.height]).toEqual([2, 2]);
+  ctx.clearRect(0, 0, 2, 2);
+  ctx.drawImage(image, 0, 0);
+  expect([...ctx.getImageData(0, 0, 1, 1).data]).toEqual([255, 0, 0, 255]);
+  expect([...ctx.getImageData(1, 1, 1, 1).data]).toEqual([0, 0, 0, 0]);
+  expect(await prepareArtworkImage(bytes.toString("base64"))).toMatchObject({
+    width: 2,
+    height: 2,
+    hasTransparency: true,
+  });
+});
+
+it("rejects truncated PNG chunks and invalid metadata lengths", async () => {
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const png = withContentCredentials(await createCanvas(2, 2).encode("png"));
+  const invalidLength = Buffer.from(png);
+  invalidLength.writeUInt32BE(0xffffffff, 33);
+  const invalidEnd = Buffer.from(png);
+  invalidEnd.writeUInt32BE(1, png.length - 12);
+  for (const bytes of [
+    png.subarray(0, 37),
+    png.subarray(0, 50),
+    png.subarray(0, -12),
+    png.subarray(0, -1),
+    invalidLength,
+    invalidEnd,
+  ]) {
+    await expect(normalizeRaster(bytes)).rejects.toThrow(
+      "incomplete or malformed",
+    );
+  }
+});
+
+it.each(["jpeg", "webp"] as const)(
+  "still normalizes %s images",
+  async (format) => {
+    const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+    const image = await loadImage(
+      await normalizeRaster(await createCanvas(2, 2).encode(format)),
+    );
+    expect([image.width, image.height]).toEqual([2, 2]);
+  },
+);
