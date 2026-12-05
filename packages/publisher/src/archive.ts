@@ -1,8 +1,10 @@
+import { resolveProjectArtwork } from "./artworkResolution.js";
 import { staticScene } from "./staticScene.js";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import {
   parseCsv,
+  parseStoryProject,
   type PublicationAsset,
   type PublicationManifest,
   type StoryProject,
@@ -205,12 +207,13 @@ function chartSvg(
 }
 
 export async function buildArchivalHtml({
-  project,
+  project: authored,
   manifest,
   projectDirectory,
   mapSnapshots = {},
   exportedAt = new Date().toISOString(),
 }: ArchivalOptions): Promise<string> {
+  const project = resolveProjectArtwork(parseStoryProject(authored));
   const sources = new Map(project.sources.map((source) => [source.id, source]));
   const assets = new Map(manifest.assets.map((asset) => [asset.id, asset]));
   const chapterProvenance = (ids: Array<string | null | undefined>) =>

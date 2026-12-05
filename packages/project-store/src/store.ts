@@ -8,6 +8,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import {
   copyFile,
   lstat,
+  link,
   mkdir,
   open,
   readFile,
@@ -566,12 +567,47 @@ export class ProjectStore {
       if ("unchanged" in result) return result.unchanged;
       const project = result;
       if (createBackup) {
+        const privateDirectory = join(projectDirectory, ".earth-stories");
+        await mkdir(privateDirectory, { recursive: true });
+        if ((await lstat(privateDirectory)).isSymbolicLink())
+          throw new Error(
+            "Project history directory cannot be a symbolic link.",
+          );
+        const previous = await readFile(storyPath, "utf8");
+        if (JSON.parse(previous).schema !== "earth-stories/project/v4") {
+          const preserved = join(privateDirectory, "pre-v4-story.json");
+          const existing = await lstat(preserved).catch(
+            (error: NodeJS.ErrnoException) => {
+              if (error.code === "ENOENT") return null;
+              throw error;
+            },
+          );
+          if (existing && (!existing.isFile() || existing.isSymbolicLink()))
+            throw new Error("Invalid pre-migration backup.");
+          if (!existing) {
+            const temporaryBackup = `${preserved}.${randomUUID()}.tmp`;
+            try {
+              const file = await open(temporaryBackup, "wx", 0o600);
+              try {
+                await file.writeFile(previous);
+                await file.sync();
+              } finally {
+                await file.close();
+              }
+              await link(temporaryBackup, preserved);
+            } finally {
+              await unlink(temporaryBackup).catch(() => undefined);
+            }
+          }
+        }
         const backupDirectory = join(
           projectDirectory,
           ".earth-stories",
           "backups",
         );
         await mkdir(backupDirectory, { recursive: true });
+        if ((await lstat(backupDirectory)).isSymbolicLink())
+          throw new Error("Backup directory cannot be a symbolic link.");
         const stamp = new Date().toISOString().replace(/[:.]/g, "-");
         await copyFile(storyPath, join(backupDirectory, `${stamp}.json`));
         const backups = (await readdir(backupDirectory))

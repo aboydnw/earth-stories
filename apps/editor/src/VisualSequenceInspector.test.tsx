@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { EarthStoriesProvider } from "@earth-stories/ui";
 import { VisualSequenceInspector } from "./VisualSequenceInspector";
 import {
-  glacierSequence,
+  glacierArtworkPlacement as glacierSequence,
   visualFixtureChapters,
 } from "./visualSequenceFixtures";
 afterEach(cleanup);

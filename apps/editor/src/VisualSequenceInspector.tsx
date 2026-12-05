@@ -1,7 +1,6 @@
-import { ArtworkLayerEditor } from "./ArtworkLayerEditor";
 import { useEffect, useState } from "react";
 import type {
-  VisualSequence,
+  ArtworkSequence,
   ProjectChapter,
 } from "@earth-stories/story-schema";
 import {
@@ -18,9 +17,9 @@ export function VisualSequenceInspector({
   onRemove,
   onInspect,
 }: {
-  sequence: VisualSequence;
+  sequence: ArtworkSequence;
   chapters: ProjectChapter[];
-  onChange: (next: VisualSequence) => void;
+  onChange: (next: ArtworkSequence) => void;
   onRemove: () => void;
   onInspect: (id: string) => void;
 }) {
@@ -65,32 +64,6 @@ export function VisualSequenceInspector({
             step.chapterId}
         </ActionButton>
       ))}
-      {(
-        [
-          ["motionStrength", "Motion strength"],
-          ["staticProgress", "Still frame"],
-        ] as const
-      ).map(([key, label]) => (
-        <FormField key={key} label={label}>
-          <TextInput
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={sequence.scene[key]}
-            onChange={(e) =>
-              onChange({
-                ...sequence,
-                scene: { ...sequence.scene, [key]: Number(e.target.value) },
-              })
-            }
-          />
-        </FormField>
-      ))}
-      <ArtworkLayerEditor
-        scene={sequence.scene}
-        onChange={(scene) => onChange({ ...sequence, scene })}
-      />
       <ActionButton onClick={onRemove}>Remove visual scene</ActionButton>
     </InspectorSection>
   );

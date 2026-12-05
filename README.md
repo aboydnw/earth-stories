@@ -324,3 +324,19 @@ brief. Applying checks for concurrent story changes and saves atomically; a fail
 apply can leave unreferenced artwork files but cannot partially change the story.
 Removing an applied generation record does not remove its story assets. You remain
 in control of publishing.
+
+### Editable artwork
+
+Select an illustration or continuous scene directly in the canvas to edit the
+artwork you see. The Artwork inspector supports named objects and groups,
+visibility, locks, position, size, stacking, explicit motion replacement, and
+artwork undo/redo. Its motion preview does not change the saved story. Reuse a
+scene deliberately across placements, or **Make a copy here** for independent
+editing. A supplied image remains an image object; it is not automatically split
+into layers.
+
+Editable projects now use v4 with an artwork scene registry. Existing v1–v3
+projects open compatibly; the first save preserves the original file separately
+from rolling backups. Older applications cannot edit v4. Reader publications
+remain v3 and use the same renderer as editor previews. See
+[local project compatibility](docs/local-projects.md#editable-artwork-and-older-projects).

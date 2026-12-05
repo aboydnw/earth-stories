@@ -158,3 +158,33 @@ the Data workspace while readable datasets remain usable. Upload failures clean
 up their staging directories; abrupt process termination can leave `.pending-*`
 files. Automatic reclamation is not enabled because it must distinguish abandoned
 uploads from active writers before deleting data.
+
+## Editable artwork and older projects
+
+The current editable format is `earth-stories/project/v4`. Artwork lives in a
+project-level `artworkScenes` registry; illustrated chapters, continuous scenes,
+and companion artwork refer to scenes by stable `sceneId`. Scene names, named
+objects, groups, visibility, locks, and recorded origins belong to the editable
+project. Chapters retain their own narrative, image description, and caption.
+
+Versions 1–3 are read compatibly. Each old embedded scene becomes its own registry
+entry; migration does not combine apparently similar artwork or discard an
+illustration underneath a continuous scene. Reading alone does not rewrite the
+file. The first save keeps the original bytes in
+`.earth-stories/pre-v4-story.json`, outside the rolling backup retention, and saves
+v4 atomically. Later saves never overwrite that pre-migration copy. Older
+applications cannot edit v4 projects; use a separate copy of the preserved old
+file if returning to an older application.
+
+A reused scene is shared. Choose **Edit shared scene** to change every named use,
+or **Make a copy here** for an independent scene at this placement. Copying keeps
+object identities inside the new scene and does not duplicate image files.
+Artwork undo/redo changes the affected artwork without reverting unrelated prose.
+The preview motion control only changes the displayed frame; it does not save a
+new animation or mark the story dirty.
+
+The compiler resolves scene references to the existing publication v3 contract.
+Editor-only names, locks and groups do not enter reader manifests. Hidden objects
+remain editable but render invisibly, including throughout their motion tracks;
+their source references are retained. Preview and publication use the shared
+viewer renderer.

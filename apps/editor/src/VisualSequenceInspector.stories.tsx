@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { VisualSequenceInspector } from "./VisualSequenceInspector";
 import {
-  glacierSequence,
+  glacierArtworkPlacement as glacierSequence,
   visualFixtureChapters,
 } from "./visualSequenceFixtures";
 const meta = {

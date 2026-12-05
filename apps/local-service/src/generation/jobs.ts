@@ -1,3 +1,4 @@
+import { migrateGenerationJob } from "./job-migration.js";
 import {
   prepareSuppliedArtwork,
   validateSuppliedSources,
@@ -126,7 +127,24 @@ export class GenerationJobs {
     for (const entry of await readdir(this.root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       try {
-        const job = await this.get(entry.name);
+        const raw = JSON.parse(
+          await readFile(await this.contained(entry.name, "job.json"), "utf8"),
+        );
+        const rawSource = raw.enhancement
+          ? JSON.parse(
+              await readFile(
+                await this.contained(entry.name, "source.json"),
+                "utf8",
+              ),
+            ).project
+          : undefined;
+        const migration = migrateGenerationJob(raw, rawSource);
+        if (migration.changed)
+          await atomic(
+            join(this.directory(entry.name), "job.json"),
+            migration.job,
+          );
+        const job = migration.job;
         if (!job.referenceStorage && job.brief.references.length) {
           await this.separateInputs(job);
           await this.save(job);
@@ -295,6 +313,14 @@ export class GenerationJobs {
     const snapshot = JSON.parse(
       await readFile(await this.contained(job.id, "source.json"), "utf8"),
     ) as EnhancementSnapshot;
+    if (
+      job.legacyReceipt?.sourceDigest &&
+      digestBytes(JSON.stringify(snapshot.project)) !==
+        job.legacyReceipt.sourceDigest
+    )
+      throw new Error(
+        "The original story snapshot failed integrity validation.",
+      );
     snapshot.project = storyProjectSchema.parse(snapshot.project);
     if (
       digestBytes(JSON.stringify(snapshot.project)) !==
@@ -610,7 +636,10 @@ export class GenerationJobs {
       await this.store.importCandidate({
         destinationId: job.acceptance.projectId,
         jobId: id,
-        digest,
+        digest:
+          job.legacyReceipt?.candidateDigest === job.acceptance.candidateDigest
+            ? job.acceptance.candidateDigest
+            : digest,
         project: job.candidate.project,
         assets,
         brief: { ...job.brief, referenceMetadata: job.referenceMetadata ?? [] },

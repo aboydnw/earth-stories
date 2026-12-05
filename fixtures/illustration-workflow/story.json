@@ -1,0 +1,144 @@
+{
+  "schema": "earth-stories/project/v4",
+  "id": "story-artwork",
+  "metadata": {
+    "title": "Fjord",
+    "description": "Synthetic illustration test",
+    "author": null,
+    "created": "2026-12-04T00:00:00.000Z",
+    "updated": "2026-12-04T00:00:00.000Z"
+  },
+  "basemap": {
+    "id": "neutral",
+    "label": "Neutral",
+    "styleUrl": "https://example.com/style.json",
+    "attribution": null
+  },
+  "sources": [
+    {
+      "id": "original",
+      "label": "Original illustration",
+      "attribution": null,
+      "sizeBytes": null,
+      "delivery": "included",
+      "provenance": {
+        "publisher": null,
+        "sourceUrl": null,
+        "licenseName": null,
+        "licenseUrl": null,
+        "dataUpdatedAt": null,
+        "accessedAt": null,
+        "staleAfterDays": null,
+        "temporalCoverage": null,
+        "spatialCoverage": null,
+        "transformations": []
+      },
+      "kind": "image",
+      "path": "assets/swatch.png"
+    }
+  ],
+  "dataAssets": [],
+  "chapters": [
+    {
+      "id": "opening",
+      "title": "At the ice",
+      "narrative": "The original narrative.",
+      "type": "illustrated",
+      "alt": "Old line drawing",
+      "caption": "",
+      "sceneId": "legacy-chapter-0"
+    }
+  ],
+  "publication": {
+    "profile": "connected",
+    "theme": "cng",
+    "offlineBasemap": {
+      "mode": "neutral"
+    }
+  },
+  "visualSequences": [
+    {
+      "id": "fjord-sequence",
+      "alt": "Supplied fjord",
+      "caption": "",
+      "steps": [
+        {
+          "chapterId": "opening",
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "sceneId": "legacy-sequence-0"
+    }
+  ],
+  "artworkScenes": [
+    {
+      "width": 1000,
+      "height": 600,
+      "staticProgress": 1,
+      "motionStrength": 1,
+      "scrollLength": 2,
+      "layers": [
+        {
+          "id": "old-shape",
+          "x": 0,
+          "y": 0,
+          "width": 1,
+          "height": 1,
+          "opacity": 1,
+          "keyframes": [],
+          "kind": "path",
+          "pathData": "M 0 0 L 1 0 L 1 1 Z",
+          "fillRole": "accent",
+          "strokeRole": null,
+          "strokeWidth": 0.005,
+          "name": "Shape 1",
+          "hidden": false,
+          "locked": false,
+          "origin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "id": "legacy-chapter-0",
+      "name": "Old line drawing",
+      "origin": {
+        "kind": "unknown"
+      },
+      "groups": []
+    },
+    {
+      "width": 1000,
+      "height": 600,
+      "staticProgress": 1,
+      "motionStrength": 1,
+      "scrollLength": 2,
+      "layers": [
+        {
+          "id": "original-image",
+          "x": 0,
+          "y": 0,
+          "width": 1,
+          "height": 1,
+          "opacity": 1,
+          "keyframes": [],
+          "kind": "image",
+          "alt": "Fjord",
+          "sourceId": "original",
+          "name": "Fjord",
+          "hidden": false,
+          "locked": false,
+          "origin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "id": "legacy-sequence-0",
+      "name": "Supplied fjord",
+      "origin": {
+        "kind": "unknown"
+      },
+      "groups": []
+    }
+  ]
+}

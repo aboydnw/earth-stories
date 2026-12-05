@@ -1,8 +1,11 @@
+import { resolveProjectArtwork } from "./artworkResolution.js";
 import {
   supportsTimeseriesChart,
+  type ProjectChapterV3,
   type ProjectChapter,
   type ProjectSource,
   type StoryProject,
+  type StoryProjectV3,
 } from "@earth-stories/story-schema";
 import { validateRemoteUrl } from "./remote-url.js";
 
@@ -19,9 +22,27 @@ export interface DeterministicCompileIssue {
 }
 
 export function chapterCompileIssues(
-  chapter: ProjectChapter,
+  input: ProjectChapter | ProjectChapterV3,
   sources: Map<string, ProjectSource>,
+  project?: StoryProject,
 ): DeterministicCompileIssue[] {
+  const chapter =
+    input.type === "illustrated" && "sceneId" in input
+      ? (() => {
+          const scene = project?.artworkScenes.find(
+            (s) => s.id === input.sceneId,
+          );
+          return scene ? { ...input, scene } : null;
+        })()
+      : input;
+  if (!chapter)
+    return [
+      {
+        code: "invalid-source",
+        chapterId: input.id,
+        message: "Artwork scene context is missing.",
+      },
+    ];
   if (chapter.type === "prose" || chapter.type === "video") return [];
   const issues: DeterministicCompileIssue[] = [];
   if (chapter.type === "illustrated") {
@@ -174,7 +195,11 @@ export function sourceCompileIssue(
     : null;
 }
 
-export function projectCompileIssues(project: StoryProject) {
+export function projectCompileIssues(input: StoryProject | StoryProjectV3) {
+  const project =
+    input.schema === "earth-stories/project/v4"
+      ? resolveProjectArtwork(input)
+      : input;
   const sources = new Map(project.sources.map((source) => [source.id, source]));
   return [
     ...project.chapters.flatMap((chapter) =>

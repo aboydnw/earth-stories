@@ -1,6 +1,5 @@
-import { ArtworkLayerEditor } from "./ArtworkLayerEditor";
 import { useEffect, useState } from "react";
-import type { VisualAccent } from "@earth-stories/story-schema";
+import type { ArtworkAccent } from "@earth-stories/story-schema";
 import {
   ActionButton,
   FormField,
@@ -14,8 +13,8 @@ export function VisualAccentInspector({
   onChange,
   onRemove,
 }: {
-  accent: VisualAccent;
-  onChange: (next: VisualAccent) => void;
+  accent: ArtworkAccent;
+  onChange: (next: ArtworkAccent) => void;
   onRemove: () => void;
 }) {
   const [alt, setAlt] = useState(accent.alt);
@@ -32,7 +31,7 @@ export function VisualAccentInspector({
           onChange={(e) =>
             onChange({
               ...accent,
-              placement: e.target.value as VisualAccent["placement"],
+              placement: e.target.value as ArtworkAccent["placement"],
             })
           }
         >
@@ -60,32 +59,6 @@ export function VisualAccentInspector({
           }}
         />
       </FormField>
-      {(
-        [
-          ["motionStrength", "Motion strength"],
-          ["staticProgress", "Still frame"],
-        ] as const
-      ).map(([key, label]) => (
-        <FormField key={key} label={label}>
-          <TextInput
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={accent.scene[key]}
-            onChange={(e) =>
-              onChange({
-                ...accent,
-                scene: { ...accent.scene, [key]: Number(e.target.value) },
-              })
-            }
-          />
-        </FormField>
-      ))}
-      <ArtworkLayerEditor
-        scene={accent.scene}
-        onChange={(scene) => onChange({ ...accent, scene })}
-      />
       <ActionButton variant="surface" onClick={onRemove}>
         Remove companion artwork
       </ActionButton>

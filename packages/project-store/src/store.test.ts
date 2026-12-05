@@ -390,3 +390,34 @@ it("rejects conflicting or invalid supplied assets without changing the story", 
   );
   expect(await store.read(source.id)).toEqual(source);
 });
+
+it("preserves the original legacy file beyond rolling backup retention", async () => {
+  const store = await createStore();
+  const { legacyArtworkProject } =
+    await import("../../story-schema/src/test-fixtures/artwork.js");
+  const project = await store.create({ title: "Legacy artwork" });
+  const legacy = { ...legacyArtworkProject(), id: project.id };
+  const original = JSON.stringify(legacy, null, 2);
+  await writeFile(join(store.projectPath(project.id), "story.json"), original);
+  let migrated = await store.read(project.id);
+  for (let i = 0; i < 22; i++)
+    migrated = await store.save(project.id, {
+      ...migrated,
+      metadata: { ...migrated.metadata, title: `Edit ${i}` },
+    });
+  expect(
+    await readFile(
+      join(
+        store.projectPath(project.id),
+        ".earth-stories",
+        "pre-v4-story.json",
+      ),
+      "utf8",
+    ),
+  ).toBe(original);
+  expect(
+    await readdir(
+      join(store.projectPath(project.id), ".earth-stories", "backups"),
+    ),
+  ).toHaveLength(20);
+});

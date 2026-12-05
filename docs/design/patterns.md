@@ -252,3 +252,26 @@ use the same reader and retain authored image colors. Layer controls reuse the
 product UI fields and buttons; all scene types expose position, proportional size,
 opacity, order and restrained motion presets. Preserve existing custom keyframes
 until the author explicitly selects a replacement preset.
+
+## Selecting and editing artwork
+
+Select the artwork actually visible in the canvas. A continuous scene and an
+illustration inside one of its chapters have separate placement identities, even
+when their object IDs match. The Artwork inspector names the selected scene and
+its objects, shows its recorded origin and all uses, and keeps chapter prose and
+image descriptions in their chapter-owned controls. Use **Image**, **Illustrated
+scene**, and **Guided map** as distinct content concepts; a supplied image is one
+editable image object, not automatically segmented artwork.
+
+The object list is the keyboard selection path, including hidden objects. Use
+arrow keys for movement (Shift for larger steps), numeric fields for precision,
+and canvas dragging/resizing for direct manipulation. Locks prevent geometry,
+order and motion edits until unlocked. Groups select objects together; Bring
+forward and Send backward describe stacking explicitly. A gesture is one undo
+step. Invalid input remains visible with an explanation.
+
+Preview motion is separate from authored motion. The selected placement owns the
+scrubber and constrains it to the selected narrative step. **Replace motion** is
+an explicit action. Reader pages have no authoring handles. Reusing a named scene
+shows its actual renderer-backed thumbnail and explains sharing before applying;
+shared edits require an explicit choice, with **Make a copy here** always available.

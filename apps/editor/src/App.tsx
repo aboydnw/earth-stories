@@ -1,13 +1,32 @@
+import { ArtworkInspector } from "./ArtworkInspector";
+import {
+  repairArtworkSelection,
+  type ArtworkSelection,
+} from "./artworkSelection";
+import { useArtworkHistory, ArtworkHistory } from "./useArtworkHistory";
+import {
+  ArtworkInteractionProvider,
+  type ArtworkGesture,
+} from "@earth-stories/viewer";
+import {
+  applyArtworkEdit,
+  copyArtworkHere,
+  reuseArtworkScene,
+  resolveArtworkScene,
+  createArtworkScene,
+  type EditResult,
+  type ArtworkScene,
+} from "@earth-stories/story-schema";
 import { sourceChapterIds } from "./sourceUsage";
 import {
   validateVisualAccents,
-  type VisualSequence,
+  type ArtworkSequence as VisualSequence,
 } from "@earth-stories/story-schema";
 import { VisualAccentInspector } from "./VisualAccentInspector";
 import { reconcileVisualAccents } from "@earth-stories/story-schema";
 import { EditorBrand } from "./EditorBrand";
 import { VisualSequenceInspector } from "./VisualSequenceInspector";
-import { reconcileVisualSequences } from "./reconcileVisualSequences";
+import { reconcileArtworkSequences } from "./reconcileVisualSequences";
 import { StoryCreationScreen } from "./StoryCreationScreen";
 import { defaultScene } from "@earth-stories/story-schema";
 import { ReaderPaletteEditor } from "./ReaderPaletteEditor";
@@ -161,6 +180,24 @@ export function App() {
     parseRoute(window.location.pathname),
   );
   const [activeChapter, setActiveChapter] = useState("");
+  const [artworkSelection, setArtworkSelection] =
+    useState<ArtworkSelection | null>(null);
+  const [artworkError, setArtworkError] = useState<string | null>(null);
+  const [sharedArtwork, setSharedArtwork] = useState(false);
+  const artworkHistory = useArtworkHistory(project?.id ?? null);
+  const artworkGesture = useRef<{
+    id: string;
+    before: StoryProject;
+    last: StoryProject;
+    shared: boolean;
+  } | null>(null);
+  const selectedArtwork = project
+    ? repairArtworkSelection(project, activeChapter, artworkSelection)
+    : null;
+  useEffect(() => {
+    setSharedArtwork(false);
+    setArtworkError(null);
+  }, [selectedArtwork?.sceneId]);
   const [newTitle, setNewTitle] = useState("");
   const [connectedUrl, setConnectedUrl] = useState("");
   const [basemapStyleDraft, setBasemapStyleDraft] = useState("");
@@ -354,6 +391,8 @@ export function App() {
     );
   }
   function activate(next: StoryProject) {
+    artworkHistory.reset();
+    setArtworkSelection(null);
     setPreviewLink(null);
     setProject(next);
     persistedProjectRef.current = structuredClone(next);
@@ -370,13 +409,7 @@ export function App() {
       if (!current) return current;
       let next = update(current);
       if (next.visualSequences?.length && next.chapters !== current.chapters)
-        next = {
-          ...next,
-          visualSequences: reconcileVisualSequences(
-            next.chapters,
-            next.visualSequences,
-          ),
-        };
+        next = reconcileArtworkSequences(next);
       if (next.visualAccents)
         next = {
           ...next,
@@ -391,6 +424,100 @@ export function App() {
     setError(null);
   }
 
+  function applyArtworkResult(result: EditResult, gestureId?: string) {
+    const current = projectRef.current;
+    if (!result.ok) {
+      setArtworkError(result.message);
+      return;
+    }
+    if (!current) return;
+    artworkHistory.commit(current, result.project, gestureId);
+    changeProject(() => result.project);
+    setArtworkError(null);
+  }
+  function handleArtworkGesture(event: ArtworkGesture) {
+    const current = projectRef.current;
+    if (!current) return;
+    if (event.phase === "start") {
+      artworkGesture.current = {
+        id: event.gestureId,
+        before: current,
+        last: current,
+        shared:
+          sharedArtwork &&
+          selectedArtwork?.target.kind === event.target.kind &&
+          selectedArtwork.target.id === event.target.id,
+      };
+      return;
+    }
+    const gesture = artworkGesture.current;
+    if (
+      !gesture ||
+      gesture.id !== event.gestureId ||
+      gesture.before.id !== current.id
+    )
+      return;
+    if (event.phase === "change") {
+      const result = applyArtworkEdit(
+        gesture.before,
+        event.target,
+        event.factor === undefined
+          ? {
+              kind: "translate",
+              layerIds: event.layerIds,
+              dx: event.dx,
+              dy: event.dy,
+            }
+          : { kind: "resize", layerIds: event.layerIds, factor: event.factor },
+        gesture.shared,
+      );
+      if (!result.ok) {
+        setArtworkError(result.message);
+        return;
+      }
+      const scene = resolveArtworkScene(result.project, event.target);
+      gesture.last = {
+        ...current,
+        artworkScenes: current.artworkScenes.map((s) =>
+          s.id === scene.id ? scene : s,
+        ),
+      };
+      changeProject(() => gesture.last);
+      setArtworkError(null);
+    } else {
+      artworkGesture.current = null;
+      if (event.phase === "end")
+        artworkHistory.commit(gesture.before, gesture.last, event.gestureId);
+      else {
+        const rollback = new ArtworkHistory();
+        rollback.commit(gesture.before, gesture.last);
+        if (rollback.canUndo) {
+          const result = rollback.undo(current);
+          if (result.ok) {
+            changeProject(() => result.project);
+            if (
+              JSON.stringify(result.project) ===
+              JSON.stringify(persistedProjectRef.current)
+            )
+              setSaveState("saved");
+          } else setArtworkError(result.message);
+        }
+      }
+    }
+  }
+  function restoreArtwork(redo: boolean) {
+    const current = projectRef.current;
+    if (!current) return;
+    const result = redo
+      ? artworkHistory.redo(current)
+      : artworkHistory.undo(current);
+    if (!result.ok) {
+      setArtworkError(result.message);
+      return;
+    }
+    changeProject(() => result.project);
+    setArtworkError(null);
+  }
   function changeVisualSequence(next: VisualSequence) {
     const current = projectRef.current;
     if (!current) return;
@@ -638,10 +765,13 @@ export function App() {
     if (saveState === "saved") void publicationReadiness.load();
   }, [publicationReadiness.load, saveState]);
 
-  function addChapter(chapter: ProjectChapter) {
+  function addChapter(chapter: ProjectChapter, artwork?: ArtworkScene) {
     changeProject((current) => ({
       ...current,
       chapters: [...current.chapters, chapter],
+      artworkScenes: artwork
+        ? [...current.artworkScenes, artwork]
+        : current.artworkScenes,
     }));
     setActiveChapter(chapter.id);
     setInspectorMode("chapter");
@@ -1577,7 +1707,7 @@ export function App() {
           readiness: localReadiness,
           activeChapterId: activeChapter || null,
           activeChapterSourceIds: selectedChapter
-            ? referencedSources(selectedChapter)
+            ? referencedSources(selectedChapter, project)
             : [],
           saveState,
           previewReviewed,
@@ -1804,7 +1934,29 @@ export function App() {
     publishOpen && publication ? (
       <StoryViewer manifest={publication} snapshotMode />
     ) : (
-      <>
+      <ArtworkInteractionProvider
+        value={{
+          target: selectedArtwork?.target ?? null,
+          layerIds: selectedArtwork?.layerIds ?? [],
+          progress: selectedArtwork?.progress ?? null,
+          onGesture: handleArtworkGesture,
+          onSelect: (target, layerId) => {
+            const scene = resolveArtworkScene(project, target);
+            const next = repairArtworkSelection(project, activeChapter, {
+              target,
+              sceneId: scene.id,
+              layerIds: layerId ? [layerId] : [],
+              progress:
+                target.kind === selectedArtwork?.target.kind &&
+                target.id === selectedArtwork.target.id
+                  ? selectedArtwork.progress
+                  : scene.staticProgress,
+            });
+            setArtworkSelection(next);
+            setInspectorMode("chapter");
+          },
+        }}
+      >
         <ChapterCanvas
           selectedChapter={selectedChapter ?? null}
           focusedManifest={focusedPublicationResult.manifest}
@@ -1843,7 +1995,7 @@ export function App() {
             }));
           }}
         />
-      </>
+      </ArtworkInteractionProvider>
     );
 
   return (
@@ -1953,17 +2105,25 @@ export function App() {
                 )}
                 canAddChart={project.sources.some(supportsChart)}
                 onToggle={() => setAddChapterOpen((open) => !open)}
-                onAddIllustrated={() =>
-                  addChapter({
-                    id: crypto.randomUUID(),
-                    type: "illustrated",
-                    title: "Illustrated scene",
-                    narrative: "",
-                    alt: "",
-                    caption: "",
-                    scene: defaultScene(),
-                  })
-                }
+                onAddIllustrated={() => {
+                  const sceneId = crypto.randomUUID();
+                  addChapter(
+                    {
+                      id: crypto.randomUUID(),
+                      type: "illustrated",
+                      title: "Illustrated scene",
+                      narrative: "",
+                      alt: "",
+                      caption: "",
+                      sceneId,
+                    },
+                    createArtworkScene(
+                      defaultScene(),
+                      sceneId,
+                      "Untitled artwork",
+                    ),
+                  );
+                }}
                 onAddProse={addProse}
                 onAddScrolly={() => addMapChapter("scrolly")}
                 onAddMap={() => addMapChapter("map")}
@@ -2781,6 +2941,62 @@ export function App() {
                     setEditorRegion("canvas");
                   }}
                 />
+                {selectedArtwork ? (
+                  <>
+                    <div aria-label="Artwork history">
+                      <ActionButton
+                        disabled={!artworkHistory.canUndo}
+                        onClick={() => restoreArtwork(false)}
+                      >
+                        Undo artwork
+                      </ActionButton>
+                      <ActionButton
+                        disabled={!artworkHistory.canRedo}
+                        onClick={() => restoreArtwork(true)}
+                      >
+                        Redo artwork
+                      </ActionButton>
+                    </div>
+                    <ArtworkInspector
+                      project={project}
+                      chapterId={activeChapter}
+                      selection={selectedArtwork}
+                      onSelect={setArtworkSelection}
+                      shared={sharedArtwork}
+                      onSharedChange={setSharedArtwork}
+                      error={artworkError}
+                      onEdit={(edit, gestureId) =>
+                        applyArtworkResult(
+                          applyArtworkEdit(
+                            project,
+                            selectedArtwork.target,
+                            edit,
+                            sharedArtwork,
+                          ),
+                          gestureId,
+                        )
+                      }
+                      onCopyHere={() =>
+                        applyArtworkResult(
+                          copyArtworkHere(
+                            project,
+                            selectedArtwork.target,
+                            crypto.randomUUID(),
+                          ),
+                        )
+                      }
+                      onReuse={(id) =>
+                        applyArtworkResult(
+                          reuseArtworkScene(
+                            project,
+                            selectedArtwork.target,
+                            id,
+                          ),
+                        )
+                      }
+                    />
+                  </>
+                ) : null}
                 {project.visualAccents
                   ?.filter((a) => a.chapterId === selectedChapter?.id)
                   .map((accent) => (

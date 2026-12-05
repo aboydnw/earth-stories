@@ -17,3 +17,7 @@ export * from "./sceneViewport.js";
 
 export * from "./visualAccents.js";
 export * from "./visualTreatmentEligibility.js";
+
+export * from "./artwork.js";
+export * from "./artworkMigration.js";
+export * from "./artworkEditing.js";

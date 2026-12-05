@@ -1,8 +1,9 @@
+import { resolveProjectArtwork } from "./artworkResolution.js";
 import type {
   PublicationAsset,
   PublicationChapter,
   PublicationManifest,
-  ProjectChapter,
+  ProjectChapterV3 as ProjectChapter,
   ProjectSource,
   StoryProject,
 } from "@earth-stories/story-schema";
@@ -495,10 +496,11 @@ export function compileProject(
   input: unknown,
   options: CompileProjectOptions = {},
 ): PublicationManifest {
-  const project = parseStoryProject(input);
+  const authored = parseStoryProject(input);
+  const project = resolveProjectArtwork(authored);
   const [issue] = projectCompileIssues(project);
   if (issue) throw new Error(issue.message);
-  const projectDigest = digestProject(project);
+  const projectDigest = digestProject(authored);
   const assets = project.sources.map((source) =>
     compileAsset(source, project.publication.profile),
   );

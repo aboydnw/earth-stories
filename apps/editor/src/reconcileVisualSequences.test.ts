@@ -125,3 +125,33 @@ it.each([0, 0.5])(
     }
   },
 );
+
+it("copies a split scene without changing another shared use", async () => {
+  const { makeArtworkProject } =
+    await import("../../../packages/story-schema/src/test-fixtures/artwork.js");
+  const { reconcileArtworkSequences } =
+    await import("./reconcileVisualSequences");
+  const p = makeArtworkProject();
+  p.chapters.push({ id: "b", type: "prose", title: "B", narrative: "B" });
+  const original = p.artworkScenes[1]!;
+  p.visualSequences![0]!.steps = [
+    { chapterId: "opening", start: 0, end: 0.5 },
+    { chapterId: "b", start: 0.5, end: 1 },
+  ];
+  p.chapters.splice(1, 0, {
+    id: "break",
+    type: "prose",
+    title: "Break",
+    narrative: "Break",
+  });
+  const chapter = p.chapters[0]!;
+  if (chapter.type !== "illustrated") throw new Error("fixture");
+  chapter.sceneId = original.id;
+  const reconciled = reconcileArtworkSequences(p);
+  expect(reconciled.visualSequences).toHaveLength(2);
+  expect(reconciled.visualSequences![0]!.sceneId).not.toBe(original.id);
+  expect(reconciled.artworkScenes.find((s) => s.id === original.id)).toEqual(
+    original,
+  );
+  expect(reconciled.chapters[0]).toEqual(chapter);
+});
