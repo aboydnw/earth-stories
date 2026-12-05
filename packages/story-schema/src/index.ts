@@ -24,3 +24,5 @@ export * from "./artworkEditing.js";
 
 export * from "./artworkChanges.js";
 export * from "./artworkRevisions.js";
+
+export * from "./artworkWorkflow.js";

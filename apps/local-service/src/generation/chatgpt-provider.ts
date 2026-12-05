@@ -1,3 +1,4 @@
+import type { WorkflowSession } from "./structured-model.js";
 import {
   artworkChangePrompt,
   artworkChangeResponseSchema,
@@ -119,6 +120,65 @@ export class ChatGPTProvider implements GenerationProvider {
           typeof m.display_name === "string",
       )
       .map((m: any) => ({ id: m.slug, label: m.display_name }));
+  }
+  async workflowSession(
+    brief: StoryBrief,
+    signal: AbortSignal,
+  ): Promise<WorkflowSession> {
+    const { token, accountId } = await this.connection.access();
+    const models = await this.listModels(token, signal),
+      modelId = brief.model ?? models[0]?.id;
+    if (!modelId || !models.some((m) => m.id === modelId))
+      throw Error("Choose a model available to your ChatGPT account.");
+    const current = () => {
+      signal.throwIfAborted();
+      if (
+        !this.configured ||
+        this.connection.status().activeAccount !== accountId
+      )
+        throw Error(
+          "The ChatGPT account changed. Retry with the selected account.",
+        );
+    };
+    return {
+      accountId,
+      modelId,
+      assertCurrent: current,
+      model: {
+        invoke: async (request, callSignal) => {
+          current();
+          const result = await readPlanStream(
+            await this.request("responses", token, callSignal, {
+              model: modelId,
+              store: false,
+              stream: true,
+              instructions: request.instructions,
+              input: request.input,
+              text: {
+                format: {
+                  type: "json_schema",
+                  name: request.schemaName,
+                  strict: true,
+                  schema: request.jsonSchema,
+                },
+              },
+            }),
+            callSignal,
+          );
+          return {
+            text: result.text,
+            usage: Object.keys(result.usage).length
+              ? Object.fromEntries(
+                  Object.entries(result.usage).filter(
+                    (pair): pair is [string, number] =>
+                      typeof pair[1] === "number",
+                  ),
+                )
+              : null,
+          };
+        },
+      },
+    };
   }
   async planArtwork(
     brief: StoryBrief,

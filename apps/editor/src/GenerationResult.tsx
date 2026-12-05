@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
+import { ArtworkVisualReview } from "./ArtworkVisualReview";
 import type { GenerationJob } from "@earth-stories/story-schema";
 import { ActionButton, StatusNotice } from "@earth-stories/ui";
 export function GenerationResult({
@@ -14,7 +15,7 @@ export function GenerationResult({
 }: {
   job: GenerationJob;
   accepting: boolean;
-  onAccept: () => void;
+  onAccept: (acknowledgeVisualFindings?: boolean) => void;
   onEditInstructions: () => void;
   onDiscard?: () => void;
   discarding?: boolean;
@@ -22,6 +23,13 @@ export function GenerationResult({
   reviewPending?: boolean;
   reviewError?: string;
 }) {
+  const [acknowledged, setAcknowledged] = useState(false);
+  useEffect(() => setAcknowledged(false), [job.candidate?.digest]);
+  const needsAcknowledgement =
+    !!job.workflow &&
+    (job.workflow.reviewStatus !== "complete" ||
+      job.workflow.reviewedDigest !== job.candidate?.digest ||
+      job.workflow.findings.some((f) => f.severity === "high"));
   const candidate = job.candidate;
   if (!candidate) return <p role="status">Your story is being prepared.</p>;
   const edits = job.artworkChanges ? [] : (job.plan?.textEdits ?? []);
@@ -37,6 +45,18 @@ export function GenerationResult({
     : `/create/${encodeURIComponent(job.id)}/preview`;
   return (
     <section className="generation-result" aria-label="Generated story">
+      {job.workflow ? <ArtworkVisualReview job={job} /> : null}
+      {needsAcknowledgement ? (
+        <label>
+          <input
+            type="checkbox"
+            checked={acknowledged}
+            onChange={(e) => setAcknowledged(e.target.checked)}
+          />
+          I have inspected the artwork and understand the unresolved review
+          notes.
+        </label>
+      ) : null}
       <div
         className="story-creation__actions"
         role="group"
@@ -54,6 +74,7 @@ export function GenerationResult({
           variant="surface"
           disabled={
             job.stage !== "ready" ||
+            (needsAcknowledgement && !acknowledged) ||
             accepting ||
             discarding ||
             reviewPending ||
@@ -62,15 +83,17 @@ export function GenerationResult({
               job.artworkChanges && !job.artworkChanges.selectedIds.length,
             )
           }
-          onClick={onAccept}
+          onClick={() => onAccept(needsAcknowledgement && acknowledged)}
         >
           {accepting
             ? job.enhancement
               ? "Applying enhancements…"
               : "Creating your story…"
-            : job.enhancement
-              ? "Apply to story"
-              : "Create this story"}
+            : needsAcknowledgement
+              ? "Apply with these review notes"
+              : job.enhancement
+                ? "Apply to story"
+                : "Create this story"}
         </ActionButton>
         <ActionButton
           variant="surface"

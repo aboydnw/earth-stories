@@ -15,6 +15,11 @@ vi.mock("@earth-stories/viewer", () => ({
   SceneCanvas: () => null,
 }));
 vi.mock("./api", () => ({
+  generationStatus: vi.fn().mockResolvedValue({
+    configured: true,
+    running: false,
+    visualReview: { available: true },
+  }),
   chatGPTStatus: vi.fn().mockResolvedValue({
     configured: false,
     pending: false,

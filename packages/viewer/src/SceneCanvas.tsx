@@ -1,3 +1,4 @@
+import { useScenePlayback } from "./ScenePlayback.js";
 import {
   useArtworkInteraction,
   sameArtworkTarget,
@@ -35,11 +36,13 @@ export function SceneCanvas({
   const uid = useId().replace(/:/g, "");
   const interaction = useArtworkInteraction();
   const selected = sameArtworkTarget(interaction?.target ?? null, target);
+  const playback = useScenePlayback(target);
   const frames = sceneFrame(
     scene,
-    selected && interaction?.progress !== null
-      ? (interaction?.progress ?? progress)
-      : progress,
+    playback ??
+      (selected && interaction?.progress !== null
+        ? (interaction?.progress ?? progress)
+        : progress),
   );
   const root = useRef<SVGSVGElement>(null);
   const gesture = useRef<{

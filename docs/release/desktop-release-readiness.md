@@ -190,3 +190,18 @@ owner, evidence, and an explicit disposition. Publish the versioned installers,
 release notes, checksums, third-party notices, SBOM, and signed manifest
 together. Record the rollback artifact and withdrawal procedure before making
 the release visible to pilot authors.
+
+## Reviewed artwork capture capability
+
+The viewer build now includes an inert `review.html` entry. Resource fixture tests
+cover its inclusion, and service import remains usable without native capture
+packages. New reviewed generation preflights the installed Chrome executable,
+native image support and review bundle before any model call. An unavailable host
+must explain the limitation without blocking manual editing or saved legacy results.
+No Chrome download or embedded Electron capture fallback is promised.
+
+The implementation's local Linux browser evidence uses an explicit test-only Chrome
+launcher with `--no-sandbox` because this host cannot launch Chrome's normal sandbox.
+Production capture retains normal Chrome sandboxing. This evidence does not validate
+packaged macOS/Windows capture, signing, distribution or target-machine support.
+Those gates above remain open and need their own installed-app capture evidence.

@@ -282,6 +282,7 @@ export function beginLocalService(
     generationJobs = new GenerationJobs(
       store,
       dependencies.generationProvider ?? new ChatGPTProvider(chatgpt),
+      { viewerDirectory: resolved.viewerDirectory },
     );
     await generationJobs.initialize();
     if (startup.signal.aborted) throw closedBeforeReady(startup.signal);

@@ -1,3 +1,4 @@
+import { workflowPhaseLabel } from "./ArtworkVisualReview";
 import { ArtworkScopeFields } from "./ArtworkScopeFields";
 import { ArtworkChangeReview } from "./ArtworkChangeReview";
 import type { ArtworkScope } from "@earth-stories/story-schema";
@@ -91,6 +92,29 @@ export function StoryCreationScreen({
   const [editing, setEditing] = useState(false);
   const [job, setJob] = useState<GenerationJob | null>(null);
   const [manifest, setManifest] = useState<PublicationManifest | null>(null);
+  const [capture, setCapture] = useState<{
+    available: boolean;
+    reason?: string;
+  } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void api
+      .generationStatus()
+      .then((status) => {
+        if (live) setCapture(status.visualReview ?? { available: true });
+      })
+      .catch(() => {
+        if (live)
+          setCapture({
+            available: false,
+            reason:
+              "Artwork preview capability could not be checked. Reload to try again.",
+          });
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -257,7 +281,7 @@ export function StoryCreationScreen({
       setBusy(false);
     }
   }
-  async function accept() {
+  async function accept(acknowledgeVisualFindings = false) {
     if (
       !job ||
       job.stage !== "ready" ||
@@ -272,11 +296,13 @@ export function StoryCreationScreen({
     setAccepting(true);
     setError("");
     try {
-      const result = job.artworkChanges
-        ? await api.acceptGeneration(job.id, {
-            expectedDigest: job.candidate!.digest,
-          })
-        : await api.acceptGeneration(job.id);
+      const result =
+        job.artworkChanges || job.workflow
+          ? await api.acceptGeneration(job.id, {
+              expectedDigest: job.candidate!.digest,
+              ...(job.workflow ? { acknowledgeVisualFindings } : {}),
+            })
+          : await api.acceptGeneration(job.id);
       if (result.candidateDigest !== job.candidate?.digest)
         throw new Error("The accepted result did not match this preview.");
       await onCreated(result.projectId);
@@ -779,6 +805,7 @@ export function StoryCreationScreen({
                 type="submit"
                 disabled={
                   !configured ||
+                  !capture?.available ||
                   busy ||
                   !brief.title.trim() ||
                   (enhancing && !source) ||
@@ -795,15 +822,24 @@ export function StoryCreationScreen({
                     : "Generate story"}
               </ActionButton>
             </div>
+            <p>
+              Original references and derived artwork previews are sent through
+              your selected ChatGPT connection for generation and review.
+            </p>
+            {capture && !capture.available ? (
+              <p role="status">{capture.reason}</p>
+            ) : null}
           </form>
         ) : job ? (
           <>
             <GenerationProgress
               working={!terminal.has(job.stage)}
               title={
-                job.stage === "ready" && enhancing
-                  ? "Your enhanced story is ready"
-                  : stageLabels[job.stage]
+                job.workflow && !terminal.has(job.stage)
+                  ? workflowPhaseLabel(job.workflow)
+                  : job.stage === "ready" && enhancing
+                    ? "Your enhanced story is ready"
+                    : stageLabels[job.stage]
               }
               busy={busy}
               error={job.error}
@@ -870,7 +906,7 @@ export function StoryCreationScreen({
                   ) : undefined
                 }
                 onDiscard={() => void discard()}
-                onAccept={() => void accept()}
+                onAccept={(ack) => void accept(ack)}
                 onEditInstructions={() => void editInstructions()}
               />
             ) : null}

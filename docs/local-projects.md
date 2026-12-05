@@ -218,3 +218,13 @@ an unplaced scene; **Use existing scene** can place it later. The editor can inc
 its validated unsaved draft in the read-only restore preview request, while the
 service still checks the saved revision. Deleting a generation record preserves
 applied assets and recovery. Recovery never publishes.
+
+Reviewed generation stores versioned atomic checkpoints and digest-addressed preview
+PNGs inside the private generation job. Model request reservations are saved before
+dispatch, including failed/interrupted attempts; explicit retry resets per-run budgets
+and retains cumulative usage. Reuse requires matching source, references, scene,
+renderer, prompt, account and model identities. Preview artifacts are limited to
+4 MiB each and 256 MiB per job and are served only from retained verified receipts.
+They are separate from authored project assets and project-owned recovery records.
+The trusted `review.html` entry is inert without a service-supplied manifest and has
+no credential or filesystem interface, including when copied into a publication.

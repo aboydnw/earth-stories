@@ -84,6 +84,7 @@ export async function generationRoute(
       json(res, 200, {
         configured: jobs.provider.configured,
         running: jobs.activity() > 0,
+        visualReview: await jobs.capability(),
       });
       return true;
     }
@@ -109,6 +110,35 @@ export async function generationRoute(
             input.projectId,
             input.maps,
             input.sourceUpdated,
+          ),
+        ),
+      );
+      return true;
+    }
+    // Explicit diagnostic baseline only; ordinary new generation never downgrades.
+    if (
+      url.pathname === "/api/generation/evaluation/jobs" &&
+      req.method === "POST"
+    ) {
+      const input = z
+        .object({
+          mode: z.literal("legacy-single-call"),
+          brief: z.unknown(),
+          projectId: z.string().max(64).optional(),
+          sourceUpdated: z.string().datetime().optional(),
+        })
+        .strict()
+        .parse(await body(req));
+      json(
+        res,
+        202,
+        publicJob(
+          await jobs.start(
+            input.brief,
+            input.projectId,
+            {},
+            input.sourceUpdated,
+            input.mode,
           ),
         ),
       );
@@ -156,6 +186,7 @@ export async function generationRoute(
     } else if (action === "accept" && req.method === "POST") {
       const input = z
         .object({
+          acknowledgeVisualFindings: z.boolean().optional(),
           expectedDigest: z
             .string()
             .regex(/^[a-f0-9]{64}$/)
@@ -167,14 +198,30 @@ export async function generationRoute(
         res,
         200,
         input.expectedDigest
-          ? await jobs.accept(id, { expectedDigest: input.expectedDigest })
+          ? await jobs.accept(id, {
+              expectedDigest: input.expectedDigest,
+              ...(input.acknowledgeVisualFindings !== undefined
+                ? { acknowledgeVisualFindings: input.acknowledgeVisualFindings }
+                : {}),
+            })
           : await jobs.accept(id),
       );
     } else if (action === "source" && req.method === "GET")
       json(res, 200, await jobs.reviewSource(id));
     else if (action === "preview" && req.method === "GET")
       json(res, 200, await jobs.preview(id));
-    else if (action?.startsWith("assets/") && req.method === "GET") {
+    else if (action?.startsWith("previews/") && req.method === "GET") {
+      const bytes = await jobs.reviewArtifact(
+        id,
+        action.slice(9).replace(/\.png$/, ""),
+      );
+      res.writeHead(200, {
+        "content-type": "image/png",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      });
+      res.end(bytes);
+    } else if (action?.startsWith("assets/") && req.method === "GET") {
       const job = await jobs.get(id);
       if (
         !job.candidate?.assets.some((a) => a.path === action) &&

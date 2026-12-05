@@ -344,3 +344,32 @@ projects open compatibly; the first save preserves the original file separately
 from rolling backups. Older applications cannot edit v4. Reader publications
 remain v3 and use the same renderer as editor previews. See
 [local project compatibility](docs/local-projects.md#editable-artwork-and-older-projects).
+
+Reviewed artwork generation uses separate direction, construction and visual-review
+calls through the selected ChatGPT connection. The service validates scope and
+renders desktop/mobile evidence through the shared viewer before review. It limits
+runs to 12 scenes, 36 model requests and 15 minutes, with one visual revision per
+scene and four overall. Retries retain validated work and cumulative request usage.
+Unresolved findings or a newly selected combination require explicit acknowledgement.
+
+Capture needs an installed Chrome (`CHROME_PATH` may specify its executable), the
+built `dist/viewer/review.html`, and the packaged native image dependency. Missing
+capture capability blocks new reviewed generation before model calls; editing and
+saved legacy candidates remain usable. No browser is downloaded automatically.
+Original references and derived previews are sent through the selected connection.
+
+Synthetic verification commands (use a disposable workspace):
+
+```sh
+node --import tsx scripts/verify-artwork-editing.ts
+node --import tsx scripts/verify-artwork-workflow.ts
+node --import tsx scripts/evaluate-artwork-workflow.ts --mock --output /tmp/earth-artwork-evaluation
+```
+
+The evaluation harness also accepts explicit `--live --service http://127.0.0.1:4317`
+and optional `--model`, using the normal connected service. It creates named synthetic
+fixtures and staged candidates, makes paid/limited model calls, and never reads
+credential files. The diagnostic baseline endpoint is explicit; ordinary generation
+never falls back to the legacy planner. Mock comparisons verify orchestration and
+preservation, not artistic improvement. Randomized A/B images and an unfilled human
+rubric are saved alongside costs, timings, failures and contract versions.

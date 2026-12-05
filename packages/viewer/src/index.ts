@@ -10,3 +10,5 @@ export * from "./provenance.js";
 
 export * from "./ArtworkInteraction.js";
 export { SceneCanvas } from "./SceneCanvas.js";
+
+export * from "./ScenePlayback.js";

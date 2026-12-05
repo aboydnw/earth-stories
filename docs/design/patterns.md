@@ -296,3 +296,15 @@ Previous artwork recovery lives with the selected artwork. It names the chapters
 in the restored group, prepares an undoable draft, and preserves unrelated edits.
 A conflict offers an independent previous-scene copy. Product controls do not
 expose backup paths, receipts, or other storage details.
+
+### Rendered artwork review
+
+Generation progress names completed work: planning artwork, building scenes,
+preparing previews and checking previews. Counts come from staged scenes; do not
+show invented percentages. Findings stay visible with their severity, observation,
+correction and rendered evidence. Capture failures and missing measured media are
+explicit limitations. A changed selection has no whole-story review until rerun;
+selection itself never spends model calls. Applying incomplete or high-severity
+review requires the author to check an acknowledgement and choose **Apply with
+these review notes**, bound to the current candidate digest. Usage and internal
+capture evidence stay in disclosures, outside routine editing controls.

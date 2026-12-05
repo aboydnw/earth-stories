@@ -584,3 +584,71 @@ it("allows subscription enhancement to reuse an existing supplied image source",
     sourceId: "supplied-ice",
   });
 });
+it("pins one account and model for independent structured roles without storing responses", async () => {
+  const { fetcher } = setup(completed({ findings: [] }));
+  let active = "account";
+  const provider = new ChatGPTProvider(
+    {
+      ...connection,
+      status: () => ({ configured: true, activeAccount: active }),
+    } as never,
+    { fetcher },
+  );
+  const signal = new AbortController().signal,
+    session = await provider.workflowSession(brief, signal);
+  for (const role of ["director", "reviewer"] as const)
+    await session.model.invoke(
+      {
+        role,
+        instructions: `Scoped ${role}`,
+        input: [
+          {
+            role: "user",
+            content: [{ type: "input_text", text: "Synthetic context" }],
+          },
+        ],
+        schemaName: `test_${role}`,
+        jsonSchema: {
+          type: "object",
+          properties: {},
+          additionalProperties: false,
+        },
+      },
+      signal,
+    );
+  expect(
+    fetcher.mock.calls.filter(([url]) => String(url).endsWith("/models")),
+  ).toHaveLength(1);
+  const calls = fetcher.mock.calls.filter(([url]) =>
+    String(url).endsWith("/responses"),
+  );
+  expect(calls).toHaveLength(2);
+  for (const call of calls) {
+    const body = JSON.parse(
+      (call as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(body).toMatchObject({
+      model: "available-model",
+      store: false,
+      stream: true,
+      text: { format: { type: "json_schema", strict: true } },
+    });
+  }
+  active = "different";
+  expect(() => session.assertCurrent?.()).toThrow(/account changed/);
+  await expect(
+    session.model.invoke(
+      {
+        role: "builder",
+        instructions: "",
+        input: [],
+        schemaName: "test_builder",
+        jsonSchema: {},
+      },
+      signal,
+    ),
+  ).rejects.toThrow(/account changed/);
+  expect(
+    fetcher.mock.calls.filter(([url]) => String(url).endsWith("/responses")),
+  ).toHaveLength(2);
+});

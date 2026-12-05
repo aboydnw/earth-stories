@@ -85,5 +85,30 @@ The milestone uses one commit and the final PR remains deferred until all work.
 
 ## Part 3 — bounded visual generation
 
-Pending implementation. Live artistic evaluation and target-machine validation
-must be reported independently of mock/integration tests.
+Implemented direction, per-scene construction and rendered visual review through
+one selected account/model session. Deterministic service tools own validation,
+scoped assembly, capture, budgets, checkpoints and application. Real shared-viewer
+captures cover desktop/mobile motion, readable reduced-motion stills and final
+story overviews. Failed or incomplete review is visible and requires explicit
+acknowledgement of the current candidate. Retries retain completed usage and reuse
+validated work only when all relevant identities match.
+
+The final inline review added production transport coverage, bounded reference
+thumbnails, preservation of unused supplied files in newly created stories, readable
+still previews, and regression coverage for scene IDs matching controller/object
+property names. The final combined validation is recorded in the
+[validation report](../../devlog/2026-12-04-editable-illustration-validation.md),
+including retained rendered fixtures and the five-case mock comparison.
+
+Typecheck, regression suite, UI/independence checks, production viewer/editor,
+Storybook, publication, no-Git publishing, service/resource checks and generation
+smoke passed. Both real browser journeys passed with explicit model doubles.
+Formatting still fails on four unchanged baseline files. Offline proof failed in
+this host; Electron smoke could not launch the installed package's missing binary.
+Live artistic evaluation and native target-machine validation were not run. These
+limitations remain separate from implemented behavior and are recorded for review.
+
+Part 3 is consolidated into one implementation/evidence milestone. Role contracts
+are colocated, controlled playback enters at the shared SceneCanvas boundary, and
+the actual runtime entry replaces the plan's assumed filename. The final PR and
+remote CI/review status are recorded after publication; no merge is authorized.

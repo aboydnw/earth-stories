@@ -1,4 +1,8 @@
 import {
+  workflowSummarySchema,
+  type WorkflowSummary,
+} from "./artworkWorkflow.js";
+import {
   artworkScopeSchema,
   artworkChangeSetSchema,
   type ArtworkChange,
@@ -201,6 +205,9 @@ export const generationJobSchema = z
       })
       .strict()
       .optional(),
+    evaluationMode: z.literal("legacy-single-call").optional(),
+    workflowVersion: z.literal(1).optional(),
+    workflow: workflowSummarySchema.optional(),
     artworkScope: artworkScopeSchema.optional(),
     artworkChanges: artworkChangeSetSchema.optional(),
     artworkSummaries: z
@@ -280,7 +287,29 @@ export type PreparedReference = {
   requestedUrl?: string;
   warnings?: string[];
 };
+export type WorkflowRoleRequest = {
+  role: "director" | "builder" | "reviewer";
+  instructions: string;
+  input: object[];
+  schemaName: string;
+  jsonSchema: object;
+};
+export type WorkflowSession = {
+  accountId: string;
+  modelId: string;
+  assertCurrent?: () => void;
+  model: {
+    invoke(
+      request: WorkflowRoleRequest,
+      signal: AbortSignal,
+    ): Promise<{ text: string; usage: Record<string, number> | null }>;
+  };
+};
 export interface GenerationProvider {
+  workflowSession?(
+    brief: StoryBrief,
+    signal: AbortSignal,
+  ): Promise<WorkflowSession>;
   configured: boolean;
   planArtwork?(
     brief: StoryBrief,

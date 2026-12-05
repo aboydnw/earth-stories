@@ -1,3 +1,12 @@
+import { runArtworkWorkflow, workflowSummary } from "./artwork-workflow.js";
+import { inspectArtworkContext } from "./artwork-tools.js";
+import { workflowStore } from "./workflow-store.js";
+import {
+  BrowserArtworkReviewRenderer,
+  reviewArtifactStore,
+  type ArtworkReviewRenderer,
+} from "./artwork-review-renderer.js";
+import type { GenerationCandidate } from "@earth-stories/story-schema";
 import {
   buildArtworkCandidate,
   validateArtworkScope,
@@ -11,6 +20,7 @@ import {
 } from "./supplied-artwork.js";
 import { assembleEnhancement } from "./enhancement.js";
 import {
+  safeSourcePath,
   enhancementContext,
   verifySourceFiles,
   type EnhancementSnapshot,
@@ -42,6 +52,8 @@ import {
   wholeStoryVisualTreatmentIssue,
   storyPlanSchema,
   storyProjectSchema,
+  listArtworkPlacements,
+  artworkTargetKey,
   type GenerationJob,
   type GenerationProvider,
   type StoryBrief,
@@ -89,8 +101,84 @@ export class GenerationJobs {
   constructor(
     private readonly store: ProjectStore,
     readonly provider: GenerationProvider,
+    private readonly workflowOptions?: {
+      viewerDirectory: string;
+      renderer?: (id: string) => ArtworkReviewRenderer;
+    },
   ) {
     this.root = join(store.root, ".generation");
+  }
+  private renderer(id: string): ArtworkReviewRenderer {
+    if (this.workflowOptions?.renderer)
+      return this.workflowOptions.renderer(id);
+    return new BrowserArtworkReviewRenderer(
+      this.workflowOptions?.viewerDirectory ?? "",
+      async (candidate, sourceId) => {
+        const job = await this.get(id),
+          asset = job.assets.find((a) => a.id === sourceId);
+        if (asset) return this.asset(id, asset.path);
+        if (!job.enhancement)
+          throw Error("Review artwork source is unavailable.");
+        const snapshot = await this.source(job);
+        await verifySourceFiles(this.store, snapshot);
+        const source = snapshot.project.sources.find((s) => s.id === sourceId);
+        if (
+          !source ||
+          source.kind !== "image" ||
+          !("path" in source) ||
+          !source.path
+        )
+          throw Error("Review needs a contained local image source.");
+        const path = await safeSourcePath(
+            this.store,
+            snapshot.project.id,
+            source.path,
+          ),
+          info = await lstat(path);
+        if (info.size > 20 * 1024 * 1024)
+          throw Error("Review image exceeds its size limit.");
+        return readFile(path);
+      },
+      reviewArtifactStore(this.directory(id)),
+    );
+  }
+  async capability(signal = AbortSignal.timeout(15000)) {
+    if (!this.provider.workflowSession) return { available: true };
+    return this.renderer("capability").capability(signal);
+  }
+  async reviewArtifact(id: string, digest: string) {
+    if (!/^[a-f0-9]{64}$/.test(digest)) throw Error("Invalid review artifact.");
+    const job = await this.get(id);
+    if (!job.workflowVersion || !["ready", "accepted"].includes(job.stage))
+      throw Error("Review is not available.");
+    const checkpoint = await workflowStore(
+      await this.contained(id, "."),
+    ).read();
+    const frame = checkpoint?.receipts
+      .filter(
+        (r) =>
+          r.frames.every((f) => f.mode !== "overview") ||
+          r.candidateDigest === job.candidate?.digest,
+      )
+      .filter((r) =>
+        Object.entries(r.sceneDigests).every(([id, d]) => {
+          const scene = job.candidate?.project.artworkScenes.find(
+            (s) => s.id === id,
+          );
+          return !!scene && digestBytes(JSON.stringify(scene)) === d;
+        }),
+      )
+      .flatMap((r) => r.frames)
+      .find(
+        (f) =>
+          f.artifactDigest === digest &&
+          job.candidate &&
+          listArtworkPlacements(job.candidate.project).some(
+            (p) => artworkTargetKey(p.target) === artworkTargetKey(f.target),
+          ),
+      );
+    if (!frame) throw Error("Review artifact is not retained by this job.");
+    return reviewArtifactStore(this.directory(id)).read(frame);
   }
   private async lock<T>(id: string, fn: () => Promise<T>): Promise<T> {
     const previous = this.locks.get(id) ?? Promise.resolve();
@@ -239,6 +327,7 @@ export class GenerationJobs {
     projectId?: string,
     maps: Record<string, string> = {},
     sourceUpdated?: string,
+    evaluationMode?: "legacy-single-call",
   ): Promise<GenerationJob> {
     if (!this.provider.configured)
       throw new Error("Continue with ChatGPT before generating a story.");
@@ -247,6 +336,7 @@ export class GenerationJobs {
         "Another generation is running. Wait or cancel it first.",
       );
     this.starting = true;
+    const startedAt = Date.now();
     const controller = new AbortController();
     this.startController = controller;
     let finishStart!: () => void;
@@ -255,6 +345,10 @@ export class GenerationJobs {
     });
     try {
       const brief = storyBriefSchema.parse(input);
+      if (this.provider.workflowSession && !evaluationMode) {
+        const capability = await this.capability(controller.signal);
+        if (!capability.available) throw Error(capability.reason);
+      }
       const snapshot = projectId
         ? await enhancementContext(
             this.store,
@@ -285,7 +379,11 @@ export class GenerationJobs {
             },
           )
         : undefined;
-      if (artworkScope?.mode === "replace" && !this.provider.planArtwork)
+      if (
+        artworkScope?.mode === "replace" &&
+        !this.provider.planArtwork &&
+        !this.provider.workflowSession
+      )
         throw new Error(
           "This generation provider does not support replacing selected artwork.",
         );
@@ -301,6 +399,10 @@ export class GenerationJobs {
       const job: GenerationJob = {
         id,
         stage: "queued",
+        ...(this.provider.workflowSession && !evaluationMode
+          ? { workflowVersion: 1 as const }
+          : {}),
+        ...(evaluationMode ? { evaluationMode } : {}),
         brief,
         plan: null,
         assets: [],
@@ -329,7 +431,7 @@ export class GenerationJobs {
         job.stage = "cancelled";
         job.error = "Generation was cancelled while preparing story context.";
         await this.save(job);
-      } else this.launch(id);
+      } else this.launch(id, startedAt);
       return job;
     } finally {
       this.starting = false;
@@ -365,11 +467,17 @@ export class GenerationJobs {
       throw new Error("The original story snapshot failed validation.");
     return snapshot;
   }
-  private launch(id: string) {
+  private launch(id: string, startedAt = Date.now()) {
     const controller = new AbortController();
     const active = { id, controller, promise: Promise.resolve() };
     this.running = active;
-    active.promise = this.run(id, controller.signal)
+    active.promise = this.run(
+      id,
+      AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(Math.max(1, 900000 - (Date.now() - startedAt))),
+      ]),
+    )
       .catch(() => {})
       .finally(() => {
         if (this.running === active) this.running = null;
@@ -437,9 +545,81 @@ export class GenerationJobs {
       }
       if (snapshot)
         validateSuppliedSources(job.assets, snapshot.project.sources);
+      if (job.workflowVersion) {
+        if (!this.provider.workflowSession)
+          throw Error("This job requires the reviewed artwork workflow.");
+        if (snapshot) {
+          await verifySourceFiles(this.store, snapshot);
+          if (
+            digestBytes(
+              JSON.stringify(await this.store.read(snapshot.project.id)),
+            ) !== digestBytes(JSON.stringify(snapshot.project))
+          )
+            throw Error(
+              "The source story changed. Start a new artwork review.",
+            );
+        }
+        const renderer = this.renderer(id),
+          capability = await renderer.capability(signal);
+        if (!capability.available) throw Error(capability.reason);
+        const session = await this.provider.workflowSession(job.brief, signal);
+        const result = await runArtworkWorkflow(
+          {
+            brief: job.brief,
+            context: inspectArtworkContext(
+              snapshot?.project ?? null,
+              [...references, ...(snapshot?.references ?? [])],
+              job.artworkScope ?? null,
+            ),
+            jobId: id,
+            createdAt: job.createdAt,
+            assets: job.assets,
+          },
+          {
+            session,
+            renderer,
+            store: workflowStore(await this.contained(id, ".")),
+            now: Date.now,
+            progress: async (summary) => {
+              await this.change(
+                id,
+                (j) => {
+                  j.workflow = summary;
+                },
+                signal,
+              );
+            },
+          },
+          signal,
+        );
+        for (const asset of result.candidate.assets)
+          if (digestBytes(await this.asset(id, asset.path)) !== asset.digest)
+            throw Error("Artwork integrity check failed.");
+        await this.change(
+          id,
+          (j) => {
+            j.candidate = result.candidate;
+            j.workflow = result.summary;
+            j.stage = "ready";
+            if (snapshot) {
+              j.artworkChanges = result.changes;
+              j.artworkSummaries = compareArtworkChanges(
+                snapshot.project,
+                result.candidate.project,
+                result.changes.groups,
+              );
+              j.enhancement!.warnings = result.candidate.warnings;
+            }
+          },
+          signal,
+        );
+        return;
+      }
+
       if (
         !job.plan &&
         !job.artworkChanges &&
+        !job.evaluationMode &&
         snapshot &&
         job.artworkScope &&
         this.provider.planArtwork
@@ -591,11 +771,23 @@ export class GenerationJobs {
         signal,
       );
     } catch (cause) {
+      const checkpoint = await workflowStore(this.directory(id))
+        .read()
+        .catch(() => null);
       await this.change(id, (j) => {
+        if (j.workflowVersion && checkpoint)
+          j.workflow = workflowSummary(checkpoint, "incomplete", undefined, [
+            "This run did not finish. Retained usage includes completed and interrupted attempts.",
+          ]);
         if (j.stage === "accepted") return;
-        j.stage = signal.aborted ? "cancelled" : "failed";
+        j.stage =
+          signal.aborted && signal.reason?.name !== "TimeoutError"
+            ? "cancelled"
+            : "failed";
         j.error = signal.aborted
-          ? "Generation cancelled."
+          ? signal.reason?.name === "TimeoutError"
+            ? "Generation reached its time limit. Retry to reuse validated work."
+            : "Generation cancelled."
           : cause instanceof Error
             ? cause.message
             : "Generation could not finish.";
@@ -733,11 +925,37 @@ export class GenerationJobs {
       );
       job.artworkChanges = changes;
       job.candidate = candidate;
+      if (job.workflow && candidate.digest !== job.workflow.reviewedDigest)
+        job.workflow = {
+          ...job.workflow,
+          reviewStatus: "incomplete",
+          notes: [
+            "This selected combination has not been reviewed as a whole. No additional model calls were made.",
+          ],
+          findings: job.workflow.findings.filter(
+            (f) =>
+              job.candidate!.project.artworkScenes.some(
+                (s) => s.id === f.sceneId,
+              ) &&
+              listArtworkPlacements(job.candidate!.project).some(
+                (p) =>
+                  artworkTargetKey(p.target) === artworkTargetKey(f.target),
+              ) &&
+              f.frameIds.every((id) =>
+                job.workflow!.previews?.some(
+                  (p) => p.id === id && p.mode !== "overview",
+                ),
+              ),
+          ),
+        };
       await this.save(job);
       return job;
     });
   }
-  async accept(id: string, options?: { expectedDigest: string }) {
+  async accept(
+    id: string,
+    options?: { expectedDigest: string; acknowledgeVisualFindings?: boolean },
+  ) {
     return this.lock(id, async () => {
       const job = await this.get(id);
       if (
@@ -750,6 +968,17 @@ export class GenerationJobs {
         );
       if (job.artworkChanges && !job.artworkChanges.selectedIds.length)
         throw new Error("Choose at least one artwork change before applying.");
+      if (
+        job.workflow &&
+        (job.workflow.reviewStatus !== "complete" ||
+          job.workflow.reviewedDigest !== job.candidate?.digest ||
+          job.workflow.findings.some((f) => f.severity === "high")) &&
+        (!options?.acknowledgeVisualFindings ||
+          options.expectedDigest !== job.candidate?.digest)
+      )
+        throw Error(
+          "Apply with these review notes requires acknowledgement of the current candidate digest.",
+        );
       if (job.stage === "accepted" && job.acceptance) return job.acceptance;
       if (job.stage !== "ready" || !job.candidate)
         throw new Error("Preview a ready candidate before creating the story.");

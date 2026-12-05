@@ -514,7 +514,11 @@ export interface ReviewedGitHubRepository extends GitHubRepository {
 }
 
 export const generationStatus = () =>
-  request<{ configured: boolean; running: boolean }>("/api/generation/status");
+  request<{
+    configured: boolean;
+    running: boolean;
+    visualReview?: { available: boolean; reason?: string };
+  }>("/api/generation/status");
 export const startGeneration = (brief: StoryBrief) =>
   request<GenerationJob>("/api/generation/jobs", {
     method: "POST",
@@ -552,7 +556,7 @@ export const retryGeneration = (id: string) =>
   );
 export const acceptGeneration = (
   id: string,
-  options?: { expectedDigest: string },
+  options?: { expectedDigest: string; acknowledgeVisualFindings?: boolean },
 ) =>
   request<{ projectId: string; candidateDigest: string }>(
     `/api/generation/jobs/${encodeURIComponent(id)}/accept`,

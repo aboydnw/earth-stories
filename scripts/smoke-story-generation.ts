@@ -1,3 +1,5 @@
+import { mockArtworkWorkflow } from "../apps/local-service/src/generation/workflow-fixture.js";
+import { digestBytes } from "../apps/local-service/src/generation/candidate.js";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -105,8 +107,57 @@ const publication = await buildLatestPublication({
   projectDirectory: store.projectPath(project.id),
   viewerDirectory: resolve("dist/viewer"),
 });
+const workflowMock = mockArtworkWorkflow();
+const reviewedJobs = new GenerationJobs(store, workflowMock.provider, {
+  viewerDirectory: resolve("dist/viewer"),
+  renderer: () => ({
+    capability: async () => ({ available: true }),
+    fingerprint: async () => "b".repeat(64),
+    image: async () => "data:image/png;base64,AA==",
+    render: async ({ candidate, targets, overview }) => ({
+      candidateDigest: candidate.digest,
+      rendererDigest: "b".repeat(64),
+      targets,
+      sceneDigests: Object.fromEntries(
+        candidate.project.artworkScenes.map((s) => [
+          s.id,
+          digestBytes(JSON.stringify(s)),
+        ]),
+      ),
+      frames: [
+        {
+          id: `frame-${candidate.digest}`,
+          target: targets[0]!,
+          view: "desktop",
+          mode: overview ? "overview" : "still",
+          progress: [0],
+          artifactDigest: "c".repeat(64),
+          path: `previews/${"c".repeat(64)}.png`,
+        },
+      ],
+      unavailable: [],
+    }),
+  }),
+});
+await reviewedJobs.initialize();
+const reviewedStart = await reviewedJobs.start(brief);
+await reviewedJobs.whenIdle();
+const reviewed = await reviewedJobs.get(reviewedStart.id);
+if (reviewed.stage !== "ready" || reviewed.workflow?.calls !== 6)
+  throw Error(reviewed.error ?? "Bounded workflow smoke failed.");
+await reviewedJobs.accept(reviewed.id, {
+  expectedDigest: reviewed.candidate!.digest,
+  acknowledgeVisualFindings: true,
+});
+await reviewedJobs.close();
+await jobs.close();
 const report = {
   status: "passed",
+  workflow: {
+    requests: reviewed.workflow?.calls,
+    renderer:
+      "explicit deterministic double; real capture is verified separately",
+  },
   provider: mock ? "explicit mock" : "live ChatGPT",
   root,
   jobId: started.id,
