@@ -1,3 +1,6 @@
+import { ArtworkScopeFields } from "./ArtworkScopeFields";
+import { ArtworkChangeReview } from "./ArtworkChangeReview";
+import type { ArtworkScope } from "@earth-stories/story-schema";
 import { SuppliedArtworkFields } from "./SuppliedArtworkFields";
 import { GenerationProgress } from "./GenerationProgress";
 import { compileProject } from "@earth-stories/publisher/compile";
@@ -71,6 +74,14 @@ export function StoryCreationScreen({
   onBack: () => void;
 }) {
   const [source, setSource] = useState<StoryProject | null>(null);
+  const [reviewSource, setReviewSource] = useState<StoryProject | null>(null);
+  const [selectionPending, setSelectionPending] = useState(false),
+    [reviewError, setReviewError] = useState("");
+  const selectionRequest = useRef(0),
+    selectionLock = useRef(false),
+    activeReviewId = useRef(jobId);
+  activeReviewId.current = jobId;
+
   const [sourceManifest, setSourceManifest] =
     useState<PublicationManifest | null>(null);
   const captureController = useRef<AbortController | null>(null);
@@ -91,6 +102,20 @@ export function StoryCreationScreen({
   const enhancing = Boolean(sourceProjectId || job?.enhancement);
   const wholeStoryIssue = source && wholeStoryVisualTreatmentIssue(source);
   const selectedTreatment = brief.visualTreatment ?? "focused";
+  const artworkScope: ArtworkScope = brief.artworkScope ?? {
+    mode: "add",
+    chapterIds: source
+      ? selectedTreatment === "focused"
+        ? [source.chapters[0]!.id]
+        : source.chapters.map((c) => c.id)
+      : [],
+    replacementTargets: [],
+  };
+  const invalidArtworkScope =
+    enhancing &&
+    (!artworkScope.chapterIds.length ||
+      (artworkScope.mode === "replace" &&
+        !artworkScope.replacementTargets.length));
   const blockedWholeStory =
     enhancing && selectedTreatment === "whole-story" && wholeStoryIssue;
   useEffect(() => {
@@ -125,6 +150,11 @@ export function StoryCreationScreen({
   }, [sourceProjectId, jobId, preview]);
   useEffect(() => {
     setEditing(false);
+    selectionRequest.current++;
+    selectionLock.current = false;
+    setSelectionPending(false);
+    setReviewSource(null);
+    setReviewError("");
     setJob(null);
     setManifest(null);
     setError("");
@@ -140,7 +170,24 @@ export function StoryCreationScreen({
             "This enhancement belongs to a different story. Return to your story and reopen Enhance with AI.",
           );
         setJob(next);
-        if (preview && ["ready", "accepted"].includes(next.stage)) {
+        if (next.artworkChanges && ["ready", "accepted"].includes(next.stage)) {
+          setSelectionPending(true);
+          try {
+            const [original, view] = await Promise.all([
+              api.generationSource(jobId),
+              api.generationPreview(jobId),
+            ]);
+            if (live) {
+              setReviewSource(original);
+              setManifest(view);
+              setReviewError("");
+            }
+          } catch (cause) {
+            if (live) setReviewError(message(cause));
+          } finally {
+            if (live) setSelectionPending(false);
+          }
+        } else if (preview && ["ready", "accepted"].includes(next.stage)) {
           const view = await api.generationPreview(jobId);
           if (live) setManifest(view);
         }
@@ -155,6 +202,7 @@ export function StoryCreationScreen({
     void load();
     return () => {
       live = false;
+      selectionRequest.current++;
       clearTimeout(timer);
     };
   }, [jobId, preview, pollVersion, sourceProjectId]);
@@ -169,7 +217,13 @@ export function StoryCreationScreen({
         throw new Error(
           "Use at most 20 references, including files and links.",
         );
-      const input = { ...brief, references: [...brief.references, ...links] };
+      if (invalidArtworkScope)
+        throw new Error("Choose the chapters or artwork to change.");
+      const input = {
+        ...brief,
+        ...(enhancing ? { artworkScope } : {}),
+        references: [...brief.references, ...links],
+      };
       if (enhancing && !source)
         throw new Error(
           "The original story must finish loading before generation.",
@@ -208,14 +262,21 @@ export function StoryCreationScreen({
       !job ||
       job.stage !== "ready" ||
       acceptLock.current ||
-      actionLock.current
+      actionLock.current ||
+      selectionPending ||
+      Boolean(reviewError) ||
+      Boolean(job.artworkChanges && !job.artworkChanges.selectedIds.length)
     )
       return;
     acceptLock.current = true;
     setAccepting(true);
     setError("");
     try {
-      const result = await api.acceptGeneration(job.id);
+      const result = job.artworkChanges
+        ? await api.acceptGeneration(job.id, {
+            expectedDigest: job.candidate!.digest,
+          })
+        : await api.acceptGeneration(job.id);
       if (result.candidateDigest !== job.candidate?.digest)
         throw new Error("The accepted result did not match this preview.");
       await onCreated(result.projectId);
@@ -226,6 +287,68 @@ export function StoryCreationScreen({
       setAccepting(false);
     }
   }
+  async function selectChanges(selectedIds: string[]) {
+    if (!job?.candidate || selectionLock.current || accepting) return;
+    selectionLock.current = true;
+    setSelectionPending(true);
+    setReviewError("");
+    const sequence = ++selectionRequest.current,
+      id = job.id;
+    try {
+      const next = await api.selectGenerationChanges(id, {
+        expectedDigest: job.candidate.digest,
+        selectedIds,
+      });
+      if (
+        sequence !== selectionRequest.current ||
+        activeReviewId.current !== id
+      )
+        return;
+      setJob(next);
+      setManifest(null);
+      const view = await api.generationPreview(id);
+      if (
+        sequence === selectionRequest.current &&
+        activeReviewId.current === id
+      )
+        setManifest(view);
+    } catch (cause) {
+      if (
+        sequence !== selectionRequest.current ||
+        activeReviewId.current !== id
+      )
+        return;
+      setReviewError(message(cause));
+      try {
+        const current = await api.getGeneration(id);
+        if (
+          sequence === selectionRequest.current &&
+          activeReviewId.current === id
+        )
+          setJob(current);
+      } catch {
+        /* Keep the explicit review error. */
+      }
+    } finally {
+      if (sequence === selectionRequest.current) {
+        selectionLock.current = false;
+        setSelectionPending(false);
+      }
+    }
+  }
+  useEffect(() => {
+    if (!preview || !manifest || !window.location.hash) return;
+    let id: string;
+    try {
+      id = decodeURIComponent(window.location.hash.slice(1));
+    } catch {
+      return;
+    }
+    const frame = requestAnimationFrame(() =>
+      document.getElementById(id)?.scrollIntoView({ block: "start" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [preview, manifest]);
   async function files(files: FileList | null) {
     if (!files) return;
     setBusy(true);
@@ -402,6 +525,13 @@ export function StoryCreationScreen({
                         ...brief,
                         visualTreatment: e.target.value as
                           "focused" | "whole-story",
+                        artworkScope: {
+                          ...artworkScope,
+                          chapterIds:
+                            e.target.value === "whole-story" && source
+                              ? source.chapters.map((c) => c.id)
+                              : artworkScope.chapterIds,
+                        },
                       })
                     }
                   >
@@ -409,11 +539,21 @@ export function StoryCreationScreen({
                       value="whole-story"
                       disabled={Boolean(wholeStoryIssue)}
                     >
-                      Whole story — scenes, transitions and companion artwork
+                      Whole story — consider the full narrative
                     </option>
                     <option value="focused">Focused artwork</option>
                   </SelectInput>
                 </FormField>
+              ) : null}
+              {enhancing && source ? (
+                <ArtworkScopeFields
+                  project={source}
+                  value={artworkScope}
+                  focused={selectedTreatment === "focused"}
+                  onChange={(artworkScope) =>
+                    setBrief({ ...brief, artworkScope })
+                  }
+                />
               ) : null}
               {(
                 [
@@ -642,7 +782,8 @@ export function StoryCreationScreen({
                   busy ||
                   !brief.title.trim() ||
                   (enhancing && !source) ||
-                  Boolean(blockedWholeStory)
+                  Boolean(blockedWholeStory) ||
+                  Boolean(invalidArtworkScope)
                 }
               >
                 {busy
@@ -697,12 +838,37 @@ export function StoryCreationScreen({
             {job.stage === "failed" || job.stage === "cancelled" ? (
               <ChatGPTConnectionPanel onReady={() => {}} />
             ) : null}
+            {reviewError ? (
+              <ActionButton
+                variant="surface"
+                disabled={selectionPending}
+                onClick={() => setPollVersion((n) => n + 1)}
+              >
+                Reload artwork review
+              </ActionButton>
+            ) : null}
             {job.candidate &&
             (job.stage === "ready" || job.stage === "accepted") ? (
               <GenerationResult
                 job={job}
                 accepting={accepting}
                 discarding={busy}
+                reviewPending={
+                  selectionPending ||
+                  Boolean(job.artworkChanges && !reviewSource)
+                }
+                reviewError={reviewError}
+                artworkReview={
+                  job.artworkChanges ? (
+                    <ArtworkChangeReview
+                      job={job}
+                      source={reviewSource}
+                      pending={selectionPending || busy || accepting}
+                      onSelect={(ids) => void selectChanges(ids)}
+                      error={reviewError}
+                    />
+                  ) : undefined
+                }
                 onDiscard={() => void discard()}
                 onAccept={() => void accept()}
                 onEditInstructions={() => void editInstructions()}

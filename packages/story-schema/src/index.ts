@@ -21,3 +21,6 @@ export * from "./visualTreatmentEligibility.js";
 export * from "./artwork.js";
 export * from "./artworkMigration.js";
 export * from "./artworkEditing.js";
+
+export * from "./artworkChanges.js";
+export * from "./artworkRevisions.js";

@@ -26,52 +26,46 @@ const plan = {
     { id: "companion", chapterId: "peak", scene, placement: "trailing" },
   ],
 } as StoryPlan;
-it("requires distinct renderable treatments beyond the opening", () => {
-  expect(
-    inspectVisualTreatment({ ...plan, chapters: [], visualAccents: [] }, source)
-      .length,
-  ).toBeGreaterThan(0);
+it("accepts one purposeful sequence without inserted chapters or accents", () => {
   expect(
     inspectVisualTreatment(
-      {
-        ...plan,
-        visualSequences: [],
-        visualAccents: [],
-        chapters: [...plan.chapters, ...plan.chapters, ...plan.chapters],
-      },
+      { ...plan, chapters: [], visualAccents: [] },
+      source,
+    ),
+  ).toEqual([]);
+});
+it("rejects credits-only decoration and an empty treatment", () => {
+  expect(
+    inspectVisualTreatment(
+      { ...plan, chapters: [], visualSequences: [], visualAccents: [] },
       source,
     ).length,
   ).toBeGreaterThan(0);
-  expect(inspectVisualTreatment(plan, source)).toEqual([]);
-});
-it("rejects a quota met only by credits or by artwork clustered at the start", () => {
   expect(
     inspectVisualTreatment(
       {
         ...plan,
+        chapters: [],
+        visualSequences: [],
         visualAccents: [{ ...plan.visualAccents![0]!, chapterId: "credits" }],
       },
       source,
     ).length,
   ).toBeGreaterThan(0);
+});
+it("allows short stories and map-heavy narrative without placement quotas", () => {
   expect(
     inspectVisualTreatment(
-      {
-        ...plan,
-        chapters: [{ ...plan.chapters[0]!, afterChapterId: "intro" }],
-        visualAccents: [{ ...plan.visualAccents![0]!, chapterId: "formation" }],
-      },
-      source,
-    ).length,
-  ).toBeGreaterThan(0);
-});
-it("offers focused treatment for a story too short for whole-story coverage", () => {
+      { ...plan, chapters: [], visualAccents: [] },
+      { ...source, chapters: source.chapters.slice(0, 1) },
+    ),
+  ).toEqual([]);
   expect(
-    inspectVisualTreatment(plan, {
-      ...source,
-      chapters: source.chapters.slice(0, 1),
-    }).join(" "),
-  ).toMatch(/focused/i);
+    inspectVisualTreatment(
+      { ...plan, chapters: [], visualSequences: [] },
+      source,
+    ),
+  ).toEqual([]);
 });
 
 it("keeps a continuous map group intact", () => {

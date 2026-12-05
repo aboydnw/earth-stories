@@ -1,3 +1,9 @@
+import { z } from "zod";
+import {
+  artworkRevisionIdSchema,
+  artworkTargetSchema,
+  storyProjectV4Schema,
+} from "@earth-stories/story-schema";
 import type { ChatGPTConnection } from "./chatgpt/connection.js";
 import { generationRoute } from "./generation/routes.js";
 import type { GenerationJobs } from "./generation/jobs.js";
@@ -515,6 +521,33 @@ export function createLocalServer(
           return;
         }
         await proxyRemoteSource(source.locator, request, response);
+        return;
+      }
+      const artworkRevisionsMatch = url.pathname.match(
+        /^\/api\/projects\/([^/]+)\/artwork-revisions(?:\/([^/]+)\/restore-preview)?$/,
+      );
+      if (artworkRevisionsMatch) {
+        const projectId = decodeURIComponent(artworkRevisionsMatch[1]!);
+        if (request.method === "GET" && !artworkRevisionsMatch[2])
+          json(response, 200, await store.artworkRevisions(projectId));
+        else if (request.method === "POST" && artworkRevisionsMatch[2]) {
+          const revisionId = artworkRevisionIdSchema.parse(
+            decodeURIComponent(artworkRevisionsMatch[2]),
+          );
+          const input = z
+            .object({
+              expectedUpdated: z.string().datetime(),
+              target: artworkTargetSchema,
+              draft: storyProjectV4Schema.optional(),
+            })
+            .strict()
+            .parse(await readJson(request, config.limits.maxBodyBytes));
+          json(
+            response,
+            200,
+            await store.restoreArtworkPreview(projectId, revisionId, input),
+          );
+        } else json(response, 405, { error: "Method not allowed" });
         return;
       }
       const conversionCollectionMatch = url.pathname.match(

@@ -68,3 +68,45 @@ it("rejects conflicting artwork or another project without losing the undo", () 
   history.reset();
   expect(history.canUndo).toBe(false);
 });
+it("undoes recovery text changes without reverting unrelated title edits", () => {
+  const history = new ArtworkHistory(),
+    before = makeArtworkProject(),
+    after = structuredClone(before);
+  after.chapters[0]!.narrative = "Restored supporting words";
+  history.commit(before, after);
+  after.chapters[0]!.title = "Later title";
+  const undone = history.undo(after);
+  if (!undone.ok) throw Error(undone.message);
+  expect(undone.project.chapters[0]!.narrative).toBe(
+    before.chapters[0]!.narrative,
+  );
+  expect(undone.project.chapters[0]!.title).toBe("Later title");
+});
+it("restores a removed interlude at its original position and protects later edits", () => {
+  const history = new ArtworkHistory(),
+    before = makeArtworkProject();
+  before.chapters.push(
+    {
+      id: "interlude",
+      type: "illustrated",
+      title: "Interlude",
+      narrative: "Supporting words",
+      sceneId: before.artworkScenes[0]!.id,
+      alt: "Art",
+      caption: "",
+    },
+    { id: "ending", type: "prose", title: "Ending", narrative: "" },
+  );
+  const after = structuredClone(before);
+  after.chapters.splice(1, 1);
+  history.commit(before, after);
+  const undone = history.undo(after);
+  if (!undone.ok) throw Error(undone.message);
+  expect(undone.project.chapters.map((c) => c.id)).toEqual([
+    "opening",
+    "interlude",
+    "ending",
+  ]);
+  undone.project.chapters[1]!.title = "Later author title";
+  expect(history.redo(undone.project).ok).toBe(false);
+});

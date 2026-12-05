@@ -8,8 +8,21 @@ import {
 type Collection =
   "artworkScenes" | "visualSequences" | "visualAccents" | "chapters";
 type Value = { id: string } & Record<string, unknown>;
-type Entry = { collection: Collection; id: string; value: Value };
-type Patch = Omit<Entry, "value"> & { before?: Value; after?: Value };
+type Entry = {
+  collection: Collection;
+  id: string;
+  value: Value;
+  index: number;
+};
+type Patch = {
+  collection: Collection;
+  id: string;
+  before?: Value;
+  after?: Value;
+  beforeIndex?: number;
+  afterIndex?: number;
+  fields?: string[];
+};
 type Change = { projectId: string; patches: Patch[]; gestureId?: string };
 const equal = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -21,39 +34,48 @@ function snapshot(project: StoryProject): Map<string, Entry> {
     "artworkScenes",
     "visualSequences",
     "visualAccents",
+    "chapters",
   ] as const)
-    for (const value of project[collection] ?? [])
-      entries.push({ collection, id: value.id, value });
-  for (const c of project.chapters) {
-    if (c.type === "illustrated")
-      entries.push({
-        collection: "chapters",
-        id: c.id,
-        value: {
-          id: c.id,
-          type: c.type,
-          sceneId: c.sceneId,
-          alt: c.alt,
-          caption: c.caption,
-        },
-      });
-  }
+    (project[collection] ?? []).forEach((value, index) =>
+      entries.push({ collection, id: value.id, value, index }),
+    );
   return new Map(entries.map((e) => [key(e.collection, e.id), e]));
+}
+function projectFields(
+  value: Value | undefined,
+  fields?: string[],
+): Value | undefined {
+  if (!value || !fields) return value;
+  return {
+    id: value.id,
+    ...Object.fromEntries(fields.map((field) => [field, value[field]])),
+  };
 }
 function patches(before: StoryProject, after: StoryProject): Patch[] {
   const a = snapshot(before),
     b = snapshot(after);
   return [...new Set([...a.keys(), ...b.keys()])].flatMap((k) => {
     const first = a.get(k),
-      last = b.get(k);
-    if (equal(first?.value, last?.value)) return [];
-    const entry = last ?? first!;
+      last = b.get(k),
+      entry = last ?? first!;
+    const fields =
+      entry.collection === "chapters" && first && last
+        ? ["type", "sceneId", "alt", "caption", "narrative"].filter(
+            (field) => !equal(first.value[field], last.value[field]),
+          )
+        : undefined;
+    const previous = projectFields(first?.value, fields),
+      next = projectFields(last?.value, fields);
+    if (equal(previous, next)) return [];
     return [
       {
         collection: entry.collection,
         id: entry.id,
-        before: structuredClone(first?.value),
-        after: structuredClone(last?.value),
+        before: structuredClone(previous),
+        after: structuredClone(next),
+        beforeIndex: first?.index,
+        afterIndex: last?.index,
+        fields,
       },
     ];
   });
@@ -91,7 +113,16 @@ export class ArtworkHistory {
       for (const patch of changes) {
         const id = key(patch.collection, patch.id),
           earlier = merged.get(id);
-        merged.set(id, earlier ? { ...patch, before: earlier.before } : patch);
+        merged.set(
+          id,
+          earlier
+            ? {
+                ...patch,
+                before: earlier.before,
+                beforeIndex: earlier.beforeIndex,
+              }
+            : patch,
+        );
       }
       previous.patches = [...merged.values()].filter(
         (p) => !equal(p.before, p.after),
@@ -120,7 +151,7 @@ export class ArtworkHistory {
     for (const p of change.patches)
       if (
         !equal(
-          entries.get(key(p.collection, p.id))?.value,
+          projectFields(entries.get(key(p.collection, p.id))?.value, p.fields),
           redo ? p.before : p.after,
         )
       )
@@ -138,15 +169,22 @@ export class ArtworkHistory {
         const value = redo ? p.after : p.before;
         const collection = (next[p.collection] ?? []) as Value[];
         const index = collection.findIndex((v) => v.id === p.id);
-        if (p.collection === "chapters") {
-          if (index < 0) throw new Error("The chapter no longer exists.");
-          const { sceneId, alt, caption, ...content } = collection[index]!;
-          collection[index] = value
-            ? { ...content, ...structuredClone(value) }
-            : { ...content, type: "prose" };
-        } else if (value) {
-          if (index < 0) collection.push(structuredClone(value));
-          else collection[index] = structuredClone(value);
+        if (value) {
+          if (index < 0)
+            collection.splice(
+              Math.min(
+                collection.length,
+                (redo ? p.afterIndex : p.beforeIndex) ?? collection.length,
+              ),
+              0,
+              structuredClone(value),
+            );
+          else if (p.fields) {
+            for (const field of p.fields) {
+              if (value[field] === undefined) delete collection[index]![field];
+              else collection[index]![field] = structuredClone(value[field]);
+            }
+          } else collection[index] = structuredClone(value);
         } else if (index >= 0) collection.splice(index, 1);
         next[p.collection] = collection;
       }

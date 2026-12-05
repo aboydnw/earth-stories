@@ -276,7 +276,7 @@ it("uses a constrained additive plan and supplies authored context for enhanceme
   );
 });
 
-it("repairs an opening-only whole-story result once and returns all three treatments", async () => {
+it("accepts purposeful whole-story artwork without mandatory interludes or accents", async () => {
   const { storyProjectSchema } = await import("@earth-stories/story-schema");
   const source = storyProjectSchema.parse({
     schema: "earth-stories/project/v3",
@@ -377,25 +377,20 @@ it("repairs an opening-only whole-story result once and returns all three treatm
     new AbortController().signal,
     source,
   );
-  expect(requests).toBe(2);
-  expect(result.plan.visualAccents?.[0]?.chapterId).toBe("end");
-  expect(result.plan.chapters[0]?.afterChapterId).toBe("middle");
+  expect(requests).toBe(1);
+  expect(result.plan.visualAccents).toEqual([]);
+  expect(result.plan.chapters).toEqual([]);
   expect(result.plan.visualSequences?.[0]?.steps[0]?.chapterId).toBe("start");
 });
 
-it("rejects an all-map-and-chart Whole story before accessing ChatGPT", async () => {
-  const fetcher = vi.fn<typeof fetch>();
-  const access = vi.fn(connection.access);
+it("rejects a credits-only story before accessing ChatGPT", async () => {
+  const fetcher = vi.fn<typeof fetch>(),
+    access = vi.fn(connection.access);
   const provider = new ChatGPTProvider({ ...connection, access } as never, {
     fetcher,
   });
   const source = {
-    chapters: [
-      { id: "overview", type: "map", title: "Overview" },
-      { id: "wind", type: "chart", title: "Wind" },
-      { id: "landfall", type: "scrolly", title: "Landfall" },
-      { id: "credits", type: "prose", title: "Sources and credits" },
-    ],
+    chapters: [{ id: "credits", type: "prose", title: "Sources and credits" }],
   } as StoryProject;
   await expect(
     provider.plan(
@@ -404,9 +399,8 @@ it("rejects an all-map-and-chart Whole story before accessing ChatGPT", async ()
       new AbortController().signal,
       source,
     ),
-  ).rejects.toThrow(/prose or illustrated chapter.*Focused artwork/);
+  ).rejects.toThrow(/narrative content/);
   expect(access).not.toHaveBeenCalled();
-  expect(fetcher).not.toHaveBeenCalled();
 });
 
 it("repairs overlapping companion artwork in a new story", async () => {

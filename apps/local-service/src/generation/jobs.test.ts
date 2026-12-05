@@ -413,6 +413,11 @@ it("rejects ineligible Whole story enhancements before creating a job", async ()
     await jobs.whenIdle();
     const accepted = await jobs.accept(created.id);
     const source = await store.read(accepted.projectId);
+    source.chapters.forEach((c) => {
+      c.title = "Credits";
+    });
+    const saved = await store.save(source.id, source);
+    source.metadata = saved.metadata;
     const before = await readdir(jobs.root);
     plan.mockClear();
     await expect(
@@ -422,7 +427,7 @@ it("rejects ineligible Whole story enhancements before creating a job", async ()
         {},
         source.metadata.updated,
       ),
-    ).rejects.toThrow(/three chapters.*Focused artwork/);
+    ).rejects.toThrow(/narrative content/);
     expect(plan).not.toHaveBeenCalled();
     expect(await readdir(jobs.root)).toEqual(before);
     const focused = await jobs.start(

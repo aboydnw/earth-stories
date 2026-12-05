@@ -210,11 +210,11 @@ percentage or completion estimate. Reduced motion keeps a still indicator.
 Review controls appear only when a result can be reviewed; applying or discarding
 disables competing actions.
 
-New enhancement briefs default to Whole story: immersive narrative, an illustrated
-transition, and companion artwork distributed through beginning, middle, and later
-content. Focused artwork explicitly requests a smaller treatment. Legacy saved
-briefs retain their prior behavior. Coverage checks examine the actual placements,
-exclude credits, and allow only the existing single repair attempt.
+New enhancement briefs default to Whole story: consider the full narrative and
+explain where artwork helps. No new chapter or particular mix of placements is
+required. Focused artwork limits the selected chapters or placements. Existing
+saved candidates retain their review flow. Scope and placement checks protect
+narrative content and existing map groups; credits do not satisfy narrative coverage.
 
 Companion artwork is optional authored vector content attached to a stable chapter
 ID. The shared viewer reserves leading, trailing, or margin space around chapter
@@ -275,3 +275,24 @@ scrubber and constrains it to the selected narrative step. **Replace motion** is
 an explicit action. Reader pages have no authoring handles. Reusing a named scene
 shows its actual renderer-backed thumbnail and explains sharing before applying;
 shared edits require an explicit choice, with **Make a copy here** always available.
+
+## Scoped artwork changes
+
+Enhancement begins with Add artwork or Replace selected artwork. Replacement
+choices name placements and chapters with actual artwork thumbnails; sharing does
+not expand the author's replacement permission. Whole story means considering the
+full narrative, including chapters where no new art helps. It does not impose a
+mix of placement types or require a new chapter.
+
+Review cards appear in story order, showing before/after artwork, a concrete
+reason, affected chapters, and supporting text edits together. Each card is one
+indivisible checkbox. Before/after images use the compiler and shared renderer;
+they are not model-supplied mockups. An unchecked change cannot link to a preview
+that implies it was included. Selection is serialized against the current review,
+and Apply is disabled during selection, after preview failure, or with no choices.
+Reload artwork review retries a failed preview without spending another model call.
+
+Previous artwork recovery lives with the selected artwork. It names the chapters
+in the restored group, prepares an undoable draft, and preserves unrelated edits.
+A conflict offers an independent previous-scene copy. Product controls do not
+expose backup paths, receipts, or other storage details.

@@ -1,3 +1,4 @@
+import { ArtworkRecovery } from "./ArtworkRecovery";
 import { ArtworkThumbnail } from "./ArtworkThumbnail";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -63,6 +64,7 @@ export function ArtworkInspector({
   error,
   shared,
   onSharedChange,
+  onRecovery,
 }: {
   project: StoryProject;
   selection: ArtworkSelection;
@@ -74,6 +76,7 @@ export function ArtworkInspector({
   error: string | null;
   shared: boolean;
   onSharedChange: (value: boolean) => void;
+  onRecovery?: (project: StoryProject) => void;
 }) {
   const scene = resolveArtworkScene(project, selection.target);
   const placements = listArtworkPlacements(project);
@@ -126,6 +129,14 @@ export function ArtworkInspector({
   };
   return (
     <InspectorSection title="Artwork">
+      {onRecovery ? (
+        <ArtworkRecovery
+          project={project}
+          target={selection.target}
+          chapterId={chapterId}
+          onChange={onRecovery}
+        />
+      ) : null}
       <FormField label="Artwork in this chapter">
         <SelectInput
           value={JSON.stringify(selection.target)}

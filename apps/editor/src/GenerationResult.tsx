@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { GenerationJob } from "@earth-stories/story-schema";
 import { ActionButton, StatusNotice } from "@earth-stories/ui";
 export function GenerationResult({
@@ -7,6 +8,9 @@ export function GenerationResult({
   onEditInstructions,
   onDiscard,
   discarding = false,
+  artworkReview,
+  reviewPending = false,
+  reviewError = "",
 }: {
   job: GenerationJob;
   accepting: boolean;
@@ -14,10 +18,18 @@ export function GenerationResult({
   onEditInstructions: () => void;
   onDiscard?: () => void;
   discarding?: boolean;
+  artworkReview?: ReactNode;
+  reviewPending?: boolean;
+  reviewError?: string;
 }) {
   const candidate = job.candidate;
   if (!candidate) return <p role="status">Your story is being prepared.</p>;
-  const edits = job.plan?.textEdits ?? [];
+  const edits = job.artworkChanges ? [] : (job.plan?.textEdits ?? []);
+  const supportingEdits = job.artworkChanges
+    ? job.artworkChanges.groups
+        .filter((g) => job.artworkChanges!.selectedIds.includes(g.id))
+        .flatMap((g) => g.textEdits)
+    : edits;
   const additions = job.plan?.chapters ?? [];
   const scenes = job.plan?.visualSequences ?? [];
   const previewHref = job.enhancement
@@ -40,7 +52,16 @@ export function GenerationResult({
         </a>
         <ActionButton
           variant="surface"
-          disabled={job.stage !== "ready" || accepting || discarding}
+          disabled={
+            job.stage !== "ready" ||
+            accepting ||
+            discarding ||
+            reviewPending ||
+            Boolean(reviewError) ||
+            Boolean(
+              job.artworkChanges && !job.artworkChanges.selectedIds.length,
+            )
+          }
           onClick={onAccept}
         >
           {accepting
@@ -79,18 +100,33 @@ export function GenerationResult({
             : "Discards this generated version; your story stays unchanged."}
         </p>
       ) : null}
+      {reviewError ? (
+        <StatusNotice tone="danger">
+          Preview unavailable: {reviewError}
+        </StatusNotice>
+      ) : null}
+      {job.artworkChanges && !job.artworkChanges.selectedIds.length ? (
+        <StatusNotice>Choose at least one change to apply.</StatusNotice>
+      ) : null}
+      {artworkReview}
       <div>
         <h2>{candidate.project.metadata.title}</h2>
         <p>{candidate.project.metadata.description}</p>
         <p>
-          {scenes.length} visual {scenes.length === 1 ? "scene" : "scenes"} ·{" "}
-          {additions.length} new{" "}
-          {additions.length === 1 ? "chapter" : "chapters"}
-          {job.plan?.visualAccents?.length
-            ? ` · ${job.plan.visualAccents.length} companion ${job.plan.visualAccents.length === 1 ? "artwork" : "artworks"}`
-            : ""}
+          {job.artworkChanges ? (
+            `${job.artworkChanges.selectedIds.length} selected artwork changes`
+          ) : (
+            <>
+              {scenes.length} visual {scenes.length === 1 ? "scene" : "scenes"}{" "}
+              · {additions.length} new{" "}
+              {additions.length === 1 ? "chapter" : "chapters"}
+              {job.plan?.visualAccents?.length
+                ? ` · ${job.plan.visualAccents.length} companion ${job.plan.visualAccents.length === 1 ? "artwork" : "artworks"}`
+                : ""}
+            </>
+          )}
           {job.enhancement
-            ? ` · ${edits.length ? `${edits.length} supporting text ${edits.length === 1 ? "change" : "changes"}` : "Original text unchanged"}`
+            ? ` · ${supportingEdits.length ? `${supportingEdits.length} supporting text ${supportingEdits.length === 1 ? "change" : "changes"}` : "Original text unchanged"}`
             : ""}
         </p>
         <p>

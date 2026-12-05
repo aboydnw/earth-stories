@@ -61,7 +61,27 @@ No separate milestone PR is opened; execution continues into Parts 2 and 3.
 
 ## Part 2 — scoped changes and recovery
 
-Pending implementation.
+Implemented explicit Add/Replace scope, service-validated independent change groups,
+immutable before/after review, digest-bound selection/application, and private
+project-owned recovery receipts. Whole-story coverage no longer requires three
+artwork types. Recovery survives deletion of a generation job, preserves unrelated
+prose and supports session undo/redo; conflicting later edits offer a separate copy.
+
+Validation: 215 test files / 1,626 tests passed; typecheck, editor build and Storybook
+passed. Focused regression bundle: 154 tests. The browser journey passed with an
+explicit mock provider: two replacements, deselect one, preview/apply, publish,
+discard generation, reopen, restore, undo/redo, save and independent publication.
+The narrow reduced-motion screenshot was visually inspected. A proof click initially
+missed the moving shape's visible bounds; corrected to its visible center. The
+recovery history returns the latest 100 records, ordered by modification time.
+
+Changed files are formatted. The baseline formatting and offline-runtime limitations
+from Part 1 remain; final combined builds, publication/no-Git/smoke and offline checks
+are repeated in Part 3. The dedicated browser proof covers scoped replacement more
+thoroughly than the legacy smoke command; its extension is consolidated with Part 3.
+Inline review covered scope, literal text edits, conflicting groups, stale review
+responses, recovery crash windows, symlink rejection, provenance and retained assets.
+The milestone uses one commit and the final PR remains deferred until all work.
 
 ## Part 3 — bounded visual generation
 

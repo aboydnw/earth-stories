@@ -1,4 +1,9 @@
 import type {
+  ArtworkRevisionSummary,
+  ArtworkRestore,
+  ArtworkTarget,
+} from "@earth-stories/story-schema";
+import type {
   StoryBrief,
   GenerationJob,
   PublicationManifest,
@@ -545,10 +550,13 @@ export const retryGeneration = (id: string) =>
     `/api/generation/jobs/${encodeURIComponent(id)}/retry`,
     { method: "POST" },
   );
-export const acceptGeneration = (id: string) =>
+export const acceptGeneration = (
+  id: string,
+  options?: { expectedDigest: string },
+) =>
   request<{ projectId: string; candidateDigest: string }>(
     `/api/generation/jobs/${encodeURIComponent(id)}/accept`,
-    { method: "POST" },
+    { method: "POST", ...(options ? { body: JSON.stringify(options) } : {}) },
   );
 export const discardGeneration = (id: string) =>
   request<{ discarded: boolean }>(
@@ -636,3 +644,33 @@ export const prepareArtworkImage = (data: string) =>
     method: "POST",
     body: JSON.stringify({ data }),
   });
+
+export const artworkRevisions = (id: string) =>
+  request<ArtworkRevisionSummary[]>(
+    `/api/projects/${encodeURIComponent(id)}/artwork-revisions`,
+  );
+export const restoreArtworkPreview = (
+  id: string,
+  revisionId: string,
+  input: {
+    expectedUpdated: string;
+    target: ArtworkTarget;
+    draft?: StoryProject;
+  },
+) =>
+  request<ArtworkRestore>(
+    `/api/projects/${encodeURIComponent(id)}/artwork-revisions/${encodeURIComponent(revisionId)}/restore-preview`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+export const selectGenerationChanges = (
+  id: string,
+  input: { expectedDigest: string; selectedIds: string[] },
+) =>
+  request<GenerationJob>(
+    `/api/generation/jobs/${encodeURIComponent(id)}/selection`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+export const generationSource = (id: string) =>
+  request<StoryProject>(
+    `/api/generation/jobs/${encodeURIComponent(id)}/source`,
+  );

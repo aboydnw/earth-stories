@@ -1,3 +1,4 @@
+import { ArtworkRecovery } from "./ArtworkRecovery";
 import { ArtworkInspector } from "./ArtworkInspector";
 import {
   repairArtworkSelection,
@@ -2941,6 +2942,17 @@ export function App() {
                     setEditorRegion("canvas");
                   }}
                 />
+                {!selectedArtwork && selectedChapter ? (
+                  <ArtworkRecovery
+                    project={project}
+                    target={{ kind: "chapter", id: selectedChapter.id }}
+                    chapterId={selectedChapter.id}
+                    allowChapterRecovery
+                    onChange={(project) =>
+                      applyArtworkResult({ ok: true, project })
+                    }
+                  />
+                ) : null}
                 {selectedArtwork ? (
                   <>
                     <div aria-label="Artwork history">
@@ -2958,6 +2970,9 @@ export function App() {
                       </ActionButton>
                     </div>
                     <ArtworkInspector
+                      onRecovery={(project) =>
+                        applyArtworkResult({ ok: true, project })
+                      }
                       project={project}
                       chapterId={activeChapter}
                       selection={selectedArtwork}

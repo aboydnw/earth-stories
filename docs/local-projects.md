@@ -145,8 +145,8 @@ account registration for later reconnection. The UI reports unconfirmed revocati
 Existing-story AI enhancements stage an original project snapshot and bounded
 context under `.generation/<job>/source.json`. Routine status responses exclude
 these image/data inputs. The candidate retains the original project ID and asset
-paths, and only inserts illustrated chapters plus bounded supporting narrative
-replacements. Applying compares the current parsed project against the original
+paths. New artwork changes can add or explicitly replace selected placements,
+insert illustrated chapters, and propose bounded supporting narrative edits. Applying compares the current parsed project against the original
 under the project write lock, checks inspected/local source file size and modification
 time, and uses the ordinary atomic-save/backup mechanism. A repeat after a saved
 candidate but missing job receipt recognizes that same content and avoids duplicate
@@ -188,3 +188,33 @@ Editor-only names, locks and groups do not enter reader manifests. Hidden object
 remain editable but render invisibly, including throughout their motion tracks;
 their source references are retained. Preview and publication use the shared
 viewer renderer.
+
+## Scoped artwork review and recovery
+
+Enhancement defaults to **Add artwork**. **Replace selected artwork** authorizes
+only the checked placements, not every use of a shared scene. Whole story means
+considering the entire narrative; a useful result can contain one visual moment
+and no new chapters. Focused artwork limits changes to selected chapters. Source
+records, measured media, metadata, original chapter order, and publication settings
+stay protected.
+
+The generation record stores an immutable source, author scope, and independent
+change groups. Each group includes its dependent text and placement changes.
+Selection rebuilds the candidate on the service and changes its digest. Apply must
+match that exact reviewed digest; stale requests and empty selections are refused.
+Both before/after thumbnails use the actual shared renderer. Preview and acceptance
+use the same selected candidate. No selection operation publishes or saves a story.
+
+Accepted replacements also retain private targeted recovery records inside the
+project, independently of generation staging. A pending record is written before
+the atomic project save and committed after it. Retrying a save-before-receipt
+interruption finalizes the same receipt. Orphan pending records cannot be restored.
+Public API responses expose only summaries, not receipt paths or raw records.
+
+**Restore previous artwork** checks the affected artwork and supporting text and
+creates an ordinary undoable draft. Other prose/source edits survive. If affected
+content has changed, **Add previous scene as a copy** retains those edits and adds
+an unplaced scene; **Use existing scene** can place it later. The editor can include
+its validated unsaved draft in the read-only restore preview request, while the
+service still checks the saved revision. Deleting a generation record preserves
+applied assets and recovery. Recovery never publishes.

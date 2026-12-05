@@ -50,29 +50,9 @@ export function inspectVisualTreatment(
         `Move the transition after ${chapter.afterChapterId} outside the continuous map group; use companion art alongside its narrative instead.`,
       );
   }
-  if (!immersive.length)
+  if (![...immersive, ...transitions, ...companions].length)
     issues.push(
-      "Include an immersive visual sequence using original narrative chapters.",
-    );
-  if (!transitions.length)
-    issues.push(
-      "Include a purposeful illustrated transition beside an original narrative chapter.",
-    );
-  if (!companions.length)
-    issues.push(
-      "Include companion artwork on existing story content beyond credits.",
-    );
-  const placements = [...immersive, ...transitions, ...companions];
-  // Bucket chapter centers into thirds so short stories still have a middle
-  // (four chapters occupy beginning, middle, middle, and later).
-  const bands = new Set(
-    placements.map((position) =>
-      Math.min(2, Math.floor(((position + 0.5) * 3) / narrative.length)),
-    ),
-  );
-  if (bands.size < 3)
-    issues.push(
-      "Distribute artwork through the beginning, middle and later narrative. Opening-only or credits-only decoration does not satisfy Whole story.",
+      "Include at least one purposeful artwork change supporting narrative content beyond credits.",
     );
   return issues;
 }

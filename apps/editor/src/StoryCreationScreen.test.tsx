@@ -10,7 +10,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { EarthStoriesProvider } from "@earth-stories/ui";
 import { StoryCreationScreen } from "./StoryCreationScreen";
 import * as api from "./api";
-vi.mock("@earth-stories/viewer", () => ({ StoryViewer: () => null }));
+vi.mock("@earth-stories/viewer", () => ({
+  StoryViewer: () => null,
+  SceneCanvas: () => null,
+}));
 vi.mock("./api", () => ({
   chatGPTStatus: vi.fn().mockResolvedValue({
     configured: false,
@@ -35,6 +38,8 @@ vi.mock("./api", () => ({
   retryGeneration: vi.fn(),
   discardGeneration: vi.fn(),
   generationPreview: vi.fn(),
+  generationSource: vi.fn(),
+  selectGenerationChanges: vi.fn(),
 }));
 afterEach(cleanup);
 it("explains missing credentials and keeps generation disabled", async () => {
@@ -246,7 +251,7 @@ it("restores a failed brief and its references, then submits edits as a new job"
 });
 
 it.each([
-  [1, "focused"],
+  [1, "whole-story"],
   [3, "whole-story"],
 ])(
   "offers the correct default for an existing story with %i prose chapter(s)",
@@ -309,9 +314,7 @@ it.each([
       name: /Whole story/,
     }) as HTMLOptionElement;
     expect(select.value).toBe(treatment);
-    expect(whole.disabled).toBe(chapterCount < 3);
-    if (chapterCount < 3)
-      expect(screen.getByText(/Choose Focused artwork/)).toBeTruthy();
+    expect(whole.disabled).toBe(false);
     fireEvent.change(
       screen.getByLabelText("What would you like to add or change visually?"),
       {
@@ -420,4 +423,163 @@ it("shows one busy state and cancellation without premature review actions", asy
   fireEvent.click(screen.getByRole("button", { name: "Cancel generation" }));
   await screen.findByRole("button", { name: "Retry generation" });
   expect(screen.queryByRole("status", { name: "Story generation" })).toBeNull();
+});
+
+it("serializes selection against the current digest and disables Apply for an empty selection", async () => {
+  const { artworkReviewFixture } = await import("./artworkReviewFixtures");
+  const { source, job } = artworkReviewFixture();
+  vi.mocked(api.getGeneration).mockResolvedValue(job);
+  vi.mocked(api.generationSource).mockResolvedValue(source);
+  vi.mocked(api.generationPreview).mockResolvedValue({} as never);
+  vi.mocked(api.openProject).mockResolvedValue(source);
+  let resolveSelection!: (value: typeof job) => void;
+  vi.mocked(api.selectGenerationChanges).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveSelection = resolve;
+      }),
+  );
+  const onCreated = vi.fn(async () => {});
+  render(
+    <EarthStoriesProvider>
+      <StoryCreationScreen
+        sourceProjectId={source.id}
+        jobId={job.id}
+        preview={false}
+        onNavigate={() => {}}
+        onCreated={onCreated}
+        onBack={() => {}}
+        onWorkspace={() => {}}
+      />
+    </EarthStoriesProvider>,
+  );
+  const checkbox = await screen.findByRole("checkbox");
+  await waitFor(() =>
+    expect((checkbox as HTMLInputElement).disabled).toBe(false),
+  );
+  fireEvent.click(checkbox);
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Apply to story",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  expect(api.selectGenerationChanges).toHaveBeenLastCalledWith(job.id, {
+    expectedDigest: job.candidate!.digest,
+    selectedIds: [],
+  });
+  const empty = {
+    ...job,
+    artworkChanges: { ...job.artworkChanges!, selectedIds: [] },
+    candidate: { ...job.candidate!, digest: "c".repeat(64) },
+  };
+  resolveSelection(empty);
+  await waitFor(() =>
+    expect((checkbox as HTMLInputElement).disabled).toBe(false),
+  );
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Apply to story",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  fireEvent.click(checkbox);
+  expect(api.selectGenerationChanges).toHaveBeenLastCalledWith(job.id, {
+    expectedDigest: empty.candidate.digest,
+    selectedIds: ["opening-change"],
+  });
+  const selected = {
+    ...job,
+    candidate: { ...job.candidate!, digest: "d".repeat(64) },
+  };
+  resolveSelection(selected);
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Apply to story",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+  vi.mocked(api.acceptGeneration).mockResolvedValue({
+    projectId: source.id,
+    candidateDigest: selected.candidate.digest,
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Apply to story" }));
+  await waitFor(() =>
+    expect(api.acceptGeneration).toHaveBeenLastCalledWith(job.id, {
+      expectedDigest: selected.candidate.digest,
+    }),
+  );
+});
+it("ignores a late selection response after opening another review", async () => {
+  const { artworkReviewFixture } = await import("./artworkReviewFixtures");
+  const { source, job } = artworkReviewFixture();
+  const other = {
+    ...job,
+    id: "other",
+    candidate: {
+      ...job.candidate!,
+      project: {
+        ...job.candidate!.project,
+        metadata: {
+          ...job.candidate!.project.metadata,
+          title: "Another review",
+        },
+      },
+    },
+  };
+  vi.mocked(api.getGeneration).mockImplementation(async (id) =>
+    id === "other" ? other : job,
+  );
+  vi.mocked(api.generationSource).mockResolvedValue(source);
+  vi.mocked(api.generationPreview).mockResolvedValue({} as never);
+  vi.mocked(api.openProject).mockResolvedValue(source);
+  let resolveSelection!: (value: typeof job) => void;
+  vi.mocked(api.selectGenerationChanges).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveSelection = resolve;
+      }),
+  );
+  const props = {
+    sourceProjectId: source.id,
+    preview: false,
+    onNavigate: () => {},
+    onCreated: async () => {},
+    onBack: () => {},
+    onWorkspace: () => {},
+  };
+  const { rerender } = render(
+    <EarthStoriesProvider>
+      <StoryCreationScreen {...props} jobId={job.id} />
+    </EarthStoriesProvider>,
+  );
+  const checkbox = await screen.findByRole("checkbox");
+  await waitFor(() =>
+    expect((checkbox as HTMLInputElement).disabled).toBe(false),
+  );
+  fireEvent.click(checkbox);
+  rerender(
+    <EarthStoriesProvider>
+      <StoryCreationScreen {...props} jobId="other" />
+    </EarthStoriesProvider>,
+  );
+  await screen.findByRole("heading", { name: "Another review" });
+  resolveSelection({
+    ...job,
+    candidate: {
+      ...job.candidate!,
+      project: {
+        ...job.candidate!.project,
+        metadata: { ...job.candidate!.project.metadata, title: "Stale result" },
+      },
+    },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  expect(screen.queryByRole("heading", { name: "Stale result" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "Another review" })).toBeTruthy();
 });

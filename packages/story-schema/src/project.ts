@@ -415,16 +415,17 @@ export const storyProjectV3Schema = storyProjectV2Schema
       ctx.addIssue({ code: "custom", path: ["visualSequences"], message });
   });
 
+export const artworkIllustratedChapterSchema = chapterBaseSchema
+  .extend({
+    type: z.literal("illustrated"),
+    alt: z.string(),
+    caption: z.string().default(""),
+    sceneId: artworkSceneIdSchema,
+  })
+  .strict();
 export const artworkChapterSchema = z.discriminatedUnion("type", [
   ...legacyProjectChapterSchema.options,
-  chapterBaseSchema
-    .extend({
-      type: z.literal("illustrated"),
-      alt: z.string(),
-      caption: z.string().default(""),
-      sceneId: artworkSceneIdSchema,
-    })
-    .strict(),
+  artworkIllustratedChapterSchema,
 ]);
 export const storyProjectV4Schema = z
   .object({

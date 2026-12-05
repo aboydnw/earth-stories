@@ -249,7 +249,8 @@ Candidate URLs survive restart. Discarding a candidate preserves accepted storie
 Run `yarn smoke:generation --mock` for disposable integration verification. This
 is not evidence of live account/model access. For a live test, sign in through the
 running editor, enhance an existing story, inspect its reader preview, apply the
-result, edit it, and reopen it. No credential is read or printed by the smoke script.
+result, edit it, and reopen it. Accepted replacements offer **Restore previous
+artwork**; deleting their generation record does not remove that recovery. No credential is read or printed by the smoke script.
 The integration follows the official [local sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)
 and [plan-usage limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
 
@@ -260,8 +261,11 @@ form opens. Describe the visual direction, add references, and choose **Generate
 visual enhancements**. The existing story supplies the context; there is no need
 to paste its content into the form.
 
-Review the complete reader preview, insertion positions, context-coverage notes,
-and exact proposed text changes, then choose **Apply to story**. The result updates
+Choose **Add artwork** or **Replace selected artwork**, then review the before/after
+change groups, source-coverage notes, and exact supporting text changes. Keep the
+groups you want and inspect the selected reader preview before **Apply to story**.
+Whole story considers the full narrative without requiring new chapters or a
+particular mix of placements. The result updates
 the same editable project through the normal atomic save and backup path. It does
 not publish. If the story or an inspected local asset changed during generation,
 applying is blocked. **Edit brief and references** preserves your direction and

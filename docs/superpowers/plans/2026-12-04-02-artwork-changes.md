@@ -394,3 +394,8 @@ snapshot. Public service responses expose summaries, never the private receipt.
 - Exact selected preview, stale protection and accessible review: Task 3.
 - Durable recovery and atomic crash behavior: Task 4.
 - Full authoring/publication journey and documentation: Task 5.
+
+## Execution record
+
+Implemented inline; see [execution evidence](2026-12-05-illustration-execution.md).
+Final combined release checks and the single ready-for-review PR are tracked in Part 3.

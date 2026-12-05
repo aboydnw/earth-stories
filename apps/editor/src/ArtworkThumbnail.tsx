@@ -7,9 +7,11 @@ import { resolvePreviewManifest } from "./resolvePreviewManifest";
 export function ArtworkThumbnail({
   project,
   sceneId,
+  assetHrefs,
 }: {
   project: StoryProject;
   sceneId: string;
+  assetHrefs?: Record<string, string>;
 }) {
   const preview = useMemo(() => {
     const scene = project.artworkScenes.find((s) => s.id === sceneId);
@@ -36,10 +38,12 @@ export function ArtworkThumbnail({
     );
     if (result.status !== "ready") return null;
     const manifest = resolvePreviewManifest(project, result.manifest);
+    for (const asset of manifest.assets)
+      if (assetHrefs?.[asset.id]) asset.href = assetHrefs[asset.id]!;
     const chapter = manifest.chapters[0];
     if (chapter?.type !== "illustrated") return null;
     return { chapter, assets: new Map(manifest.assets.map((a) => [a.id, a])) };
-  }, [project, sceneId]);
+  }, [project, sceneId, assetHrefs]);
   return preview ? (
     <SceneCanvas
       scene={preview.chapter.scene}

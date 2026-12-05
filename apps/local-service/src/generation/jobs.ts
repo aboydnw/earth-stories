@@ -1,3 +1,9 @@
+import {
+  buildArtworkCandidate,
+  validateArtworkScope,
+  validateArtworkDeliverables,
+  compareArtworkChanges,
+} from "./artwork-changes.js";
 import { migrateGenerationJob } from "./job-migration.js";
 import {
   prepareSuppliedArtwork,
@@ -21,10 +27,15 @@ import {
   rm,
 } from "node:fs/promises";
 import { dirname, join, relative, isAbsolute } from "node:path";
-import { ProjectStore } from "@earth-stories/project-store";
+import {
+  ProjectStore,
+  createArtworkRevision,
+} from "@earth-stories/project-store";
 import { compileProject } from "@earth-stories/publisher/compile";
 import {
   generationJobSchema,
+  artworkScopeSchema,
+  artworkChangeSetSchema,
   storyBriefSchema,
   referenceInputSchema,
   generationPlanIssues,
@@ -265,6 +276,24 @@ export class GenerationJobs {
         const issue = wholeStoryVisualTreatmentIssue(snapshot.project);
         if (issue) throw new Error(issue);
       }
+      const artworkScope = snapshot
+        ? artworkScopeSchema.parse(
+            brief.artworkScope ?? {
+              mode: "add",
+              chapterIds: snapshot.project.chapters.map((c) => c.id),
+              replacementTargets: [],
+            },
+          )
+        : undefined;
+      if (artworkScope?.mode === "replace" && !this.provider.planArtwork)
+        throw new Error(
+          "This generation provider does not support replacing selected artwork.",
+        );
+      if (snapshot && artworkScope)
+        validateArtworkScope(snapshot.project, artworkScope);
+      if (!snapshot && brief.artworkScope?.mode === "replace")
+        throw new Error("Choose an existing story before replacing artwork.");
+      if (snapshot) snapshot.artworkScope = artworkScope;
       const id = randomUUID();
       await mkdir(this.directory(id), { mode: 0o700 });
       await mkdir(join(this.directory(id), "assets"));
@@ -281,6 +310,7 @@ export class GenerationJobs {
         updatedAt: now,
         usage: [],
         acceptance: null,
+        ...(artworkScope ? { artworkScope } : {}),
         ...(snapshot
           ? {
               enhancement: {
@@ -321,6 +351,11 @@ export class GenerationJobs {
       throw new Error(
         "The original story snapshot failed integrity validation.",
       );
+    if (
+      job.artworkScope &&
+      JSON.stringify(snapshot.artworkScope) !== JSON.stringify(job.artworkScope)
+    )
+      throw new Error("The saved artwork scope failed integrity validation.");
     snapshot.project = storyProjectSchema.parse(snapshot.project);
     if (
       digestBytes(JSON.stringify(snapshot.project)) !==
@@ -402,7 +437,66 @@ export class GenerationJobs {
       }
       if (snapshot)
         validateSuppliedSources(job.assets, snapshot.project.sources);
-      if (!job.plan) {
+      if (
+        !job.plan &&
+        !job.artworkChanges &&
+        snapshot &&
+        job.artworkScope &&
+        this.provider.planArtwork
+      ) {
+        const result = await this.provider.planArtwork(
+          job.brief,
+          [...references, ...snapshot.references],
+          signal,
+          snapshot.project,
+          job.artworkScope,
+        );
+        signal.throwIfAborted();
+        const groups = result.groups.map((group) => ({
+          ...group,
+          scenes: group.scenes.map((scene) => ({
+            ...scene,
+            origin: { kind: "generated" as const, generationId: id },
+            layers: scene.layers.map((layer) => ({
+              ...layer,
+              origin:
+                layer.kind === "image" &&
+                job.assets.some((a) => a.id === layer.sourceId)
+                  ? { kind: "supplied" as const }
+                  : { kind: "generated" as const, generationId: id },
+            })),
+          })),
+        }));
+        const changes = artworkChangeSetSchema.parse({
+          version: 1,
+          sourceDigest: job.enhancement!.sourceDigest,
+          groups,
+          selectedIds: groups.map((g) => g.id),
+        });
+        validateArtworkDeliverables(groups, job.brief, job.assets);
+        const candidate = buildArtworkCandidate(
+          snapshot.project,
+          changes,
+          job.artworkScope,
+          job.assets,
+          result.warnings,
+        );
+        job = await this.change(
+          id,
+          (j) => {
+            j.artworkChanges = changes;
+            j.artworkSummaries = compareArtworkChanges(
+              snapshot.project,
+              candidate.project,
+              groups,
+            );
+            j.enhancement!.warnings.push(...result.warnings);
+            j.usage.push(result.usage);
+          },
+          signal,
+        );
+      }
+      if (!job.plan && !job.artworkChanges) {
         const result = await this.provider.plan(
           job.brief,
           [...references, ...(snapshot?.references ?? [])],
@@ -428,7 +522,7 @@ export class GenerationJobs {
         },
         signal,
       );
-      if (job.plan!.artwork.length)
+      if (job.plan?.artwork.length)
         throw new Error(
           "This unfinished candidate requires the retired image-generation service. Start a new vector story; existing ready stories are preserved.",
         );
@@ -456,7 +550,15 @@ export class GenerationJobs {
         );
       }
       const candidate = job.enhancement
-        ? assembleEnhancement(job, (await this.source(job)).project)
+        ? job.artworkChanges && job.artworkScope
+          ? buildArtworkCandidate(
+              (await this.source(job)).project,
+              job.artworkChanges,
+              job.artworkScope,
+              job.assets,
+              job.enhancement.warnings,
+            )
+          : assembleEnhancement(job, (await this.source(job)).project)
         : assembleCandidate(job);
       if (!job.enhancement && referenceWarnings.length) {
         candidate.warnings = [...candidate.warnings, ...referenceWarnings];
@@ -542,6 +644,14 @@ export class GenerationJobs {
       throw new Error("Generation asset failed integrity validation.");
     return bytes;
   }
+  async reviewSource(id: string) {
+    const job = await this.get(id);
+    if (!job.artworkChanges || !["ready", "accepted"].includes(job.stage))
+      throw new Error("This artwork review is not ready.");
+    const snapshot = await this.source(job);
+    await verifySourceFiles(this.store, snapshot);
+    return snapshot.project;
+  }
   async preview(id: string) {
     const job = await this.get(id);
     if (!job.candidate || !["ready", "accepted"].includes(job.stage))
@@ -586,9 +696,60 @@ export class GenerationJobs {
     }
     return manifest;
   }
-  async accept(id: string) {
+  async selectChanges(
+    id: string,
+    input: { expectedDigest: string; selectedIds: string[] },
+  ) {
     return this.lock(id, async () => {
       const job = await this.get(id);
+      if (
+        job.stage !== "ready" ||
+        !job.candidate ||
+        !job.artworkChanges ||
+        !job.artworkScope ||
+        !job.enhancement
+      )
+        throw new Error("This artwork is not available for selection.");
+      const { digest, ...data } = job.candidate;
+      if (
+        digest !== input.expectedDigest ||
+        digestBytes(JSON.stringify(data)) !== digest
+      )
+        throw new Error(
+          "The reviewed candidate digest changed. Reload the review.",
+        );
+      const snapshot = await this.source(job);
+      await verifySourceFiles(this.store, snapshot);
+      const changes = artworkChangeSetSchema.parse({
+        ...job.artworkChanges,
+        selectedIds: input.selectedIds,
+      });
+      const candidate = buildArtworkCandidate(
+        snapshot.project,
+        changes,
+        job.artworkScope,
+        job.assets,
+        job.enhancement.warnings,
+      );
+      job.artworkChanges = changes;
+      job.candidate = candidate;
+      await this.save(job);
+      return job;
+    });
+  }
+  async accept(id: string, options?: { expectedDigest: string }) {
+    return this.lock(id, async () => {
+      const job = await this.get(id);
+      if (
+        job.artworkChanges &&
+        (!options?.expectedDigest ||
+          options.expectedDigest !== job.candidate?.digest)
+      )
+        throw new Error(
+          "Apply requires the current reviewed candidate digest.",
+        );
+      if (job.artworkChanges && !job.artworkChanges.selectedIds.length)
+        throw new Error("Choose at least one artwork change before applying.");
       if (job.stage === "accepted" && job.acceptance) return job.acceptance;
       if (job.stage !== "ready" || !job.candidate)
         throw new Error("Preview a ready candidate before creating the story.");
@@ -597,7 +758,16 @@ export class GenerationJobs {
         throw new Error("Candidate integrity check failed.");
       if (job.enhancement) {
         const snapshot = await this.source(job);
-        const expected = assembleEnhancement(job, snapshot.project);
+        const expected =
+          job.artworkChanges && job.artworkScope
+            ? buildArtworkCandidate(
+                snapshot.project,
+                job.artworkChanges,
+                job.artworkScope,
+                job.assets,
+                job.enhancement.warnings,
+              )
+            : assembleEnhancement(job, snapshot.project);
         if (expected.digest !== digest)
           throw new Error(
             "The enhancement no longer matches its approved plan.",
@@ -613,6 +783,21 @@ export class GenerationJobs {
               contents: await this.asset(id, a.path),
             })),
           ),
+          job.artworkChanges?.groups
+            .filter(
+              (g) =>
+                job.artworkChanges!.selectedIds.includes(g.id) &&
+                g.removeTargets.length,
+            )
+            .map((group) =>
+              createArtworkRevision(
+                digestBytes(`${id}:${group.id}`).slice(0, 32),
+                snapshot.project,
+                job.candidate!.project,
+                group,
+                digest,
+              ),
+            ) ?? [],
         );
         job.acceptance = {
           projectId: job.enhancement.projectId,
