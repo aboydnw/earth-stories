@@ -1,0 +1,174 @@
+{
+  "schema": "earth-stories/publication/v3",
+  "metadata": {
+    "title": "Fjord",
+    "description": "Synthetic illustration test",
+    "author": null
+  },
+  "assets": [
+    {
+      "id": "original",
+      "label": "Original illustration",
+      "kind": "image",
+      "delivery": "included",
+      "href": "assets/original.png",
+      "attribution": null,
+      "provenance": {
+        "publisher": null,
+        "sourceUrl": null,
+        "licenseName": null,
+        "licenseUrl": null,
+        "dataUpdatedAt": null,
+        "accessedAt": null,
+        "staleAfterDays": null,
+        "temporalCoverage": null,
+        "spatialCoverage": null,
+        "transformations": []
+      },
+      "sizeBytes": null,
+      "tileType": null,
+      "presentation": {
+        "opacity": 0.85,
+        "color": "#cf3f02",
+        "strokeColor": "#443f3f",
+        "radius": 6,
+        "sourceLayer": null,
+        "rasterBand": 1,
+        "rescale": null,
+        "colormap": "viridis",
+        "colormapReversed": false,
+        "legendTitle": "",
+        "legendVisible": true,
+        "symbolProperty": null,
+        "categoryColors": {},
+        "filterProperty": null,
+        "filterValue": null
+      },
+      "zarr": null,
+      "cog": null,
+      "trajectory": null,
+      "copc": null
+    }
+  ],
+  "chapters": [
+    {
+      "id": "opening",
+      "title": "At the ice",
+      "narrative": "The original narrative.",
+      "type": "illustrated",
+      "alt": "Old line drawing",
+      "caption": "",
+      "scene": {
+        "width": 1000,
+        "height": 600,
+        "staticProgress": 1,
+        "motionStrength": 1,
+        "scrollLength": 2,
+        "layers": [
+          {
+            "id": "old-shape",
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1,
+            "opacity": 1,
+            "keyframes": [],
+            "kind": "path",
+            "pathData": "M 0 0 L 1 0 L 1 1 Z",
+            "fillRole": "accent",
+            "strokeRole": null,
+            "strokeWidth": 0.005
+          }
+        ]
+      }
+    }
+  ],
+  "externalDependencies": [
+    {
+      "resourceId": "neutral",
+      "href": "https://example.com/style.json",
+      "requirements": ["network", "cors"]
+    }
+  ],
+  "hostingRequirements": ["static-http"],
+  "continuations": [],
+  "publication": {
+    "profile": "connected",
+    "theme": "cng"
+  },
+  "basemap": {
+    "delivery": "connected",
+    "id": "neutral",
+    "label": "Neutral",
+    "styleUrl": "https://example.com/style.json",
+    "attribution": null
+  },
+  "connectivity": {
+    "requested": "connected",
+    "state": "pending"
+  },
+  "dependencies": [
+    {
+      "id": "basemap:neutral:style",
+      "owner": {
+        "type": "basemap",
+        "id": "neutral"
+      },
+      "locator": "https://example.com/style.json",
+      "estimatedBytes": null,
+      "delivery": "connected",
+      "materialization": "none",
+      "requirements": ["network", "cors"]
+    },
+    {
+      "id": "source:original:data",
+      "owner": {
+        "type": "source",
+        "id": "original"
+      },
+      "locator": "assets/original.png",
+      "estimatedBytes": null,
+      "delivery": "unsupported",
+      "materialization": "none",
+      "requirements": [],
+      "reason": "Included bytes have not been materialized and verified with a SHA-256 digest."
+    }
+  ],
+  "projectionDefinitions": [],
+  "runtimeAssets": [],
+  "visualSequences": [
+    {
+      "id": "fjord-sequence",
+      "alt": "Supplied fjord",
+      "caption": "",
+      "scene": {
+        "width": 1000,
+        "height": 600,
+        "staticProgress": 1,
+        "motionStrength": 1,
+        "scrollLength": 2,
+        "layers": [
+          {
+            "id": "original-image",
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1,
+            "opacity": 1,
+            "keyframes": [],
+            "kind": "image",
+            "alt": "Fjord",
+            "assetId": "original"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "chapterId": "opening",
+          "start": 0,
+          "end": 1
+        }
+      ]
+    }
+  ]
+}

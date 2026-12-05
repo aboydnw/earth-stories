@@ -37,7 +37,7 @@ it("accepts through the job manager and returns its exact receipt", async () => 
   const jobs = { accept } as unknown as GenerationJobs;
   const response = { writeHead: vi.fn(), end: vi.fn() };
   await generationRoute(
-    { method: "POST" } as never,
+    Object.assign(Readable.from([]), { method: "POST" }) as never,
     response as never,
     new URL("http://localhost/api/generation/jobs/job/accept"),
     jobs,
@@ -140,4 +140,48 @@ it("forwards a valid enhancement request including map limits and source version
     id: "job",
     brief: { references: [] },
   });
+});
+it("validates bounded selection and exact acceptance bodies", async () => {
+  const selectChanges = vi
+      .fn()
+      .mockResolvedValue({ brief: { references: [] } }),
+    accept = vi.fn().mockResolvedValue({
+      projectId: "story",
+      candidateDigest: "a".repeat(64),
+    });
+  const jobs = { selectChanges, accept } as unknown as GenerationJobs;
+  const call = async (action: string, value: unknown) => {
+    const request = Object.assign(
+        Readable.from([Buffer.from(JSON.stringify(value))]),
+        { method: "POST" },
+      ),
+      response = { writeHead: vi.fn(), end: vi.fn() };
+    await generationRoute(
+      request as never,
+      response as never,
+      new URL(`http://localhost/api/generation/jobs/job/${action}`),
+      jobs,
+    );
+    return response;
+  };
+  const expectedDigest = "a".repeat(64);
+  await call("selection", { expectedDigest, selectedIds: ["one"] });
+  expect(selectChanges).toHaveBeenCalledWith("job", {
+    expectedDigest,
+    selectedIds: ["one"],
+  });
+  for (const invalid of [
+    { expectedDigest, selectedIds: ["one", "one"] },
+    { expectedDigest, selectedIds: [], project: {} },
+    { expectedDigest, selectedIds: ["x".repeat(70000)] },
+  ])
+    expect((await call("selection", invalid)).writeHead.mock.calls[0]![0]).toBe(
+      400,
+    );
+  await call("accept", { expectedDigest });
+  expect(accept).toHaveBeenCalledWith("job", { expectedDigest });
+  expect(
+    (await call("accept", { expectedDigest, project: {} })).writeHead.mock
+      .calls[0]![0],
+  ).toBe(400);
 });

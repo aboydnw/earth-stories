@@ -1,4 +1,16 @@
 import {
+  listArtworkRevisions,
+  readArtworkRevision,
+  prepareArtworkRestore,
+  prepareArtworkRevisions,
+  commitArtworkRevisions,
+} from "./artwork-revisions.js";
+import type {
+  ArtworkRevision,
+  ArtworkTarget,
+  ArtworkRestore,
+} from "@earth-stories/story-schema";
+import {
   importCandidateDirectory,
   serializeCandidate,
   type CandidateImport,
@@ -8,6 +20,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import {
   copyFile,
   lstat,
+  link,
   mkdir,
   open,
   readFile,
@@ -317,85 +330,136 @@ export class ProjectStore {
     original: StoryProject,
     verifyAssets: () => Promise<void> = async () => {},
     artwork: { path: string; digest: string; contents: Uint8Array }[] = [],
+    revisions: ArtworkRevision[] = [],
   ): Promise<StoryProject> {
     const project = storyProjectSchema.parse(value);
     if (project.id !== id || original.id !== id)
       throw new Error("Project ID cannot be changed");
-    return this.writeAtomicWithCheck(id, true, async () => {
-      const current = await this.read(id);
-      const withoutUpdated = (p: StoryProject) =>
-        JSON.stringify({ ...p, metadata: { ...p.metadata, updated: "" } });
-      // Recover an apply whose story save succeeded before its job receipt was saved.
-      if (withoutUpdated(current) === withoutUpdated(project))
-        return { unchanged: current };
-      await verifyAssets();
-      if (JSON.stringify(current) !== JSON.stringify(original))
-        throw new Error(
-          "This story changed during generation. Edit the brief and generate again before applying.",
-        );
-      // Materialize reviewed artwork under the same project lock, before the atomic story save.
-      // Failed saves can leave unreferenced content-addressed files, never a partially updated story.
-      let total = 0;
-      for (const asset of artwork) {
-        total += asset.contents.byteLength;
-        if (
-          total > 100 * 1024 * 1024 ||
-          asset.contents.byteLength > 20 * 1024 * 1024 ||
-          !/^[a-f0-9]{64}$/.test(asset.digest) ||
-          asset.path !== `assets/${asset.digest}.png` ||
-          createHash("sha256").update(asset.contents).digest("hex") !==
-            asset.digest ||
-          !project.sources.some(
-            (s) => s.kind === "image" && s.path === asset.path,
-          )
-        )
-          throw new Error("Invalid supplied artwork.");
-      }
-      if (artwork.length) {
-        const directory = join(this.directory(id), "assets");
-        await mkdir(directory, { recursive: true });
-        if ((await lstat(directory)).isSymbolicLink())
-          throw new Error("Artwork directory cannot be a symbolic link.");
-        for (const asset of artwork) {
-          const destination = this.assetPath(id, asset.path);
-          const existing = await lstat(destination).catch(
-            (e: NodeJS.ErrnoException) => {
-              if (e.code === "ENOENT") return null;
-              throw e;
-            },
+    return this.writeAtomicWithCheck(
+      id,
+      true,
+      async () => {
+        const current = await this.read(id);
+        const withoutUpdated = (p: StoryProject) =>
+          JSON.stringify({ ...p, metadata: { ...p.metadata, updated: "" } });
+        // Recover an apply whose story save succeeded before its job receipt was saved.
+        if (withoutUpdated(current) === withoutUpdated(project))
+          return { unchanged: current };
+        await verifyAssets();
+        if (JSON.stringify(current) !== JSON.stringify(original))
+          throw new Error(
+            "This story changed during generation. Edit the brief and generate again before applying.",
           );
-          if (existing) {
-            if (
-              !existing.isFile() ||
-              existing.isSymbolicLink() ||
-              createHash("sha256")
-                .update(await readFile(destination))
-                .digest("hex") !== asset.digest
+        // Materialize reviewed artwork under the same project lock, before the atomic story save.
+        // Failed saves can leave unreferenced content-addressed files, never a partially updated story.
+        let total = 0;
+        for (const asset of artwork) {
+          total += asset.contents.byteLength;
+          if (
+            total > 100 * 1024 * 1024 ||
+            asset.contents.byteLength > 20 * 1024 * 1024 ||
+            !/^[a-f0-9]{64}$/.test(asset.digest) ||
+            asset.path !== `assets/${asset.digest}.png` ||
+            createHash("sha256").update(asset.contents).digest("hex") !==
+              asset.digest ||
+            !project.sources.some(
+              (s) => s.kind === "image" && s.path === asset.path,
             )
-              throw new Error("Supplied artwork destination conflict.");
-          } else {
-            const file = await open(destination, "wx", 0o600);
-            try {
-              await file.writeFile(asset.contents);
-              await file.sync();
-            } catch (error) {
+          )
+            throw new Error("Invalid supplied artwork.");
+        }
+        if (artwork.length) {
+          const directory = join(this.directory(id), "assets");
+          await mkdir(directory, { recursive: true });
+          if ((await lstat(directory)).isSymbolicLink())
+            throw new Error("Artwork directory cannot be a symbolic link.");
+          for (const asset of artwork) {
+            const destination = this.assetPath(id, asset.path);
+            const existing = await lstat(destination).catch(
+              (e: NodeJS.ErrnoException) => {
+                if (e.code === "ENOENT") return null;
+                throw e;
+              },
+            );
+            if (existing) {
+              if (
+                !existing.isFile() ||
+                existing.isSymbolicLink() ||
+                createHash("sha256")
+                  .update(await readFile(destination))
+                  .digest("hex") !== asset.digest
+              )
+                throw new Error("Supplied artwork destination conflict.");
+            } else {
+              const file = await open(destination, "wx", 0o600);
+              try {
+                await file.writeFile(asset.contents);
+                await file.sync();
+              } catch (error) {
+                await file.close();
+                await rm(destination, { force: true });
+                throw error;
+              }
               await file.close();
-              await rm(destination, { force: true });
-              throw error;
             }
-            await file.close();
           }
         }
-      }
-      return storyProjectSchema.parse({
-        ...project,
-        metadata: {
-          ...project.metadata,
-          created: current.metadata.created,
-          updated: nextUpdated(current.metadata.updated),
-        },
-      });
+        return storyProjectSchema.parse({
+          ...project,
+          metadata: {
+            ...project.metadata,
+            created: current.metadata.created,
+            updated: nextUpdated(current.metadata.updated),
+          },
+        });
+      },
+      {
+        beforeWrite: async () =>
+          prepareArtworkRevisions(
+            this.directory(id),
+            revisions,
+            original,
+            project,
+          ),
+        afterWrite: async (current) =>
+          commitArtworkRevisions(this.directory(id), revisions, current),
+      },
+    );
+  }
+
+  async artworkRevisions(id: string) {
+    await this.read(id);
+    return listArtworkRevisions(this.directory(id));
+  }
+  async restoreArtworkPreview(
+    id: string,
+    revisionId: string,
+    input: {
+      expectedUpdated: string;
+      target: ArtworkTarget;
+      draft?: StoryProject;
+    },
+  ): Promise<ArtworkRestore> {
+    let result: ArtworkRestore | undefined;
+    await this.writeAtomicWithCheck(id, false, async () => {
+      const current = await this.read(id);
+      if (current.metadata.updated !== input.expectedUpdated)
+        throw new Error(
+          "The story changed. Reload before restoring previous artwork.",
+        );
+      const draft = input.draft
+        ? storyProjectSchema.parse(input.draft)
+        : current;
+      if (draft.id !== id || draft.metadata.updated !== input.expectedUpdated)
+        throw new Error("The draft does not match this story revision.");
+      result = prepareArtworkRestore(
+        draft,
+        await readArtworkRevision(this.directory(id), revisionId),
+        input.target,
+      );
+      return { unchanged: current };
     });
+    return result!;
   }
 
   async archive(id: string): Promise<void> {
@@ -551,6 +615,10 @@ export class ProjectStore {
     id: string,
     createBackup: boolean,
     projectFactory: () => Promise<StoryProject | { unchanged: StoryProject }>,
+    hooks: {
+      beforeWrite?: () => Promise<void>;
+      afterWrite?: (project: StoryProject) => Promise<void>;
+    } = {},
   ): Promise<StoryProject> {
     const projectDirectory = this.directory(id);
     const storyPath = join(projectDirectory, STORY_FILENAME);
@@ -563,15 +631,54 @@ export class ProjectStore {
 
     try {
       const result = await projectFactory();
-      if ("unchanged" in result) return result.unchanged;
+      if ("unchanged" in result) {
+        await hooks.afterWrite?.(result.unchanged);
+        return result.unchanged;
+      }
       const project = result;
+      await hooks.beforeWrite?.();
       if (createBackup) {
+        const privateDirectory = join(projectDirectory, ".earth-stories");
+        await mkdir(privateDirectory, { recursive: true });
+        if ((await lstat(privateDirectory)).isSymbolicLink())
+          throw new Error(
+            "Project history directory cannot be a symbolic link.",
+          );
+        const previous = await readFile(storyPath, "utf8");
+        if (JSON.parse(previous).schema !== "earth-stories/project/v4") {
+          const preserved = join(privateDirectory, "pre-v4-story.json");
+          const existing = await lstat(preserved).catch(
+            (error: NodeJS.ErrnoException) => {
+              if (error.code === "ENOENT") return null;
+              throw error;
+            },
+          );
+          if (existing && (!existing.isFile() || existing.isSymbolicLink()))
+            throw new Error("Invalid pre-migration backup.");
+          if (!existing) {
+            const temporaryBackup = `${preserved}.${randomUUID()}.tmp`;
+            try {
+              const file = await open(temporaryBackup, "wx", 0o600);
+              try {
+                await file.writeFile(previous);
+                await file.sync();
+              } finally {
+                await file.close();
+              }
+              await link(temporaryBackup, preserved);
+            } finally {
+              await unlink(temporaryBackup).catch(() => undefined);
+            }
+          }
+        }
         const backupDirectory = join(
           projectDirectory,
           ".earth-stories",
           "backups",
         );
         await mkdir(backupDirectory, { recursive: true });
+        if ((await lstat(backupDirectory)).isSymbolicLink())
+          throw new Error("Backup directory cannot be a symbolic link.");
         const stamp = new Date().toISOString().replace(/[:.]/g, "-");
         await copyFile(storyPath, join(backupDirectory, `${stamp}.json`));
         const backups = (await readdir(backupDirectory))
@@ -595,6 +702,7 @@ export class ProjectStore {
         await file.close();
       }
       await retryFileOperation(() => rename(temporaryPath, storyPath));
+      await hooks.afterWrite?.(project);
       return project;
     } finally {
       await lock.close();

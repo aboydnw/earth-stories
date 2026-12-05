@@ -17,7 +17,7 @@ export function deriveChapterReadiness(
 ): Record<string, ChapterReadinessState> {
   return Object.fromEntries(
     project.chapters.map((chapter) => {
-      const sourceIds = referencedSources(chapter);
+      const sourceIds = referencedSources(chapter, project);
       const relevant = rankReadinessFindings(
         findings.filter(
           (finding) =>
@@ -43,8 +43,11 @@ export function deriveChapterReadiness(
   );
 }
 
-export function referencedSources(chapter: ProjectChapter) {
-  return referencedSourceIds(chapter);
+export function referencedSources(
+  chapter: ProjectChapter,
+  project?: StoryProject,
+) {
+  return referencedSourceIds(chapter, project);
 }
 
 function findingLabel(finding: ReadinessFinding, chapter: ProjectChapter) {

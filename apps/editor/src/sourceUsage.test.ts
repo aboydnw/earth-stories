@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { sceneSchema } from "@earth-stories/story-schema";
+import { sceneSchema, createArtworkScene } from "@earth-stories/story-schema";
 import { sourceChapterIds } from "./sourceUsage";
 it("protects images used only in sequences or companion art and counts each chapter once", () => {
   const scene = sceneSchema.parse({
@@ -10,6 +10,7 @@ it("protects images used only in sequences or companion art and counts each chap
   expect(
     sourceChapterIds(
       {
+        artworkScenes: [createArtworkScene(scene, "ice-scene", "Ice")],
         chapters: [
           {
             id: "a",
@@ -18,7 +19,7 @@ it("protects images used only in sequences or companion art and counts each chap
             narrative: "",
             alt: "Ice",
             caption: "",
-            scene,
+            sceneId: "ice-scene",
           },
           { id: "b", type: "prose", title: "B", narrative: "" },
           { id: "c", type: "prose", title: "C", narrative: "" },
@@ -28,7 +29,7 @@ it("protects images used only in sequences or companion art and counts each chap
             id: "sequence",
             alt: "Ice",
             caption: "",
-            scene,
+            sceneId: "ice-scene",
             steps: [
               { chapterId: "a", start: 0, end: 0.5 },
               { chapterId: "b", start: 0.5, end: 1 },
@@ -41,7 +42,7 @@ it("protects images used only in sequences or companion art and counts each chap
             chapterId: "c",
             placement: "trailing",
             alt: "Ice",
-            scene,
+            sceneId: "ice-scene",
           },
         ],
       },

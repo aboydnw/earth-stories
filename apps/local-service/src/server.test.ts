@@ -887,3 +887,35 @@ it.each(["entry", "file"])(
     }
   },
 );
+it("exposes artwork recovery summaries and validates preview requests without saving", async () => {
+  const { store, config, jobs } = await setup();
+  const source = await store.create({ title: "Recovery routes" });
+  const { createLocalServer } = await import("./server.js");
+  const server = createLocalServer(store, config, jobs);
+  const port = await listen(server),
+    origin = `http://127.0.0.1:${port}`;
+  try {
+    expect(
+      await fetch(`${origin}/api/projects/${source.id}/artwork-revisions`).then(
+        (r) => r.json(),
+      ),
+    ).toEqual([]);
+    const response = await fetch(
+      `${origin}/api/projects/${source.id}/artwork-revisions/${"a".repeat(32)}/restore-preview`,
+      {
+        method: "POST",
+        headers: { origin, "content-type": "application/json" },
+        body: JSON.stringify({
+          expectedUpdated: source.metadata.updated,
+          target: { kind: "chapter", id: "opening" },
+          path: "/etc/passwd",
+        }),
+      },
+    );
+    expect(response.status).toBe(400);
+    expect(await store.read(source.id)).toEqual(source);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((r) => server.close(() => r()));
+  }
+});

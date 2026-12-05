@@ -236,3 +236,9 @@ function glacier(): VisualSequence {
 }
 export const hurricaneSequence = storm();
 export const glacierSequence = glacier();
+
+const { scene: _glacierScene, ...glacierPlacement } = glacierSequence;
+export const glacierArtworkPlacement = {
+  ...glacierPlacement,
+  sceneId: "glacier-artwork",
+};

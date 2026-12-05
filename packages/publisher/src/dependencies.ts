@@ -1,8 +1,10 @@
 import type {
   PublicationDependency,
   ProjectChapter,
+  ProjectChapterV3,
   ProjectSource,
   StoryProject,
+  StoryProjectV3,
 } from "@earth-stories/story-schema";
 
 export const NEUTRAL_BASEMAP_STYLE_HREF = "basemap/neutral-style.json";
@@ -248,7 +250,7 @@ export function inventoryBasemapStyleResources(
 }
 
 function chapterDependencies(
-  chapter: ProjectChapter,
+  chapter: ProjectChapter | ProjectChapterV3,
   offline: boolean,
 ): PublicationDependencyPlan[] {
   const dependencies: PublicationDependencyPlan[] = [];
@@ -311,7 +313,7 @@ function chapterDependencies(
 }
 
 export function inventoryPublicationDependencies(
-  project: StoryProject,
+  project: StoryProject | StoryProjectV3,
   options: DependencyInventoryOptions = {},
 ): PublicationDependencyPlan[] {
   const digests = options.dependencyDigests ?? {};

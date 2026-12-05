@@ -1,0 +1,168 @@
+{
+  "workflowContract": "earth-artwork-roles-v1",
+  "model": "deterministic-fixture-v1",
+  "mode": "explicit mock",
+  "humanReview": "not run",
+  "artisticImprovement": "not established",
+  "cases": [
+    {
+      "id": "flat-glacier",
+      "results": [
+        {
+          "mode": "legacy-single-call",
+          "status": "passed",
+          "digest": "1c44d7846c80fdf35a060e5c54278d03de0b963af24a90dc37014fb84082658f",
+          "elapsedMs": 1137,
+          "calls": 1,
+          "usage": [
+            {
+              "provider": "mock",
+              "calls": 1
+            }
+          ],
+          "unknownUsage": "legacy failures unknown",
+          "protectedProse": true
+        },
+        {
+          "mode": "workflow",
+          "status": "passed",
+          "digest": "e9fc82cf2640347947c45d52ea38c83b3d068133faca36ae6167a655fce70abd",
+          "elapsedMs": 7525,
+          "calls": 6,
+          "usage": {},
+          "unknownUsage": 6,
+          "protectedProse": true
+        }
+      ]
+    },
+    {
+      "id": "prepared-layers",
+      "results": [
+        {
+          "mode": "legacy-single-call",
+          "status": "passed",
+          "digest": "5372753d3f0cc1e1434e77807a8de863ac3f940047b5d6d4fe29333f3a10709d",
+          "elapsedMs": 1150,
+          "calls": 1,
+          "usage": [
+            {
+              "provider": "mock",
+              "calls": 1
+            }
+          ],
+          "unknownUsage": "legacy failures unknown",
+          "protectedProse": true
+        },
+        {
+          "mode": "workflow",
+          "status": "passed",
+          "digest": "52cb453994acbc71d5a66704a8c8ff9492b28533bacc222aa263ee9bb4948f65",
+          "elapsedMs": 7074,
+          "calls": 6,
+          "usage": {},
+          "unknownUsage": 6,
+          "protectedProse": true
+        }
+      ]
+    },
+    {
+      "id": "vector-subject",
+      "results": [
+        {
+          "mode": "legacy-single-call",
+          "status": "passed",
+          "digest": "cbcd08dd70ba4ddd2d6820d3ee1c1d6305ea7e6957801f23e50317d783e17071",
+          "elapsedMs": 927,
+          "calls": 1,
+          "usage": [
+            {
+              "provider": "mock",
+              "calls": 1
+            }
+          ],
+          "unknownUsage": "legacy failures unknown",
+          "protectedProse": true
+        },
+        {
+          "mode": "workflow",
+          "status": "passed",
+          "digest": "6a511a1453218f424cf8daa9217372e22f94dffba6f90502c6beae7bac8c639a",
+          "elapsedMs": 6751,
+          "calls": 6,
+          "usage": {},
+          "unknownUsage": 6,
+          "protectedProse": true
+        }
+      ]
+    },
+    {
+      "id": "map-narrative",
+      "results": [
+        {
+          "mode": "legacy-single-call",
+          "status": "passed",
+          "digest": "95c7573d25de105b1101fec6ce7df9e572cff8339b22167bf0ad56bfc70505d2",
+          "elapsedMs": 897,
+          "calls": 1,
+          "usage": [
+            {
+              "provider": "mock",
+              "calls": 1
+            }
+          ],
+          "unknownUsage": "legacy failures unknown",
+          "protectedProse": true
+        },
+        {
+          "mode": "workflow",
+          "status": "passed",
+          "digest": "e98d57c329fe6b4c51b0c323f923acc992e2abfe3bce7d86667015932bd2ea2c",
+          "elapsedMs": 6857,
+          "calls": 6,
+          "usage": {},
+          "unknownUsage": 6,
+          "protectedProse": true
+        }
+      ]
+    },
+    {
+      "id": "nested-old-art",
+      "results": [
+        {
+          "mode": "legacy-single-call",
+          "status": "passed",
+          "digest": "55a448b4d11751150fa052801fd7de9fccc02e925424c96aacaad750c1941b34",
+          "elapsedMs": 1602,
+          "calls": 1,
+          "usage": [
+            {
+              "provider": "mock",
+              "calls": 1
+            }
+          ],
+          "unknownUsage": "legacy failures unknown",
+          "protectedProse": true
+        },
+        {
+          "mode": "workflow",
+          "status": "passed",
+          "digest": "8a06868a6c73a77b96c3447619700c1937e3c149a3d5047a3762f346411f46be",
+          "elapsedMs": 7100,
+          "calls": 6,
+          "usage": {},
+          "unknownUsage": 6,
+          "protectedProse": true
+        }
+      ]
+    }
+  ],
+  "rubric": [
+    "subject/style coherence",
+    "text readability",
+    "useful visible motion",
+    "editability",
+    "unintended content changes",
+    "number of corrections needed"
+  ],
+  "baselineContractDigest": "f41e56af820cc8f55c091f284fe5b2006c7bb8a196751046f3d689c013420b41"
+}

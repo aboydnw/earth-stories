@@ -1,3 +1,4 @@
+import { createArtworkScene, sceneSchema } from "@earth-stories/story-schema";
 // @vitest-environment jsdom
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,10 +14,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { EarthStoriesProvider } from "@earth-stories/ui";
 import { ProjectStore } from "@earth-stories/project-store";
 import {
-  visualAccentSchema,
-  visualSequenceSchema,
+  artworkAccentSchema,
+  artworkSequenceSchema,
   type StoryProject,
-  type VisualSequence,
+  type ArtworkSequence as VisualSequence,
 } from "@earth-stories/story-schema";
 import { App } from "./App";
 
@@ -67,6 +68,7 @@ let directory: string | undefined;
 afterEach(async () => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
   window.history.replaceState(null, "", "/");
   if (directory) await rm(directory, { recursive: true, force: true });
@@ -95,22 +97,25 @@ it("blocks a conflicting scene edit with an explanation and preserves artwork th
       narrative: "At the river mouth.",
     },
   ];
+  project.artworkScenes = [
+    createArtworkScene(sceneSchema.parse(scene), "river-artwork", "River"),
+  ];
   project.visualSequences = [
-    visualSequenceSchema.parse({
+    artworkSequenceSchema.parse({
       id: "river-scene",
       alt: "Illustrative river",
       caption: "Original caption",
-      scene,
+      sceneId: "river-artwork",
       steps: [{ chapterId: "opening", start: 0, end: 1 }],
     }),
   ];
   project.visualAccents = [
-    visualAccentSchema.parse({
+    artworkAccentSchema.parse({
       id: "river-mouth",
       chapterId: "ending",
       alt: "Illustrative river mouth",
       placement: "trailing",
-      scene,
+      sceneId: "river-artwork",
     }),
   ];
   project = await store.save(project.id, project);
@@ -152,4 +157,120 @@ it("blocks a conflicting scene edit with an explanation and preserves artwork th
     expect(reopened.visualAccents).toEqual(project.visualAccents);
   });
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("edits the visible enclosing artwork without changing the nested illustration", async () => {
+  const { makeArtworkProject } =
+    await import("../../../packages/story-schema/src/test-fixtures/artwork.js");
+  directory = await mkdtemp(join(tmpdir(), "earth-app-artwork-"));
+  const store = new ProjectStore(directory);
+  const created = await store.create({ title: "Fjord" });
+  const project = await store.save(created.id, {
+    ...makeArtworkProject(),
+    id: created.id,
+    metadata: { ...created.metadata, title: "Fjord" },
+  });
+  api.openProject.mockResolvedValue(project);
+  api.listProjects.mockImplementation(() => store.list());
+  api.getExamples.mockResolvedValue(null);
+  api.saveProject.mockImplementation((value: StoryProject) =>
+    store.save(value.id, value),
+  );
+  window.history.replaceState(null, "", `/stories/${project.id}`);
+  const { container } = render(
+    <EarthStoriesProvider>
+      <App />
+    </EarthStoriesProvider>,
+  );
+  await screen.findByRole("button", { name: /Story settings/i });
+  await waitFor(() =>
+    expect(
+      container.querySelector(
+        '[data-artwork-kind="sequence"] [data-layer-id="original-image"]',
+      ),
+    ).not.toBeNull(),
+  );
+  fireEvent.pointerDown(
+    container.querySelector(
+      '[data-artwork-kind="sequence"] [data-layer-id="original-image"]',
+    )!,
+  );
+  const position = await screen.findByLabelText("Horizontal position");
+  fireEvent.change(position, { target: { value: "0.2" } });
+  fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+  await waitFor(async () => {
+    const saved = await store.read(project.id);
+    expect(saved.artworkScenes[1]!.layers[0]!.x).toBe(0.2);
+    expect(saved.artworkScenes[0]).toEqual(project.artworkScenes[0]);
+  });
+  class Pointer extends MouseEvent {
+    pointerId: number;
+    constructor(type: string, init: MouseEventInit & { pointerId?: number }) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 1;
+    }
+  }
+  vi.stubGlobal("PointerEvent", Pointer);
+  const svg = container.querySelector<SVGSVGElement>(
+    '[data-artwork-kind="sequence"]',
+  )!;
+  Object.defineProperty(svg, "getScreenCTM", {
+    value: () => ({ inverse: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }) }),
+  });
+  const image = svg.querySelector('[data-layer-id="original-image"]')!;
+  fireEvent.pointerDown(image, {
+    clientX: 100,
+    clientY: 100,
+    pointerId: 1,
+    bubbles: true,
+  });
+  fireEvent.pointerMove(svg, {
+    clientX: 200,
+    clientY: 100,
+    pointerId: 1,
+    bubbles: true,
+  });
+  expect(
+    Number(
+      (screen.getByLabelText("Horizontal position") as HTMLInputElement).value,
+    ),
+  ).toBeCloseTo(0.4);
+  fireEvent.pointerCancel(svg, { pointerId: 1, bubbles: true });
+  expect(
+    Number(
+      (screen.getByLabelText("Horizontal position") as HTMLInputElement).value,
+    ),
+  ).toBeCloseTo(0.2);
+  fireEvent.pointerDown(image, {
+    clientX: 100,
+    clientY: 100,
+    pointerId: 2,
+    bubbles: true,
+  });
+  fireEvent.pointerMove(svg, {
+    clientX: 200,
+    clientY: 100,
+    pointerId: 2,
+    bubbles: true,
+  });
+  fireEvent.pointerUp(svg, {
+    clientX: 200,
+    clientY: 100,
+    pointerId: 2,
+    bubbles: true,
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Undo artwork" }));
+  expect(
+    Number(
+      (screen.getByLabelText("Horizontal position") as HTMLInputElement).value,
+    ),
+  ).toBeCloseTo(0.2);
+  fireEvent.pointerDown(
+    container.querySelector(
+      '[data-artwork-kind="chapter"] [data-layer-id="old-shape"]',
+    )!,
+  );
+  expect(
+    ((await screen.findByLabelText("Object name")) as HTMLInputElement).value,
+  ).toBe("Shape 1");
 });

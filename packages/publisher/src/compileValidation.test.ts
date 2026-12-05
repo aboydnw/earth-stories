@@ -4,9 +4,9 @@ import {
   sceneSchema,
   visualSequenceSchema,
   visualAccentSchema,
-  type StoryProject,
+  type StoryProjectV3 as StoryProject,
   projectSourceSchema,
-  type ProjectChapter,
+  type ProjectChapterV3 as ProjectChapter,
   type ProjectSource,
 } from "@earth-stories/story-schema";
 import {

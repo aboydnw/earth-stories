@@ -1,3 +1,4 @@
+import { resolveProjectArtwork } from "./artworkResolution.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,8 +12,10 @@ import { compileFocusedChapter } from "./focusedPreview.js";
 const fixturePath = join(process.cwd(), "fixtures/field-notes/story.json");
 
 async function fixture() {
-  return storyProjectSchema.parse(
-    JSON.parse(await readFile(fixturePath, "utf8")) as unknown,
+  return resolveProjectArtwork(
+    storyProjectSchema.parse(
+      JSON.parse(await readFile(fixturePath, "utf8")) as unknown,
+    ),
   );
 }
 

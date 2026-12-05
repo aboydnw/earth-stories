@@ -83,3 +83,13 @@ remote transport and no authentication beyond the service's own origin check. St
 a narrative is an ordinary `update_project` call — there are no per-field tools.
 Wiring the desktop application to print a ready-made client configuration is
 follow-up work.
+
+## Artwork authoring format
+
+Project reads return canonical v4 with `artworkScenes` and `sceneId` references.
+New illustrated chapters can refer to a registered scene. For compatibility,
+`add_chapter` also accepts the older inline `scene` chapter shape and registers an
+independent scene before saving; this adapter does not give old applications v4
+write compatibility. Tools must preserve stable placement and scene IDs and use
+normal validated project writes. Compiled reader manifests continue to contain
+resolved scenes, independently of the editable registry.
