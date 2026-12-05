@@ -110,5 +110,10 @@ limitations remain separate from implemented behavior and are recorded for revie
 
 Part 3 is consolidated into one implementation/evidence milestone. Role contracts
 are colocated, controlled playback enters at the shared SceneCanvas boundary, and
-the actual runtime entry replaces the plan's assumed filename. The final PR and
-remote CI/review status are recorded after publication; no merge is authorized.
+the actual runtime entry replaces the plan's assumed filename. Ready-for-review [PR #54](https://github.com/aboydnw/earth-stories/pull/54)
+contains all three milestones. Remote checks were inspected: the sole reported
+pull-request workflow, Claude Review, failed after initialization with
+`is_error: true`, one turn and zero reported model usage; its logs did not expose
+the underlying cause. No review comments or inline findings were posted. No remote
+build/test pass is inferred. The chat attachment request stalled; the PR URL is
+recorded here regardless. No merge was performed.

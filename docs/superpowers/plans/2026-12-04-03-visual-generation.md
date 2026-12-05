@@ -592,7 +592,7 @@ node --import tsx scripts/evaluate-artwork-workflow.ts --mock --output /tmp/eart
       review entry and browser capability. Document unsupported packaged capture
       explicitly; local Chrome success is not desktop target-machine proof. Preserve
       the existing release gates and independent signing/licensing requirements.
-- [ ] Perform inline spec/diff review, report each check as passed/failed/not run,
+- [x] Perform inline spec/diff review, report each check as passed/failed/not run,
       and commit `test: verify visual generation and record evaluation evidence`.
       Open a ready-for-review PR, attach it to the chat, inspect CI/review feedback
       and address relevant findings. Do not merge. Mark the initiative implemented
@@ -614,5 +614,5 @@ attempts, not an assertion that every check passed. Intermediate commit boundari
 were consolidated into milestones and equivalent file organization is documented.
 See the [execution record](2026-12-05-illustration-execution.md) and
 [validation report](../../devlog/2026-12-04-editable-illustration-validation.md) for
-actual results, deviations and live/platform checks not run. Final PR publication
-and remote review remain the last step.
+actual results, deviations and live/platform checks not run. Ready-for-review PR #54 is open; its automated review failed before producing
+findings. The execution record documents this and the stalled chat attachment.
