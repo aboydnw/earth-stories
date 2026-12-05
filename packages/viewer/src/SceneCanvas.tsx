@@ -206,6 +206,7 @@ export function SceneCanvas({
             data-layer-id={layer.id}
             transform={`translate(${frame.x * scene.width} ${frame.y * scene.height}) scale(${frame.scale}) rotate(${frame.rotation ?? 0} ${w / 2} ${h / 2})`}
             opacity={frame.opacity}
+            pointerEvents={frame.opacity === 0 ? "none" : undefined}
             data-artwork-selected={
               selected && interaction?.layerIds.includes(layer.id)
                 ? "true"

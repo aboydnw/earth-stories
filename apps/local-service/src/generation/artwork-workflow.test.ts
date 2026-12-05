@@ -451,3 +451,115 @@ it.each(["overview", "constructor"])(
     expect(Object.keys(h.saved!.reviews)).toEqual([name, "_story"]);
   },
 );
+
+it.each(["capture", "reviewer"])(
+  "continues building later scenes after the first scene's %s fails",
+  async (failure) => {
+    const h = harness();
+    const direction = structuredClone(treatment);
+    direction.newStory!.chapters.push({
+      id: "ending",
+      title: "At the sea",
+      narrative: "Second fixed narrative.",
+    });
+    direction.intents.push({
+      ...direction.intents[0]!,
+      id: "sea",
+      sceneId: "sea-scene",
+      changeId: "ending-art",
+    });
+    direction.groups.push({
+      ...structuredClone(direction.groups[0]!),
+      id: "ending-art",
+      placements: [
+        {
+          kind: "chapter",
+          chapterId: "ending",
+          sceneId: "sea-scene",
+          alt: "Sea",
+          caption: "Illustration",
+        },
+      ],
+    });
+    direction.coverage.push({
+      chapterId: "ending",
+      reason: "Complete the story",
+      changeIds: ["ending-art"],
+    });
+    const originalInvoke = h.session.model.invoke;
+    let builders = 0,
+      reviews = 0,
+      captures = 0;
+    h.session.model.invoke = async (request) => {
+      if (
+        request.role === "reviewer" &&
+        reviews++ === 0 &&
+        failure === "reviewer"
+      )
+        throw Error("First review failed");
+      const response = await originalInvoke(request);
+      if (request.role === "director")
+        return { ...response, text: JSON.stringify(direction) };
+      if (request.role === "builder" && builders++ === 1) {
+        const result = buildResult();
+        result.intentId = "sea";
+        result.scene.id = "sea-scene";
+        return { ...response, text: JSON.stringify(result) };
+      }
+      return response;
+    };
+    const originalRender = h.renderer.render;
+    h.renderer.render = async (input) => {
+      if (captures++ === 0 && failure === "capture")
+        throw Error("First capture failed");
+      const receipt = await originalRender(input);
+      receipt.sceneDigests = Object.fromEntries(
+        input.candidate.project.artworkScenes.map((s: any) => [
+          s.id,
+          digestBytes(JSON.stringify(s)),
+        ]),
+      );
+      return receipt;
+    };
+    const result = await h.run();
+    expect(builders).toBe(2);
+    expect(result.candidate.project.artworkScenes.map((s) => s.id)).toEqual([
+      "ice-scene",
+      "sea-scene",
+    ]);
+    expect(result.summary.reviewStatus).toBe("incomplete");
+    expect(result.summary.notes.join(" ")).toMatch(/review incomplete/);
+    expect(h.saved?.reviews.sea).toBeDefined();
+    expect(h.saved?.reviews._story).toBeDefined();
+    expect(h.saved?.reviews.ice).toBeUndefined();
+  },
+);
+
+it("does not turn cancellation during scene capture into incomplete-but-ready artwork", async () => {
+  const h = harness(),
+    controller = new AbortController();
+  h.renderer.render = async () => {
+    controller.abort();
+    throw Error("Capture interrupted");
+  };
+  await expect(
+    runArtworkWorkflow(
+      {
+        brief,
+        context: inspectArtworkContext(null, [], null),
+        jobId: "test",
+        createdAt: "2026-12-05T00:00:00.000Z",
+        assets: [],
+      },
+      {
+        session: h.session,
+        renderer: h.renderer,
+        store: h.store,
+        now: () => 1000,
+      },
+      controller.signal,
+    ),
+  ).rejects.toThrow();
+  expect(h.saved?.phase).not.toBe("complete");
+  expect(h.events).toEqual(["director", "builder"]);
+});

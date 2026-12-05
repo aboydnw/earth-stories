@@ -162,7 +162,7 @@ it("recovers a save-before-receipt interruption exactly once", async () => {
   const pending = JSON.parse(await readFile(path, "utf8"));
   pending.status = "pending";
   await writeFile(path, JSON.stringify(pending));
-  expect(await store.artworkRevisions(source.id)).toEqual([]);
+  expect(await store.artworkRevisions(source.id)).toHaveLength(1);
   await store.applyEnhancement(
     source.id,
     candidate,
@@ -197,7 +197,9 @@ it.each(["before-save", "after-save"])(
     expect(current.chapters).toEqual(
       phase === "before-save" ? source.chapters : candidate.chapters,
     );
-    expect(await store.artworkRevisions(source.id)).toEqual([]);
+    expect(await store.artworkRevisions(source.id)).toHaveLength(
+      phase === "before-save" ? 0 : 1,
+    );
     await store.applyEnhancement(
       source.id,
       candidate,
@@ -248,3 +250,84 @@ it("rejects arbitrary receipt identifiers, symlinks, and stale restore previews"
   await symlink(outside, path);
   await expect(store.artworkRevisions(source.id)).rejects.toThrow(/symbolic/);
 });
+
+it.each(["list", "direct restore"])(
+  "reconciles interrupted recovery by affected values on %s after an unrelated edit",
+  async (entry) => {
+    const { root, store, source, candidate, revision } = await setup();
+    failures.phase = "after-save";
+    await expect(
+      store.applyEnhancement(
+        source.id,
+        candidate,
+        source,
+        undefined,
+        [],
+        [revision],
+      ),
+    ).rejects.toThrow(/Injected after save/);
+    const reopened = new ProjectStore(root);
+    const edited = await reopened.read(source.id);
+    edited.chapters[0]!.narrative = "Unrelated text saved after interruption";
+    const current = await reopened.save(source.id, edited);
+    if (entry === "list")
+      expect(await reopened.artworkRevisions(source.id)).toHaveLength(1);
+    const result = await reopened.restoreArtworkPreview(
+      source.id,
+      revision.id,
+      {
+        expectedUpdated: current.metadata.updated,
+        target: { kind: "chapter", id: "opening" },
+      },
+    );
+    expect(result.kind).toBe("restore");
+    if (result.kind !== "restore") throw Error("Expected restore");
+    expect(
+      resolveArtworkScene(result.project, { kind: "chapter", id: "opening" }),
+    ).toEqual(source.artworkScenes[0]);
+    expect(result.project.chapters[0]!.narrative).toBe(
+      edited.chapters[0]!.narrative,
+    );
+    expect(await reopened.read(source.id)).toEqual(current);
+    expect(await reopened.artworkRevisions(source.id)).toHaveLength(1);
+  },
+);
+it.each(["scene", "supporting text"])(
+  "does not confirm a pending receipt when affected %s no longer matches",
+  async (affected) => {
+    const { store, source, candidate, revision } = await setup();
+    if (affected === "supporting text") {
+      revision.before.chapterText = [
+        { id: "opening", narrative: source.chapters[0]!.narrative },
+      ];
+      candidate.chapters[0]!.narrative = "Generated supporting text";
+      revision.after.chapterText = [
+        { id: "opening", narrative: candidate.chapters[0]!.narrative },
+      ];
+    }
+    failures.phase = "after-save";
+    await expect(
+      store.applyEnhancement(
+        source.id,
+        candidate,
+        source,
+        undefined,
+        [],
+        [revision],
+      ),
+    ).rejects.toThrow(/Injected after save/);
+    const edited = await store.read(source.id);
+    if (affected === "scene")
+      resolveArtworkScene(edited, { kind: "chapter", id: "opening" }).name =
+        "Changed artwork";
+    else edited.chapters[0]!.narrative = "Changed supporting text";
+    const current = await store.save(source.id, edited);
+    expect(await store.artworkRevisions(source.id)).toEqual([]);
+    await expect(
+      store.restoreArtworkPreview(source.id, revision.id, {
+        expectedUpdated: current.metadata.updated,
+        target: { kind: "chapter", id: "opening" },
+      }),
+    ).rejects.toThrow(/committed/);
+  },
+);

@@ -362,8 +362,24 @@ export async function commitArtworkRevisions(
       await write(projectDirectory, { ...revision, status: "committed" });
   }
 }
+/** Reconcile only against saved affected values, while the caller holds the project lock. */
+export async function reconcileArtworkRevision(
+  projectDirectory: string,
+  revision: ArtworkRevision,
+  current: StoryProject,
+): Promise<ArtworkRevision> {
+  if (
+    revision.status === "pending" &&
+    isDeepStrictEqual(values(current, selectors(revision)), revision.after)
+  ) {
+    await commitArtworkRevisions(projectDirectory, [revision], current);
+    return { ...revision, status: "committed" };
+  }
+  return revision;
+}
 export async function listArtworkRevisions(
   projectDirectory: string,
+  current: StoryProject,
 ): Promise<ArtworkRevisionSummary[]> {
   let dir: string;
   try {
@@ -385,9 +401,10 @@ export async function listArtworkRevisions(
   ordered.sort((a, b) => b.modified - a.modified);
   for (const { entry } of ordered.slice(0, 100)) {
     if (!/^[a-f0-9]{32}\.json$/.test(entry.name)) continue;
-    const revision = await readArtworkRevision(
+    const revision = await reconcileArtworkRevision(
       projectDirectory,
-      entry.name.slice(0, -5),
+      await readArtworkRevision(projectDirectory, entry.name.slice(0, -5)),
+      current,
     );
     if (revision.status !== "committed") continue;
     result.push({

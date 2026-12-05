@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { compileProject } from "@earth-stories/publisher/compile";
 import { makeArtworkProject } from "../../story-schema/src/test-fixtures/artwork.js";
 import { FocusedChapterViewer } from "./FocusedChapterViewer.js";
@@ -78,3 +78,48 @@ it.each([
     ).toEqual({ x: expectedX, y: expectedY });
   },
 );
+
+it("excludes invisible foreground artwork from canvas hit testing while retaining object selection", () => {
+  const project = makeArtworkProject();
+  const scene = project.artworkScenes[0]!;
+  const visible = scene.layers[0]!;
+  scene.layers.push({
+    ...structuredClone(visible),
+    id: "hidden-front",
+    name: "Hidden front",
+    hidden: true,
+  });
+  const onSelect = vi.fn(),
+    onGesture = vi.fn();
+  const { container } = render(
+    <ArtworkInteractionProvider
+      value={{
+        target: { kind: "chapter", id: "opening" },
+        layerIds: ["hidden-front"],
+        progress: 0,
+        onSelect,
+        onGesture,
+      }}
+    >
+      <FocusedChapterViewer
+        manifest={compileProject(project)}
+        chapterId="opening"
+      />
+    </ArtworkInteractionProvider>,
+  );
+  const hidden = container.querySelector(
+    '[data-artwork-kind="chapter"] [data-layer-id="hidden-front"]',
+  )!;
+  const shown = container.querySelector(
+    `[data-artwork-kind="chapter"] [data-layer-id="${visible.id}"]`,
+  )!;
+  expect(hidden.getAttribute("pointer-events")).toBe("none");
+  expect(shown.getAttribute("pointer-events")).not.toBe("none");
+  expect(hidden.getAttribute("data-artwork-selected")).toBe("true");
+  fireEvent.pointerDown(shown);
+  expect(onSelect).toHaveBeenCalledWith(
+    { kind: "chapter", id: "opening" },
+    visible.id,
+  );
+  expect(onGesture).not.toHaveBeenCalled();
+});

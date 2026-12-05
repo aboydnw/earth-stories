@@ -454,7 +454,9 @@ export async function runArtworkWorkflow(
         }
       } catch (error) {
         signal.throwIfAborted();
-        if (Object.keys(c.scenes).length !== t.intents.length) throw error;
+        // The current scene is already structurally valid. A review failure must
+        // not prevent later scenes from being built; their builder failures still
+        // propagate above, and final assembly requires every scene.
         notes.push(
           "Visual review incomplete: preview or review could not finish within this run. Retry or inspect the artwork yourself.",
         );

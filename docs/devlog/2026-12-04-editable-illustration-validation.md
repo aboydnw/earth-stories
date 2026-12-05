@@ -144,3 +144,33 @@ after initialization with `is_error: true`, one turn and no reported model usage
 The log did not reveal the underlying provider error. No inline findings or review
 comments were posted. This does not establish either a completed external review
 or a remote build/test pass.
+
+## PR feedback follow-up (2026-12-05)
+
+Addressed all three findings in the review of `1831a2a`:
+
+- Pending recovery records are reconciled when listing history or preparing a
+  restore, under the project write lock. Confirmation compares only the saved
+  affected scenes, placements and supporting text. Unrelated prose edits no longer
+  hide recovery after a save/receipt interruption. Unsaved changes do not provide
+  confirmation, and unmatched or pre-save receipts remain pending.
+- A non-cancellation capture/reviewer failure for an already valid scene now records
+  incomplete review and allows subsequent scenes to be built. Final assembly still
+  requires every scene, builder failures still propagate, and cancellation cannot
+  become a ready candidate.
+- Zero-opacity SVG layer groups no longer accept pointer input. Hidden layers remain
+  selectable from the object list. The real browser proof includes an overlapping
+  hidden foreground layer and confirms selection of the visible object beneath it.
+
+Regression tests first reproduced the reported failures. After the fixes, all 32
+focused tests and the broader 75-file / 371-test affected suite passed. Typecheck,
+editor/viewer production build, changed-file formatting, UI/independence checks and
+Git whitespace checks passed. The real browser editing/replacement/recovery/static
+publication journey passed with its explicit mock provider. The full repository
+suite was not repeated for this focused follow-up; its prior result is above.
+
+The build reused identical immutable runtime bytes through hard links to fit this
+host, and the browser proof retained the previously documented test-only Chrome and
+publication preparation accommodations. A real-model replacement could not be run:
+the existing loopback service reported `configured: false`. No credentials were
+accessed and no live-quality claim is made.

@@ -1,12 +1,14 @@
 import {
   listArtworkRevisions,
   readArtworkRevision,
+  reconcileArtworkRevision,
   prepareArtworkRestore,
   prepareArtworkRevisions,
   commitArtworkRevisions,
 } from "./artwork-revisions.js";
 import type {
   ArtworkRevision,
+  ArtworkRevisionSummary,
   ArtworkTarget,
   ArtworkRestore,
 } from "@earth-stories/story-schema";
@@ -428,8 +430,13 @@ export class ProjectStore {
   }
 
   async artworkRevisions(id: string) {
-    await this.read(id);
-    return listArtworkRevisions(this.directory(id));
+    let result: ArtworkRevisionSummary[] = [];
+    await this.writeAtomicWithCheck(id, false, async () => {
+      const current = await this.read(id);
+      result = await listArtworkRevisions(this.directory(id), current);
+      return { unchanged: current };
+    });
+    return result;
   }
   async restoreArtworkPreview(
     id: string,
@@ -454,7 +461,11 @@ export class ProjectStore {
         throw new Error("The draft does not match this story revision.");
       result = prepareArtworkRestore(
         draft,
-        await readArtworkRevision(this.directory(id), revisionId),
+        await reconcileArtworkRevision(
+          this.directory(id),
+          await readArtworkRevision(this.directory(id), revisionId),
+          current,
+        ),
         input.target,
       );
       return { unchanged: current };

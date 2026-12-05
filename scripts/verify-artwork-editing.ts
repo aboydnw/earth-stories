@@ -27,10 +27,25 @@ const fixture = parseStoryProject(
     await readFile("fixtures/illustration-workflow/story.json", "utf8"),
   ),
 );
+// A hidden foreground duplicate must never steal the visible object's pointer input.
+const openingScene = resolveArtworkScene(fixture, {
+  kind: "chapter",
+  id: "opening",
+});
+openingScene.layers.push({
+  ...structuredClone(openingScene.layers[0]!),
+  id: "hidden-front",
+  name: "Hidden foreground",
+  hidden: true,
+});
 await mkdir(store.root, { recursive: true });
 await cp("fixtures/illustration-workflow", join(store.root, fixture.id), {
   recursive: true,
 });
+await writeFile(
+  join(store.root, fixture.id, "story.json"),
+  JSON.stringify(fixture),
+);
 let generationCalls = 0;
 const provider: GenerationProvider = {
   configured: true,
@@ -223,6 +238,14 @@ try {
   }
   let saved = await store.read(fixture.id);
   assert.deepEqual(saved.artworkScenes[0], fixture.artworkScenes[0]);
+  await selectArtwork("chapter", "old-shape");
+  await until(
+    `!!document.querySelector('[data-artwork-kind="chapter"] [data-layer-id="old-shape"][data-artwork-selected="true"]')`,
+  );
+  await button("Select Hidden foreground");
+  await until(
+    `!!document.querySelector('[data-artwork-kind="chapter"] [data-layer-id="hidden-front"][data-artwork-selected="true"]')`,
+  );
   await selectArtwork("chapter", "old-shape");
   await until(
     `!!document.querySelector('[data-artwork-kind="chapter"] [data-layer-id="old-shape"][data-artwork-selected="true"]')`,
