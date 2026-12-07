@@ -544,6 +544,18 @@ export const publicationManifestV4Schema = z
         code: "custom",
         message: "Presentation section IDs must be unique",
       });
+    const sectionContent = new Set(
+      p.sections.flatMap((s) => s.steps.flatMap((step) => step.contentIds)),
+    );
+    const coveredChapters = new Set(
+      p.content.filter((b) => sectionContent.has(b.id)).map((b) => b.chapterId),
+    );
+    for (const sequence of manifest.visualSequences ?? [])
+      if (sequence.steps.some((step) => coveredChapters.has(step.chapterId)))
+        ctx.addIssue({
+          code: "custom",
+          message: `Shared presentation overlaps existing visual sequence "${sequence.id}". Explicit replacement is required.`,
+        });
     const used = new Set<string>();
     let previous = -1;
     for (const section of p.sections) {

@@ -65,6 +65,21 @@ export function validatePresentation(project: StoryProject): string[] {
     }
     lastSectionEnd = previous;
   }
+  const coveredChapters = new Set(
+    project.chapters
+      .filter((c) =>
+        contentForChapter(
+          c,
+          project.contentBindings?.find((b) => b.chapterId === c.id),
+        ).some((b) => used.has(b.id)),
+      )
+      .map((c) => c.id),
+  );
+  for (const sequence of project.visualSequences ?? [])
+    if (sequence.steps.some((step) => coveredChapters.has(step.chapterId)))
+      issues.push(
+        `Shared presentation overlaps existing visual sequence "${sequence.id}". Explicitly remove or replace that sequence first.`,
+      );
   return issues;
 }
 export function resetPresentation(project: StoryProject): StoryProject {

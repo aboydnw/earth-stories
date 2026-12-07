@@ -130,7 +130,7 @@ export async function preflightPublication(
     const dependency = inventory.find(
       (candidate) => candidate.id === `source:${source.id}:data`,
     );
-    if (dependency?.delivery === "unsupported") continue;
+    if (!dependency || dependency.delivery === "unsupported") continue;
     if (dependency?.delivery === "connected") {
       let safe = false;
       try {

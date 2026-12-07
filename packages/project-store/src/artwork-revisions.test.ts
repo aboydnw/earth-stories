@@ -332,7 +332,11 @@ it.each(["scene", "supporting text"])(
   },
 );
 it("persists and restores a presentation addition without reverting later text edits", async () => {
-  const { store, source } = await setup();
+  const { store, source: initial } = await setup();
+  const source = await store.save(initial.id, {
+    ...initial,
+    visualSequences: [],
+  });
   const section = {
     id: "shared",
     name: "Shared fjord",

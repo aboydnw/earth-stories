@@ -140,3 +140,32 @@ describe("presentation integrity and editing", () => {
     ).toContain("new:text");
   });
 });
+
+it("rejects a shared section overlapping one chapter of a retained multi-chapter sequence", () => {
+  const p = fixture();
+  p.chapters[1] = {
+    id: "facts",
+    type: "prose",
+    title: "Later",
+    narrative: "Later words.",
+  };
+  p.visualSequences = [
+    {
+      ...makeArtworkProject().visualSequences![0]!,
+      steps: [
+        { chapterId: "opening", start: 0, end: 0.5 },
+        { chapterId: "facts", start: 0.5, end: 1 },
+      ],
+    },
+  ];
+  const presentation = composition();
+  presentation.sections[0]!.steps = presentation.sections[0]!.steps.slice(0, 1);
+  const candidate = { ...p, presentation };
+  expect(() => api.parseStoryProject(candidate)).toThrow(
+    /existing visual sequence/,
+  );
+  expect(p.visualSequences[0]!.steps).toHaveLength(2);
+  expect(() =>
+    api.parseStoryProject({ ...candidate, visualSequences: [] }),
+  ).not.toThrow();
+});

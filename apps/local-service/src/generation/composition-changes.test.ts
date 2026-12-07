@@ -7,6 +7,11 @@ import {
 import { makeArtworkProject } from "../../../../packages/story-schema/src/test-fixtures/artwork.js";
 import { buildArtworkCandidate } from "./artwork-changes.js";
 import { digestBytes } from "./candidate.js";
+function withoutSequence() {
+  const source = makeArtworkProject();
+  source.visualSequences = [];
+  return source;
+}
 function proposed(source: StoryProject) {
   const scene = {
     ...source.artworkScenes[0]!,
@@ -47,7 +52,7 @@ function proposed(source: StoryProject) {
   };
 }
 it("applies shared presentation and design without rewriting content or forcing a new chapter", () => {
-  const source = makeArtworkProject();
+  const source = withoutSequence();
   const group = artworkChangeSchema.parse(proposed(source));
   const result = buildArtworkCandidate(
     source,
@@ -67,7 +72,7 @@ it("applies shared presentation and design without rewriting content or forcing 
   );
 });
 it("rejects a global design change from partial scope and preserves unchecked groups", () => {
-  const source = makeArtworkProject();
+  const source = withoutSequence();
   source.chapters.push({
     id: "other",
     type: "prose",
@@ -100,7 +105,7 @@ it("rejects a global design change from partial scope and preserves unchecked gr
   expect(result.project).toEqual(source);
 });
 it("rejects overlapping independently selectable sections and out-of-order protected text", () => {
-  const source = makeArtworkProject();
+  const source = withoutSequence();
   const first = proposed(source);
   delete (first.presentation as { design?: unknown }).design;
   const second = structuredClone(first);
@@ -136,7 +141,7 @@ it("rejects overlapping independently selectable sections and out-of-order prote
   ).toThrow(/reading order/);
 });
 it("supports a separately selectable appearance change with no invented artwork", () => {
-  const source = makeArtworkProject();
+  const source = withoutSequence();
   const input = proposed(source);
   input.scenes = [];
   input.presentation.sections = [];
@@ -157,7 +162,7 @@ it("supports a separately selectable appearance change with no invented artwork"
 });
 it("uses reference art for direction without forcing the original into a scene, while honoring explicit display", async () => {
   const { validateArtworkDeliverables } = await import("./artwork-changes.js");
-  const source = makeArtworkProject(),
+  const source = withoutSequence(),
     group = artworkChangeSchema.parse(proposed(source));
   const brief = {
     title: "Fjord",
@@ -207,7 +212,7 @@ it("uses reference art for direction without forcing the original into a scene, 
   ).toBe(false);
 });
 it("treats a model null design as no change in partial scope", () => {
-  const source = makeArtworkProject();
+  const source = withoutSequence();
   source.chapters.push({
     id: "other",
     type: "prose",
@@ -239,4 +244,46 @@ it("treats a model null design as no change in partial scope", () => {
   expect(candidate.project.presentation?.design).toEqual(
     source.presentation.design,
   );
+});
+
+it("requires explicit sequence replacement before composing across existing artwork", () => {
+  const source = makeArtworkProject();
+  const group = artworkChangeSchema.parse(proposed(source));
+  const changes = {
+    version: 1 as const,
+    sourceDigest: digestBytes(JSON.stringify(source)),
+    groups: [group],
+    selectedIds: [group.id],
+  };
+  expect(() =>
+    buildArtworkCandidate(
+      source,
+      changes,
+      { mode: "add", chapterIds: ["opening"], replacementTargets: [] },
+      [],
+    ),
+  ).toThrow(/existing visual sequence/);
+  group.removeTargets = [{ kind: "sequence", id: "fjord-sequence" }];
+  expect(() =>
+    buildArtworkCandidate(
+      source,
+      changes,
+      { mode: "add", chapterIds: ["opening"], replacementTargets: [] },
+      [],
+    ),
+  ).toThrow();
+  const candidate = buildArtworkCandidate(
+    source,
+    changes,
+    {
+      mode: "replace",
+      chapterIds: ["opening"],
+      replacementTargets: group.removeTargets,
+    },
+    [],
+  );
+  expect(candidate.project.visualSequences).toEqual([]);
+  expect(candidate.project.presentation?.sections).toHaveLength(1);
+  expect(candidate.project.chapters).toEqual(source.chapters);
+  expect(source.visualSequences).toHaveLength(1);
 });

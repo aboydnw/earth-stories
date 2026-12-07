@@ -170,6 +170,7 @@ const signal = AbortSignal.timeout(90000),
 try {
   await cdp.send("Page.enable");
   await cdp.send("Network.enable");
+  await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
   cdp.onRequest = (p) => {
     void (async () => {
       const u = new URL(p.request.url),
@@ -306,6 +307,71 @@ try {
       width,
       height,
       mode,
+      contentCoverage: true,
+      horizontalOverflow: false,
+    });
+  }
+  // Appearance-only changes must preserve the Atlas navigation and stage.
+  const atlas = structuredClone(manifest);
+  atlas.publication.theme = "atlas";
+  atlas.presentation!.sections = [];
+  atlas.presentation!.design!.font = "system";
+  atlas.presentation!.design!.density = "compact";
+  files.set("/publication.json", Buffer.from(JSON.stringify(atlas)));
+  for (const [name, width, height] of [
+    ["atlas-desktop", 1440, 900],
+    ["atlas-phone", 390, 844],
+  ] as const) {
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await cdp.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+    });
+    await cdp.send("Page.navigate", {
+      url: `${origin}/index.html?proof=${name}`,
+    });
+    await wait('Boolean(document.querySelector(".atlas-navigation"))');
+    const font = await evaluate(
+      'getComputedStyle(document.querySelector(".atlas-stage .story-copy h2")).fontFamily',
+    );
+    if (!font.includes("system-ui"))
+      throw Error(`Atlas typography ignored: ${font}`);
+    await evaluate('document.querySelector(".atlas-page-turns a").click()');
+    await wait(
+      'document.querySelector(".atlas-stage h2")?.textContent === "Measured retreat"',
+    );
+    await wait(
+      'Boolean(document.querySelector(".atlas-stage .story-chart__line"))',
+    );
+    const overflow = await evaluate(
+      "document.documentElement.scrollWidth>window.innerWidth+1",
+    );
+    if (overflow) throw Error(`Horizontal overflow: ${name}`);
+    await capture(name);
+    await evaluate(
+      'Array.from(document.querySelectorAll("button")).find(b => b.textContent === "Read all chapters").click()',
+    );
+    await wait('Boolean(document.querySelector(".atlas--read-all"))');
+    const atlasText = await evaluate(
+      'document.querySelector(".atlas-stage").textContent',
+    );
+    for (const phrase of [
+      "The glacier retreated.",
+      "Here is the evidence.",
+      "Recorded values.",
+      "This ordinary chapter follows",
+    ])
+      if (!atlasText.includes(phrase))
+        throw Error(`Atlas missing content: ${phrase}`);
+    results.push({
+      name,
+      width,
+      height,
+      mode: "atlas",
       contentCoverage: true,
       horizontalOverflow: false,
     });

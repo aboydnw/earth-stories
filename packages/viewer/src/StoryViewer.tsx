@@ -76,7 +76,7 @@ export function StoryViewer({
 
   if (
     (theme ?? manifest.publication.theme) === "atlas" &&
-    !manifest.presentation
+    !manifest.presentation?.sections.length
   ) {
     return (
       <AtlasStoryViewer

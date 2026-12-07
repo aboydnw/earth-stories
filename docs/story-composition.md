@@ -15,6 +15,9 @@ in the persistent stage. Passage splitting preserves the original Markdown bytes
 check the preview when splitting structured Markdown such as lists or code.
 Removing a shared visual or using simple layout preserves text, media and sources.
 The artwork inspector can edit or independently copy scenes used by shared visuals.
+Shared visuals cannot overlap an existing visual sequence until it is explicitly
+removed or replaced. Companion artwork remains visible at its leading, trailing or margin placement.
+Appearance-only changes preserve the Atlas reader and its chapter navigation.
 
 ## What is stored
 
@@ -63,7 +66,9 @@ also available from Advanced presentation, including story appearance changes.
 An uploaded illustration defaults to **reference**, so it guides color, texture
 and composition without being pasted into a new chapter. Check **Include this
 image in the story** for explicit display. Uploaded originals remain project
-assets even when unused visually. **Allow adapted artwork** records permission;
+assets even when unused visually. Unused reference files, derivatives and derivative
+parents are excluded from public output; displayed derivatives retain parent
+provenance without publishing the original file. **Allow adapted artwork** records permission;
 it does not imply a provider supports image editing.
 
 The current ChatGPT connection provides structured planning and vector generation,

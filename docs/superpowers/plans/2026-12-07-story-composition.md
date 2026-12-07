@@ -250,5 +250,5 @@ from the unchanged 4296687 baseline, with no off-origin requests or runtime erro
 See the development log for the exact evidence and scope.
 
 Delivery: [PR #55](https://github.com/aboydnw/earth-stories/pull/55) is ready for review.
-The app attachment request stalled; the PR is linked directly in the task. No merge
-or deployment was performed.
+The PR is linked and attached to the task (attachment succeeded during review
+follow-up). No merge or deployment was performed.

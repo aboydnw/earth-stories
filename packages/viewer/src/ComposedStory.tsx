@@ -1,3 +1,4 @@
+import { ChapterVisualContent } from "./ChapterVisualAccent.js";
 import {
   useEffect,
   lazy,
@@ -48,9 +49,15 @@ export function ComposedStory({
     const block = content.get(id);
     if (!block) return <p role="alert">This story item is unavailable.</p>;
     const chapter = manifest.chapters.find((c) => c.id === block.chapterId)!;
-    const firstText =
-      p.content.find((c) => c.chapterId === chapter.id && c.kind === "text")
-        ?.id === id;
+    const passages = p.content.filter(
+      (c) => c.chapterId === chapter.id && c.kind === "text",
+    );
+    const firstText = passages[0]?.id === id;
+    const accent = manifest.visualAccents?.find(
+      (a) => a.chapterId === chapter.id,
+    );
+    const accentHere =
+      accent?.placement === "trailing" ? passages.at(-1)?.id === id : firstText;
     if (block.kind === "text")
       return (
         <div
@@ -60,10 +67,16 @@ export function ComposedStory({
           data-chapter-id={chapter.id}
           data-content-id={id}
         >
-          {firstText && chapter.title ? <h2>{chapter.title}</h2> : null}
-          <ReactMarkdown>
-            {chapter.narrative.slice(block.start, block.end)}
-          </ReactMarkdown>
+          <ChapterVisualContent
+            accent={accentHere ? accent : undefined}
+            assets={assets}
+            snapshotMode={snapshotMode || Boolean(focusedChapterId)}
+          >
+            {firstText && chapter.title ? <h2>{chapter.title}</h2> : null}
+            <ReactMarkdown>
+              {chapter.narrative.slice(block.start, block.end)}
+            </ReactMarkdown>
+          </ChapterVisualContent>
         </div>
       );
     return (

@@ -1,3 +1,4 @@
+import { publicationSources } from "./publicationSources.js";
 import { compilePresentation } from "./composition.js";
 import { resolveProjectArtwork } from "./artworkResolution.js";
 import type {
@@ -502,10 +503,10 @@ export function compileProject(
   const [issue] = projectCompileIssues(authored);
   if (issue) throw new Error(issue.message);
   const projectDigest = digestProject(authored);
-  const assets = project.sources.map((source) =>
+  const assets = publicationSources(authored).map((source) =>
     compileAsset(source, project.publication.profile),
   );
-  const inventory = inventoryPublicationDependencies(project, options).map(
+  const inventory = inventoryPublicationDependencies(authored, options).map(
     (dependency) => {
       if (
         dependency.delivery !== "included" ||

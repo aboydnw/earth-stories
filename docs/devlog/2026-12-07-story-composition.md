@@ -92,3 +92,35 @@ masks/ranges accept null, and visibility ranges use named start/end values.
 The original source image remains intact. The test derivative provider exercises
 permissions, byte validation, parent identity, cancellation and staged output;
 production image editing remains unavailable until a connection advertises it.
+
+## PR review follow-up
+
+Addressed all three findings in [the review](https://github.com/aboydnw/earth-stories/pull/55#issuecomment-7498051730):
+
+- Publication inventory and manifest now use the same source selection. Unused
+  references, derivatives and derivative parents stay in the editable project
+  and do not enter public output. A real build/rebuild test checks both manifest
+  records and output files, verifies that old derivative output disappears, and
+  preserves parent provenance without publishing the parent bytes.
+- Appearance-only changes retain the Atlas reader, navigation, stage and motion
+  controls while applying typography, colors, spacing and text styling.
+- Shared sections reject overlap with retained visual sequences in both project
+  and publication validation. AI proposals can proceed only with an explicitly
+  authorized sequence removal. Companion art remains visible exactly once at its
+  leading, trailing or margin placement across split passages.
+
+Regression coverage includes a sequence spanning two chapters with a new section
+covering only one, authorized and unauthorized AI replacements, all three companion
+placements, Atlas navigation after a typography edit, and source-file retention.
+
+The final full suite passed 1,712 tests in 237 files. Typecheck, UI and independence
+checks, application/publication/Storybook builds, 126 no-Git publishing tests, and
+all changed-file formatting passed. The browser
+proof passed composed desktop/phone/reduced-motion modes and Atlas desktop/phone
+typography, navigation, real chart rendering, read-all content coverage and overflow
+checks. The earlier baseline formatter/offline-runtime limitations remain; those
+unchanged failures were not treated as fixes in this review.
+
+- [Atlas desktop after an appearance edit](story-composition-evidence/atlas-desktop.png)
+- [Atlas phone after an appearance edit](story-composition-evidence/atlas-phone.png)
+- [Updated browser assertions](story-composition-evidence/review-results.json)

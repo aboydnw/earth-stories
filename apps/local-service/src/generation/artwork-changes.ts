@@ -120,6 +120,17 @@ export function buildArtworkCandidate(
         {
           ...source,
           artworkScenes: [...source.artworkScenes, ...group.scenes],
+          // Apply only explicitly authorized sequence removals to this validation view.
+          visualSequences: source.visualSequences?.filter(
+            (sequence) =>
+              !group.removeTargets.some(
+                (target) =>
+                  target.kind === "sequence" &&
+                  target.id === sequence.id &&
+                  scope.mode === "replace" &&
+                  allowed.has(artworkTargetKey(target)),
+              ),
+          ),
         },
         group.presentation,
         scope,
