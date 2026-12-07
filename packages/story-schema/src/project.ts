@@ -1,3 +1,8 @@
+import { contentBindingSchema } from "./contentBindings.js";
+import {
+  fromComposedProject,
+  type ComposedProject,
+} from "./compositionProject.js";
 import {
   artworkSceneSchema,
   artworkSceneIdSchema,
@@ -433,6 +438,7 @@ export const storyProjectV4Schema = z
     schema: z.literal("earth-stories/project/v4"),
     chapters: z.array(artworkChapterSchema).min(1),
     artworkScenes: z.array(artworkSceneSchema).default([]),
+    contentBindings: z.array(contentBindingSchema).optional(),
     visualSequences: z.array(artworkSequenceSchema).max(12).optional(),
     visualAccents: z.array(artworkAccentSchema).max(12).optional(),
   })
@@ -458,7 +464,7 @@ export const storyProjectV4Schema = z
       }
       return renderArtworkScene(scene);
     };
-    const { artworkScenes, ...rest } = project;
+    const { artworkScenes, contentBindings, ...rest } = project;
     const legacy = {
       ...rest,
       schema: "earth-stories/project/v3",
@@ -504,10 +510,12 @@ function migrateStoryProjectV1(value: unknown): unknown {
   };
 }
 
-/** Canonical persisted project. Older contracts are migrated without losing IDs. */
+/** Validated chapter-authoring projection. Disk persistence uses normalized v5. */
 export const storyProjectSchema = z.preprocess((value, ctx) => {
   if (!value || typeof value !== "object") return value;
   let migrated: unknown = value;
+  if ((value as { schema?: unknown }).schema === "earth-stories/project/v5")
+    return fromComposedProject(value as ComposedProject);
   if ((migrated as { schema?: unknown }).schema === "earth-stories/project/v1")
     migrated = migrateStoryProjectV1(migrated);
   if (
@@ -558,6 +566,8 @@ export function parseStoryProject(value: unknown): StoryProject {
       return storyProjectSchema.parse(value);
     case "earth-stories/project/v4":
       return storyProjectV4Schema.parse(value);
+    case "earth-stories/project/v5":
+      return fromComposedProject(value as ComposedProject);
     default:
       throw new UnsupportedProjectSchemaError(schema);
   }

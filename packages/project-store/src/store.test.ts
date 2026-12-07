@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { rm } from "node:fs/promises";
+import { parseStoryProject } from "@earth-stories/story-schema";
 import { ProjectStore } from "./store.js";
 
 const roots: string[] = [];
@@ -49,11 +50,12 @@ describe("ProjectStore", () => {
       join(store.root, created.id, ".earth-stories", "backups"),
     );
     expect(backups).toHaveLength(1);
-    expect(
-      JSON.parse(
-        await readFile(join(store.root, created.id, "story.json"), "utf8"),
-      ),
-    ).toEqual(saved);
+    const stored = JSON.parse(
+      await readFile(join(store.root, created.id, "story.json"), "utf8"),
+    );
+    expect(stored.schema).toBe("earth-stories/project/v5");
+    expect(stored.chapters[0]).not.toHaveProperty("narrative");
+    expect(parseStoryProject(stored)).toEqual(saved);
   });
 
   it("allocates unique project IDs", async () => {
@@ -410,7 +412,7 @@ it("preserves the original legacy file beyond rolling backup retention", async (
       join(
         store.projectPath(project.id),
         ".earth-stories",
-        "pre-v4-story.json",
+        "pre-v5-story.json",
       ),
       "utf8",
     ),
