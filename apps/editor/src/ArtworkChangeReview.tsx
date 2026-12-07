@@ -1,3 +1,4 @@
+import { hasDesignChange } from "@earth-stories/story-schema";
 import { useMemo } from "react";
 import {
   artworkTargetKey,
@@ -79,6 +80,11 @@ export function ArtworkChangeReview({
         const included = changes.selectedIds.includes(group.id);
         const targetScene = (target: ArtworkTarget, after: boolean) => {
           if (after) {
+            if (target.kind === "section")
+              return (
+                group.presentation?.sections.find((s) => s.id === target.id)
+                  ?.sceneId ?? null
+              );
             const write = group.placements.find(
               (p) =>
                 artworkTargetKey(placementWriteTarget(p)) ===
@@ -133,6 +139,38 @@ export function ArtworkChangeReview({
               </strong>
             </label>
             <p>{summary.reason}</p>
+            {group.presentation ? (
+              <section aria-label="Presentation changes">
+                <h3>Story presentation</h3>
+                {hasDesignChange(group.presentation) ? (
+                  <p>
+                    Whole-story appearance:{" "}
+                    {group.presentation.design
+                      ? `${group.presentation.design.font} type, ${group.presentation.design.density} spacing, ${group.presentation.design.surface} background, ${group.presentation.design.panel} text panels. Colors: ${
+                          Object.entries(
+                            group.presentation.design.palette ?? {},
+                          )
+                            .map(([k, v]) => `${k} ${v}`)
+                            .join(", ") || "current palette"
+                        }.`
+                      : "Restore theme defaults."}
+                  </p>
+                ) : null}
+                {group.presentation.sections.map((s) => (
+                  <p key={s.id}>
+                    {s.name}: {s.layout} layout across {s.steps.length} reading
+                    steps; {s.mobileLayout} on phones.
+                  </p>
+                ))}
+                {group.presentation.removeSectionIds.length ? (
+                  <p>
+                    Replaces shared presentation:{" "}
+                    {group.presentation.removeSectionIds.join(", ")}.
+                  </p>
+                ) : null}
+                <p>Original wording, data and reading order are preserved.</p>
+              </section>
+            ) : null}
             <div className="artwork-change-comparison">
               {([false, true] as const).map((after) => (
                 <section

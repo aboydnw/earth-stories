@@ -15,6 +15,8 @@ async function loadImage(bytes: Buffer) {
 }
 import { compileProject } from "@earth-stories/publisher/compile";
 import {
+  contentForChapter,
+  type StoryProject,
   listArtworkPlacements,
   resolveArtworkScene,
   artworkTargetKey,
@@ -27,6 +29,42 @@ import {
 import { openCaptureBrowser, chromeExecutable } from "../browser-capture.js";
 import { digestBytes } from "./candidate.js";
 import type { ArtworkContext } from "./artwork-tools.js";
+export function overviewCaptureSamples(
+  project: StoryProject,
+  targets: ArtworkTarget[],
+) {
+  const placements = listArtworkPlacements(project),
+    seen = new Set<string>();
+  return targets.flatMap((target) => {
+    const section =
+      target.kind === "section"
+        ? project.presentation?.sections.find((s) => s.id === target.id)
+        : undefined;
+    const chapters =
+      target.kind === "design"
+        ? project.chapters.map((c) => c.id)
+        : (placements.find(
+            (p) => artworkTargetKey(p.target) === artworkTargetKey(target),
+          )?.chapterIds ?? []);
+    const entries = project.chapters.flatMap((c) =>
+      contentForChapter(
+        c,
+        project.contentBindings?.find((b) => b.chapterId === c.id),
+      ).map((b) => ({ id: b.id, chapterId: c.id })),
+    );
+    const contentIds = section
+      ? section.steps.map((s) => s.contentIds[0]!)
+      : chapters.flatMap(
+          (id) => entries.find((b) => b.chapterId === id)?.id ?? [],
+        );
+    return contentIds.flatMap((contentId) => {
+      const block = entries.find((b) => b.id === contentId);
+      if (!block || seen.has(contentId)) return [];
+      seen.add(contentId);
+      return [{ target, chapterId: block.chapterId, contentId }];
+    });
+  });
+}
 const origin = "https://earth-review.invalid";
 export const reviewContentSecurityPolicy =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
@@ -280,7 +318,16 @@ export class BrowserArtworkReviewRenderer implements ArtworkReviewRenderer {
     const files = await this.bundle(),
       rendererDigest = await this.fingerprint(signal),
       manifest = compileProject(input.candidate.project),
-      placements = listArtworkPlacements(input.candidate.project);
+      placements = [
+        ...listArtworkPlacements(input.candidate.project),
+        {
+          target: { kind: "design" as const, id: "story" },
+          sceneId: "",
+          chapterIds: input.candidate.project.chapters.map((c) => c.id),
+          alt: "Story appearance",
+          caption: "",
+        },
+      ];
     const targets = [...input.targets].sort((a, b) => {
       const ap = placements.find(
           (p) => artworkTargetKey(p.target) === artworkTargetKey(a),
@@ -306,6 +353,7 @@ export class BrowserArtworkReviewRenderer implements ArtworkReviewRenderer {
       unavailable: [],
     };
     for (const target of targets) {
+      if (target.kind === "design") continue;
       const scene = resolveArtworkScene(input.candidate.project, target);
       receipt.sceneDigests[scene.id] = digestBytes(JSON.stringify(scene));
     }
@@ -432,12 +480,31 @@ export class BrowserArtworkReviewRenderer implements ArtworkReviewRenderer {
           mobile: false,
         });
         const overviews: { bytes: Buffer; label: string }[] = [];
-        for (const target of targets) {
+        const samples = input.overview
+          ? overviewCaptureSamples(input.candidate.project, targets)
+          : targets.map((target) => ({
+              target,
+              chapterId: placements.find(
+                (p) => artworkTargetKey(p.target) === artworkTargetKey(target),
+              )!.chapterIds[0]!,
+              contentId: undefined,
+            }));
+        if (input.overview && samples.length > 24)
+          receipt.unavailable.push({
+            target: targets[0]!,
+            reason: `${samples.length - 24} later passage views exceed the bounded review budget and were not inspected.`,
+          });
+        for (const { target, chapterId, contentId } of input.overview
+          ? samples.slice(0, 24)
+          : samples) {
           signal.throwIfAborted();
           const p = placements.find(
               (p) => artworkTargetKey(p.target) === artworkTargetKey(target),
             )!,
-            scene = resolveArtworkScene(input.candidate.project, target);
+            scene =
+              target.kind === "design"
+                ? null
+                : resolveArtworkScene(input.candidate.project, target);
           const frames: { bytes: Buffer; label: string }[] = [];
           for (const progress of input.overview
             ? [null]
@@ -451,7 +518,7 @@ export class BrowserArtworkReviewRenderer implements ArtworkReviewRenderer {
               ],
             });
             await evaluate(
-              `window.earthReview.mount(${JSON.stringify({ manifest, target, progress, chapterId: p.chapterIds[0], overview: input.overview })})`,
+              `window.earthReview.mount(${JSON.stringify({ manifest, target, progress, chapterId, contentId, overview: input.overview })})`,
             );
             if (!input.overview) await evaluate("window.scrollTo(0,0)");
             await Promise.all(pending);
@@ -461,7 +528,7 @@ export class BrowserArtworkReviewRenderer implements ArtworkReviewRenderer {
                 captureBeyondViewport: false,
               }),
               bytes = Buffer.from(capture.data, "base64");
-            const label = `${p.chapterIds.join(" / ")} · ${progress === null ? "reduced motion" : `${progress * 100}%`}`;
+            const label = `${chapterId}${contentId ? ` / ${contentId}` : ""} · ${progress === null ? "reduced motion" : `${progress * 100}%`}`;
             if (progress === null) {
               if (input.overview) overviews.push({ bytes, label });
               else
@@ -470,7 +537,7 @@ export class BrowserArtworkReviewRenderer implements ArtworkReviewRenderer {
                   target,
                   view,
                   "still",
-                  [scene.staticProgress],
+                  [scene?.staticProgress ?? 1],
                 );
             } else frames.push({ bytes, label });
           }
@@ -484,16 +551,14 @@ export class BrowserArtworkReviewRenderer implements ArtworkReviewRenderer {
             );
         }
         if (input.overview)
-          await addFrame(
-            await composeReviewSheet(
-              overviews,
-              Math.ceil(Math.sqrt(overviews.length)),
-            ),
-            targets[0]!,
-            view,
-            "overview",
-            [0],
-          );
+          for (let start = 0; start < overviews.length; start += 4)
+            await addFrame(
+              await composeReviewSheet(overviews.slice(start, start + 4), 2),
+              targets[0]!,
+              view,
+              "overview",
+              [0],
+            );
       }
       if (blocked)
         receipt.unavailable.push({

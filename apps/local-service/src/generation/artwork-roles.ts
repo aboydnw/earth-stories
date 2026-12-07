@@ -70,7 +70,7 @@ export function directorRequest(brief: StoryBrief, c: ArtworkContext) {
   return request(
     "director",
     storyTreatmentSchema,
-    `${enhancementArtDirection} ${wholeStoryDirection} Plan named scene intents and independent change groups without geometry. Every sceneId must be new. Groups refer to those assigned sceneIds; no placements outside scope and no removal except exact authorized replacement targets. Preserve existing prose and metadata; prefer no text edits. Explain every scoped narrative chapter once. For existing stories newStory is null. For new stories supply fixed narrative prose chapters once; groups add artwork to those chapters. No quota of placement types. Supplied whole images remain one editable object; prepared layers can move separately. Honor requested outputs.`,
+    `${enhancementArtDirection} ${wholeStoryDirection} Plan named scene intents and independent change groups without geometry. Every sceneId must be new. Groups refer to those assigned sceneIds; no placements outside scope and no removal except exact authorized replacement targets. Preserve existing prose and metadata; prefer no text edits. Explain every scoped narrative chapter once. For existing stories newStory is null. For new stories supply fixed narrative prose chapters once; groups add artwork to those chapters. No quota of placement types. Use optional presentation changes to connect consecutive content IDs across chapter boundaries with shared scenes, progress and foreground media. Story-wide design may change only when all chapters are selected; preserve authored content and reading order. Prefer coherent shared presentation over adding illustration chapters. Existing sections can only be replaced when selected for replacement. Shared sections cannot overlap retained visual sequences; remove a sequence only when explicitly selected for replacement. Companion artwork is preserved. Use null presentation when no presentation change helps. Within presentation, design null means leave appearance unchanged; resetDesign false is the default, and true explicitly restores appearance defaults and requires whole-story scope. Reference usage=reference does not require display; usage=display requires the original image to appear. Do not automatically paste reference artwork as a hero. Match colors, texture, composition and visual density throughout. If context.imageEditing is true and the reference allows derivatives, request at most six derivatives with distinct IDs, parent sourceId and explicit transformation prompts. Reference their assigned source IDs derived-ID in scene intents. Otherwise derivatives must be empty: never simulate successful image editing with vector tracing or claim segmentation. Supplied whole images remain one editable object; prepared layers can move separately. Honor requested outputs.`,
     { brief: b, context: { ...c, references: references(c) } },
     c.references.flatMap((r) => (r.image ? [r.image] : [])),
   );
@@ -90,7 +90,7 @@ export function builderRequest(
   return request(
     "builder",
     sceneBuildResultSchema,
-    `${enhancementArtDirection} ${sceneCoordinateDirection} Build only the assigned scene with its exact sceneId and intentId. Name every editable object meaningfully. Use only assigned source IDs. Do not edit narrative, placements, other scenes or treatment. Origin kind generated; application owns provenance. A revision replaces only this staged scene and must retain its identity, fixing the cited visual problems.`,
+    `${enhancementArtDirection} ${sceneCoordinateDirection} Build only the assigned scene with its exact sceneId and intentId. Name every editable object meaningfully. Aligned raster layers can represent changing scene states using visibleRange {start,end} and normalized maskPath. Use null for unused visibility ranges and masks. Use opacity keyframes for crossfades. Masks must use the supported vector path grammar, never markup. Use only assigned source IDs. Do not edit narrative, placements, other scenes or treatment. Origin kind generated; application owns provenance. A revision replaces only this staged scene and must retain its identity, fixing the cited visual problems.`,
     {
       brief: {
         visualDirection: brief.visualDirection,
@@ -99,12 +99,22 @@ export function builderRequest(
       direction: t.direction,
       palette: t.palette,
       intent,
+      derivatives: t.derivatives?.filter((d) =>
+        intent.sourceIds.includes(`derived-${d.id}`),
+      ),
       styleSummary: completed.map((s) => ({
         name: s.scene.name,
         layers: s.scene.layers.map((l) => ({ name: l.name, kind: l.kind })),
       })),
       references: references(c).filter(
-        (r) => !r.artwork || intent.sourceIds.includes(r.artwork.sourceId),
+        (r) =>
+          !r.artwork ||
+          intent.sourceIds.includes(r.artwork.sourceId) ||
+          t.derivatives?.some(
+            (d) =>
+              d.sourceId === r.artwork!.sourceId &&
+              intent.sourceIds.includes(`derived-${d.id}`),
+          ),
       ),
       revision: revision ?? null,
     },
@@ -112,7 +122,13 @@ export function builderRequest(
       .filter(
         (r) =>
           r.image &&
-          (!r.artwork || intent.sourceIds.includes(r.artwork.sourceId)),
+          (!r.artwork ||
+            intent.sourceIds.includes(r.artwork.sourceId) ||
+            t.derivatives?.some(
+              (d) =>
+                d.sourceId === r.artwork!.sourceId &&
+                intent.sourceIds.includes(`derived-${d.id}`),
+            )),
       )
       .flatMap((r) => (r.image ? [r.image] : [])),
   );
@@ -128,7 +144,7 @@ export function reviewerRequest(
   return request(
     "reviewer",
     visualReviewSchema,
-    `Inspect the actual rendered frames independently. ${enhancementArtDirection} Evaluate subject/style, text readability, duplication of retained/new artwork, responsive crop, meaningful motion and unsupported factual labels. Cite actual frame/scene/placement/layer IDs. Report concrete observations and corrections; do not invent scores or certify facts. Every supplied frame must be listed in inspectedFrameIds. Unavailable measured media were not inspected. Final overview review reports problems without starting another repair loop.`,
+    `Inspect the actual rendered frames independently. ${enhancementArtDirection} Evaluate subject/style, text readability, duplication of retained/new artwork, responsive crop, meaningful motion and unsupported factual labels. Cite actual frame/scene/placement/layer IDs. For appearance-only findings use target kind design with id story, sceneId null, and no layer IDs. Report concrete observations and corrections; do not invent scores or certify facts. Every supplied frame must be listed in inspectedFrameIds. Unavailable measured media were not inspected. Final overview review reports problems without starting another repair loop.`,
     {
       brief: {
         visualDirection: brief.visualDirection,
@@ -192,17 +208,38 @@ export function assertTreatmentScope(t: StoryTreatment, c: ArtworkContext) {
     chapters.some((id) => !t.coverage.some((c) => c.chapterId === id))
   )
     throw Error("Explain each scoped chapter once.");
+  const derivatives = t.derivatives ?? [];
+  if (derivatives.length && !c.imageEditing)
+    throw Error("Image editing is unavailable on this connection.");
+  if (new Set(derivatives.map((d) => d.id)).size !== derivatives.length)
+    throw Error("Derivative IDs must be unique.");
+  for (const d of derivatives)
+    if (
+      !c.references.some(
+        (r) => r.artwork?.sourceId === d.sourceId && r.artwork.allowDerivatives,
+      )
+    )
+      throw Error("Derivative reference permission is missing.");
+  const available = [
+    ...c.allowedSourceIds,
+    ...derivatives.map((d) => `derived-${d.id}`),
+  ];
   for (const i of t.intents)
     if (
       !t.groups.some((g) => g.id === i.changeId) ||
-      i.sourceIds.some((id) => !c.allowedSourceIds.includes(id)) ||
+      i.sourceIds.some((id) => !available.includes(id)) ||
       c.project?.artworkScenes.some((s) => s.id === i.sceneId)
     )
       throw Error("Intent exceeds assigned scope or sources.");
   for (const g of t.groups) {
-    if (!t.intents.some((i) => i.changeId === g.id))
+    if (!t.intents.some((i) => i.changeId === g.id) && !g.presentation)
       throw Error("Every change needs an assigned scene.");
     for (const p of [
+      ...(g.presentation?.sections.flatMap((s) =>
+        s.sceneId && !c.project?.artworkScenes.some((a) => a.id === s.sceneId)
+          ? [s.sceneId]
+          : [],
+      ) ?? []),
       ...g.placements.map((p) =>
         p.kind === "chapter"
           ? p.sceneId
@@ -234,12 +271,17 @@ export function assertReviewScope(
     throw Error("Review must inspect each supplied frame exactly once.");
   for (const f of review.findings) {
     const scene = scenes.find((s) => s.id === f.sceneId);
+    const designOnly =
+      f.target.kind === "design" &&
+      f.sceneId === null &&
+      f.layerIds.length === 0;
     if (
       !(receipt.targets ?? receipt.frames.map((f) => f.target)).some(
         (t) => artworkTargetKey(t) === artworkTargetKey(f.target),
       ) ||
-      !scene ||
-      f.layerIds.some((id) => !scene.layers.some((l) => l.id === id)) ||
+      (!designOnly &&
+        (!scene ||
+          f.layerIds.some((id) => !scene.layers.some((l) => l.id === id)))) ||
       f.frameIds.some((id) => {
         const frame = frames.get(id);
         return (

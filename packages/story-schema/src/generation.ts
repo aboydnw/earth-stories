@@ -54,6 +54,8 @@ export const referenceInputSchema = z.discriminatedUnion("kind", [
       ]),
       data: z.string().max(28 * 1024 * 1024),
       artworkRole: z.enum(["original", "layer"]).optional(),
+      usage: z.enum(["reference", "display"]).optional(),
+      allowDerivatives: z.boolean().optional(),
     })
     .strict(),
 ]);
@@ -180,7 +182,10 @@ export const generatedAssetSchema = z
     mediaType: z.literal("image/png"),
     model: z.string(),
     prompt: z.string(),
-    origin: z.literal("supplied").optional(),
+    origin: z.enum(["supplied", "derivative"]).optional(),
+    usage: z.enum(["reference", "display"]).optional(),
+    allowDerivatives: z.boolean().optional(),
+    parentSourceId: z.string().min(1).optional(),
     name: z.string().max(200).optional(),
   })
   .strict();
@@ -277,6 +282,8 @@ export type PreparedReference = {
   artwork?: {
     sourceId: string;
     role: "original" | "layer";
+    usage?: "reference" | "display";
+    allowDerivatives?: boolean;
     width: number;
     height: number;
     hasTransparency: boolean;
@@ -294,7 +301,14 @@ export type WorkflowRoleRequest = {
   schemaName: string;
   jsonSchema: object;
 };
+export type ImageEditProvider = {
+  edit(
+    request: { image: Uint8Array; prompt: string },
+    signal: AbortSignal,
+  ): Promise<{ bytes: Uint8Array; model: string }>;
+};
 export type WorkflowSession = {
+  imageEditing?: ImageEditProvider;
   accountId: string;
   modelId: string;
   assertCurrent?: () => void;

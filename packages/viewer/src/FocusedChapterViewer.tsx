@@ -1,3 +1,4 @@
+import { ComposedStory } from "./ComposedStory.js";
 import { VisualSequence } from "./VisualSequence.js";
 import { readerPaletteStyle } from "./readerPalette.js";
 import { useMemo } from "react";
@@ -59,7 +60,13 @@ export function FocusedChapterViewer({
       className={`story-publication story-publication--${manifest.publication.theme} story-publication--focused`}
     >
       <article className="story-chapters story-chapters--focused">
-        {sequence ? (
+        {manifest.presentation && !interactiveMap ? (
+          <ComposedStory
+            manifest={manifest}
+            focusedChapterId={chapterId}
+            snapshotMode={snapshotMode}
+          />
+        ) : sequence ? (
           <VisualSequence
             assets={assets}
             sequence={sequence}

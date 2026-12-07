@@ -290,3 +290,49 @@ describe("Illustrated Atlas reader", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 });
+
+it("keeps Atlas navigation and stage after an appearance-only typography edit", () => {
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  const changed = publicationManifestSchema.parse({
+    ...manifest,
+    schema: "earth-stories/publication/v4",
+    presentation: {
+      version: 1,
+      design: {
+        font: "system",
+        density: "compact",
+        textWidth: 50,
+        palette: { background: "#fff4e4" },
+      },
+      sections: [],
+      scenes: [],
+      content: manifest.chapters.map((c) => ({
+        id: `${c.id}:text`,
+        chapterId: c.id,
+        kind: "text",
+        start: 0,
+        end: c.narrative.length,
+      })),
+    },
+  });
+  const view = render(<StoryViewer manifest={changed} />);
+  expect(
+    screen.getByRole("navigation", { name: "Story chapters" }),
+  ).toBeTruthy();
+  expect(view.container.querySelector(".atlas-stage")).toBeTruthy();
+  const main = view.container.querySelector("main")!;
+  expect(main.style.getPropertyValue("--atlas-reader-font")).toBe(
+    "system-ui, sans-serif",
+  );
+  expect(main.style.getPropertyValue("--atlas-reader-width")).toBe("50ch");
+  expect(main.style.getPropertyValue("--story-canvas")).toBe("#fff4e4");
+  fireEvent.click(
+    screen.getByRole("link", { name: /Next chapter: The coast/ }),
+  );
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
+    "The coast",
+  );
+  expect(view.container.querySelector(".atlas-page-count")?.textContent).toBe(
+    "Chapter 2 of 3",
+  );
+});

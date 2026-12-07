@@ -1,3 +1,4 @@
+import { prepareDerivative } from "./artwork-derivatives.js";
 import { runArtworkWorkflow, workflowSummary } from "./artwork-workflow.js";
 import { inspectArtworkContext } from "./artwork-tools.js";
 import { workflowStore } from "./workflow-store.js";
@@ -580,6 +581,54 @@ export class GenerationJobs {
             renderer,
             store: workflowStore(await this.contained(id, ".")),
             now: Date.now,
+            derivative: async (request, derivativeSignal) => {
+              session.assertCurrent?.();
+              const reference = references.find(
+                (r) => r.artwork?.sourceId === request.sourceId,
+              );
+              if (!reference)
+                throw Error("Derivative reference is unavailable.");
+              const parent = job.assets.find((a) => a.id === request.sourceId);
+              if (!parent)
+                throw Error("Derivative source file is unavailable.");
+              const existing = job.assets.find(
+                (a) =>
+                  a.id === `derived-${request.id}` &&
+                  a.parentSourceId === request.sourceId &&
+                  a.prompt === request.prompt &&
+                  a.name === request.name,
+              );
+              if (
+                existing &&
+                digestBytes(await this.asset(id, existing.path)) ===
+                  existing.digest
+              )
+                return existing;
+              const prepared = await prepareDerivative(
+                reference,
+                await this.asset(id, parent.path),
+                request,
+                session.imageEditing,
+                derivativeSignal,
+              );
+              session.assertCurrent?.();
+              derivativeSignal.throwIfAborted();
+              await atomic(
+                join(this.directory(id), prepared.asset.path),
+                prepared.bytes,
+              );
+              job = await this.change(
+                id,
+                (j) => {
+                  j.assets = [
+                    ...j.assets.filter((a) => a.id !== prepared.asset.id),
+                    prepared.asset,
+                  ];
+                },
+                derivativeSignal,
+              );
+              return prepared.asset;
+            },
             progress: async (summary) => {
               await this.change(
                 id,
@@ -1016,7 +1065,7 @@ export class GenerationJobs {
             .filter(
               (g) =>
                 job.artworkChanges!.selectedIds.includes(g.id) &&
-                g.removeTargets.length,
+                (g.removeTargets.length || g.presentation),
             )
             .map((group) =>
               createArtworkRevision(

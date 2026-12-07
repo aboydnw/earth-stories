@@ -1,4 +1,5 @@
 import {
+  projectContent,
   applyArtworkEdit,
   listArtworkPlacements,
   resolveArtworkScene,
@@ -30,6 +31,8 @@ export function inspectArtworkContext(
     throw Error("Story context exceeds the artwork workflow limit.");
   return {
     project,
+    content: project ? projectContent(project) : [],
+    imageEditing: false,
     references,
     scope,
     placements: project ? listArtworkPlacements(project) : [],

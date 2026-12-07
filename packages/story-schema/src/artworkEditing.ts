@@ -130,7 +130,9 @@ function bind(project: StoryProject, target: ArtworkTarget, sceneId: string) {
         )
       : target.kind === "sequence"
         ? project.visualSequences?.find((s) => s.id === target.id)
-        : project.visualAccents?.find((a) => a.id === target.id);
+        : target.kind === "section"
+          ? project.presentation?.sections.find((s) => s.id === target.id)
+          : project.visualAccents?.find((a) => a.id === target.id);
   if (!placement || !("sceneId" in placement))
     throw new Error("The artwork placement no longer exists.");
   placement.sceneId = sceneId;

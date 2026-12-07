@@ -1,3 +1,4 @@
+import { toComposedProject } from "@earth-stories/story-schema";
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -109,7 +110,7 @@ export async function importCandidateDirectory(
         throw new Error("Candidate has an unbound image asset.");
     await writeSynced(
       join(temporary, "story.json"),
-      JSON.stringify(project, null, 2) + "\n",
+      JSON.stringify(toComposedProject(project), null, 2) + "\n",
     );
     await writeSynced(
       join(temporary, ".earth-stories", "generation-receipt.json"),

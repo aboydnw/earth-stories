@@ -262,3 +262,7 @@ custom publication profile. Candidate integrity checks do not claim offline
 publication verification. Authors can select offline delivery and build through
 the existing compiler, materializer, and post-build verifier. Generated artwork
 retains model and prompt provenance; no license or factual dataset is invented.
+
+## Composed stories
+
+Optional shared presentation compiles to publication v4 without copying narrative. Source delivery and dependency verification remain compiler-owned. Static/reduced-motion views and archival exports retain content, scene states and evidence. Ordinary stories still compile as v3. See [story composition](story-composition.md).

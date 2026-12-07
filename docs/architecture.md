@@ -117,3 +117,7 @@ PDAL writes COPC; and the standard-library GPX path writes trajectory sidecars.
 Exact bootstrap versions, checksums, platform lockfiles, tool credits, download
 disclosure, progress events, retry, and visible failure states are part of the
 runtime contract rather than installation polish.
+
+## Story composition
+
+Editable persistence is normalized project v5; the mature editor/service use a lossless chapter-authoring adapter. Optional presentation references stable content IDs, while the compiler resolves shared scenes and text ranges into publication v4. Preview and publication use the same renderer. See [story composition](story-composition.md) for contracts, recovery and capability limits.

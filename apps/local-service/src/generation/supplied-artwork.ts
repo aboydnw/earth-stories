@@ -77,6 +77,8 @@ export async function prepareSuppliedArtwork(
       model: "",
       prompt: "",
       origin: "supplied",
+      usage: input.usage ?? "reference",
+      allowDerivatives: input.allowDerivatives ?? false,
       name: input.name,
     });
     contents.set(path, bytes);
@@ -88,6 +90,8 @@ export async function prepareSuppliedArtwork(
       artwork: {
         sourceId: id,
         role: input.artworkRole!,
+        usage: input.usage ?? "reference",
+        allowDerivatives: input.allowDerivatives ?? false,
         width: image.width,
         height: image.height,
         hasTransparency: image.hasTransparency,
@@ -106,13 +110,23 @@ export const suppliedSource = (asset: GeneratedAsset): ProjectSource =>
     path: asset.path,
     delivery: "included",
     sizeBytes: asset.sizeBytes,
+    referenceUsage: asset.usage,
+    allowDerivatives: asset.allowDerivatives,
     provenance: {
-      transformations: [
-        "Supplied artwork normalized to PNG; no automatic layer separation",
-      ],
+      ...(asset.parentSourceId ? { parentSourceId: asset.parentSourceId } : {}),
+      transformations:
+        asset.origin === "derivative"
+          ? [`AI derivative using ${asset.model}: ${asset.prompt}`]
+          : [
+              "Supplied artwork normalized to PNG; no automatic layer separation",
+            ],
     },
   });
-export function validateSuppliedImages(plan: StoryPlan, ids: string[]) {
+export function validateSuppliedImages(
+  plan: StoryPlan,
+  ids: string[],
+  displayIds: string[] = [],
+) {
   const scenes = [
     ...plan.chapters.flatMap((c) => (c.scene ? [c.scene] : [])),
     ...(plan.visualSequences ?? []).map((s) => s.scene),
@@ -123,9 +137,9 @@ export function validateSuppliedImages(plan: StoryPlan, ids: string[]) {
   );
   if (images.some((l) => !ids.includes(l.sourceId)))
     throw new Error("Scene references unknown supplied artwork.");
-  if (ids.length && !images.length)
+  if (displayIds.some((id) => !images.some((l) => l.sourceId === id)))
     throw new Error(
-      "Use the supplied illustration in the story, not only as a style reference.",
+      "Include every illustration explicitly marked for display.",
     );
 }
 

@@ -1,3 +1,4 @@
+import { hasDesignChange } from "@earth-stories/story-schema";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -125,6 +126,10 @@ export async function runArtworkWorkflow(
     store: WorkflowStore;
     now: () => number;
     progress?: (summary: WorkflowSummary) => Promise<void>;
+    derivative?: (
+      request: import("@earth-stories/story-schema").DerivativeRequest,
+      signal: AbortSignal,
+    ) => Promise<GeneratedAsset>;
   },
   callerSignal: AbortSignal,
 ) {
@@ -137,6 +142,7 @@ export async function runArtworkWorkflow(
     ...input,
     context: {
       ...input.context,
+      imageEditing: Boolean(deps.session.imageEditing && deps.derivative),
       references: await workflowReferenceThumbnails(input.context.references),
     },
   };
@@ -147,7 +153,9 @@ export async function runArtworkWorkflow(
   const old = await deps.store.read(),
     session = deps.session,
     effectivePromptDigest = digestBytes(
-      promptDigest + JSON.stringify(input.brief),
+      promptDigest +
+        JSON.stringify(input.brief) +
+        String(input.context.imageEditing),
     );
   const reuse =
     old &&
@@ -263,8 +271,22 @@ export async function runArtworkWorkflow(
       );
       await persist();
     }
+    if (
+      !input.context.imageEditing &&
+      input.context.references.some((r) => r.artwork?.allowDerivatives)
+    )
+      input.context.warnings.push(
+        "Generative image editing is unavailable on this AI connection. This proposal uses reference-led styling, vectors and any supplied image layers; it does not contain newly edited raster artwork.",
+      );
     const t = c.treatment;
     assertTreatmentScope(t, input.context);
+    for (const request of t.derivatives ?? []) {
+      if (!deps.derivative || !deps.session.imageEditing)
+        throw Error("Image editing is unavailable.");
+      const asset = await deps.derivative(request, signal);
+      signal.throwIfAborted();
+      input.assets = [...input.assets.filter((a) => a.id !== asset.id), asset];
+    }
     base =
       input.context.project ??
       workflowBase(t, input.jobId, input.createdAt, input.assets);
@@ -359,6 +381,9 @@ export async function runArtworkWorkflow(
       }
       const group = t.groups.find((g) => g.id === intent.changeId)!,
         targets = [
+          ...(group.presentation?.sections
+            .filter((s) => s.sceneId === intent.sceneId)
+            .map((s) => ({ kind: "section" as const, id: s.id })) ?? []),
           ...group.placements
             .filter(
               (p) =>
@@ -465,13 +490,22 @@ export async function runArtworkWorkflow(
     await stage("assembling");
     ({ candidate, changes } = assemble(false));
     validateArtworkDeliverables(changes.groups, input.brief, input.assets);
-    const targets = changes.groups.flatMap((g) => [
-      ...g.placements.map(placementWriteTarget),
-      ...g.insertedChapters.map((c) => ({
-        kind: "chapter" as const,
-        id: c.chapter.id,
-      })),
-    ]);
+    const targets: import("@earth-stories/story-schema").ArtworkTarget[] =
+      changes.groups.flatMap((g) => [
+        ...(g.presentation?.sections
+          .filter((s) => s.sceneId)
+          .map((s) => ({ kind: "section" as const, id: s.id })) ?? []),
+        ...g.placements.map(placementWriteTarget),
+        ...g.insertedChapters.map((c) => ({
+          kind: "chapter" as const,
+          id: c.chapter.id,
+        })),
+      ]);
+    if (
+      changes.groups.some((g) => hasDesignChange(g.presentation)) ||
+      (!targets.length && changes.groups.some((g) => g.presentation))
+    )
+      targets.push({ kind: "design", id: "story" });
     try {
       await stage("rendering");
       const receipt = await deps.renderer.render(
@@ -532,7 +566,9 @@ export async function runArtworkWorkflow(
         layers: result.scene.layers.map((l) => ({
           ...l,
           origin:
-            l.kind === "image"
+            l.kind === "image" &&
+            input.assets.find((a) => a.id === l.sourceId)?.origin !==
+              "derivative"
               ? { kind: "supplied" }
               : { kind: "generated", generationId: input.jobId },
         })),

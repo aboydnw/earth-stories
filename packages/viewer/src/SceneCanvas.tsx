@@ -236,40 +236,51 @@ export function SceneCanvas({
               </clipPath>
             </defs>
             <g clipPath={`url(#${clip})`}>
-              {layer.kind === "image" && assets.get(layer.assetId) ? (
-                <image
-                  href={assets.get(layer.assetId)!.href}
-                  onError={() =>
-                    onImageError?.(assets.get(layer.assetId)!.href)
-                  }
-                  width={w}
-                  height={h}
-                  preserveAspectRatio="xMidYMid meet"
-                >
-                  <title>{layer.alt}</title>
-                </image>
+              {layer.maskPath ? (
+                <defs>
+                  <clipPath id={`${clip}-mask`}>
+                    <path d={layer.maskPath} transform={`scale(${w} ${h})`} />
+                  </clipPath>
+                </defs>
               ) : null}
-              {layer.kind === "text" ? (
-                <text
-                  x={0}
-                  y={layer.fontSize * scene.width}
-                  style={{ fontSize: layer.fontSize * scene.width }}
-                  fill={paletteColor(layer.colorRole)}
-                >
-                  {layer.text}
-                </text>
-              ) : null}
-              {layer.kind === "path" ? (
-                <path
-                  d={layer.pathData}
-                  transform={`scale(${w} ${h})`}
-                  fill={layer.fillRole ? paletteColor(layer.fillRole) : "none"}
-                  stroke={
-                    layer.strokeRole ? paletteColor(layer.strokeRole) : "none"
-                  }
-                  strokeWidth={layer.strokeWidth}
-                />
-              ) : null}
+              <g clipPath={layer.maskPath ? `url(#${clip}-mask)` : undefined}>
+                {layer.kind === "image" && assets.get(layer.assetId) ? (
+                  <image
+                    href={assets.get(layer.assetId)!.href}
+                    onError={() =>
+                      onImageError?.(assets.get(layer.assetId)!.href)
+                    }
+                    width={w}
+                    height={h}
+                    preserveAspectRatio="xMidYMid meet"
+                  >
+                    <title>{layer.alt}</title>
+                  </image>
+                ) : null}
+                {layer.kind === "text" ? (
+                  <text
+                    x={0}
+                    y={layer.fontSize * scene.width}
+                    style={{ fontSize: layer.fontSize * scene.width }}
+                    fill={paletteColor(layer.colorRole)}
+                  >
+                    {layer.text}
+                  </text>
+                ) : null}
+                {layer.kind === "path" ? (
+                  <path
+                    d={layer.pathData}
+                    transform={`scale(${w} ${h})`}
+                    fill={
+                      layer.fillRole ? paletteColor(layer.fillRole) : "none"
+                    }
+                    stroke={
+                      layer.strokeRole ? paletteColor(layer.strokeRole) : "none"
+                    }
+                    strokeWidth={layer.strokeWidth}
+                  />
+                ) : null}
+              </g>
             </g>
             {selected &&
             interaction?.layerIds.includes(layer.id) &&

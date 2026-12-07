@@ -1,5 +1,10 @@
+import { hasDesignChange } from "@earth-stories/story-schema";
 import { compileProject } from "@earth-stories/publisher/compile";
 import {
+  applyPresentationChange,
+  presentationChangedChapters,
+  sectionChapterIds,
+  reconcilePresentation,
   removeArtworkPlacement,
   writeArtworkPlacement,
   artworkChangeSetSchema,
@@ -102,6 +107,49 @@ export function buildArtworkCandidate(
         );
       scenes.add(scene.id);
     }
+    if (
+      group.presentation &&
+      !group.presentation.sections.length &&
+      !group.presentation.removeSectionIds.length &&
+      !hasDesignChange(group.presentation)
+    )
+      throw Error("Presentation change is empty.");
+    if (group.presentation) {
+      // Validate against the full registry, but never mutate the original.
+      applyPresentationChange(
+        {
+          ...source,
+          artworkScenes: [...source.artworkScenes, ...group.scenes],
+          // Apply only explicitly authorized sequence removals to this validation view.
+          visualSequences: source.visualSequences?.filter(
+            (sequence) =>
+              !group.removeTargets.some(
+                (target) =>
+                  target.kind === "sequence" &&
+                  target.id === sequence.id &&
+                  scope.mode === "replace" &&
+                  allowed.has(artworkTargetKey(target)),
+              ),
+          ),
+        },
+        group.presentation,
+        scope,
+      );
+      if (hasDesignChange(group.presentation)) claim("story-design", group.id);
+      for (const section of group.presentation.sections) {
+        claim(`section:${section.id}`, group.id);
+        if (
+          section.sceneId &&
+          !ownedScenes.has(section.sceneId) &&
+          !source.artworkScenes.some((s) => s.id === section.sceneId)
+        )
+          throw Error(
+            "Shared presentation must use an existing scene or its own group's new scene.",
+          );
+      }
+      for (const id of group.presentation.removeSectionIds)
+        claim(`section:${id}`, group.id);
+    }
     const removes = new Set<string>();
     for (const target of group.removeTargets) {
       const key = artworkTargetKey(target);
@@ -175,6 +223,9 @@ export function buildArtworkCandidate(
         throw new Error("Cannot insert inside an existing continuous scene.");
     }
     const touched = new Set([
+      ...(group.presentation
+        ? presentationChangedChapters(source, group.presentation)
+        : []),
       ...group.placements.flatMap((w) => placementChapterIds(source, w)),
       ...group.removeTargets.flatMap(
         (t) => originals.get(artworkTargetKey(t))?.chapterIds ?? [],
@@ -189,7 +240,17 @@ export function buildArtworkCandidate(
     for (const chapter of touched) {
       if (!chapterScope.has(chapter))
         throw new Error("Artwork change is outside the selected chapters.");
-      claim(`chapter-content:${chapter}`, group.id);
+      if (
+        !group.presentation ||
+        group.placements.length ||
+        group.removeTargets.length ||
+        group.textEdits.length ||
+        group.insertedChapters.length ||
+        group.presentation.sections.some((s) =>
+          sectionChapterIds(source, s).includes(chapter),
+        )
+      )
+        claim(`chapter-content:${chapter}`, group.id);
     }
     if (
       scope.mode === "add" &&
@@ -203,6 +264,9 @@ export function buildArtworkCandidate(
       ...group.insertedChapters.map((c) => c.chapter.id),
     ]);
     const usedScenes = new Set([
+      ...(group.presentation?.sections.flatMap((s) =>
+        s.sceneId ? [s.sceneId] : [],
+      ) ?? []),
       ...group.placements.map((w) =>
         w.kind === "chapter"
           ? w.sceneId
@@ -236,14 +300,20 @@ export function buildArtworkCandidate(
     throw new Error("Supporting text changes exceed 600 characters.");
   validateSuppliedSources(assets, source.sources);
   const assemble = (groups: ArtworkChange[]) => {
-    const project = structuredClone(source);
+    let project = structuredClone(source);
     const selectedScenes = groups.flatMap((g) => g.scenes);
     const imageIds = new Set(
       selectedScenes.flatMap((s) =>
         s.layers.flatMap((l) => (l.kind === "image" ? [l.sourceId] : [])),
       ),
     );
-    const includedAssets = assets.filter((a) => imageIds.has(a.id));
+    // Preserve uploaded references and derivative parents as authoring assets, even when not displayed.
+    const includedAssets = (groups.length ? assets : []).filter(
+      (a) =>
+        imageIds.has(a.id) ||
+        a.origin === "supplied" ||
+        assets.some((d) => imageIds.has(d.id) && d.parentSourceId === a.id),
+    );
     for (const id of imageIds)
       if (
         !source.sources.some((s) => s.id === id && s.kind === "image") &&
@@ -257,8 +327,14 @@ export function buildArtworkCandidate(
     );
     project.artworkScenes.push(...structuredClone(selectedScenes));
     for (const group of groups) {
-      for (const target of group.removeTargets)
-        removeArtworkPlacement(project, target);
+      for (const target of group.removeTargets) {
+        if (target.kind === "section") {
+          if (!group.presentation?.removeSectionIds.includes(target.id))
+            throw Error(
+              "Shared section removal must be part of a presentation change.",
+            );
+        } else removeArtworkPlacement(project, target);
+      }
       for (const write of group.placements)
         writeArtworkPlacement(project, write);
     }
@@ -278,6 +354,10 @@ export function buildArtworkCandidate(
       const chapter = project.chapters.find((c) => c.id === edit.chapterId)!;
       chapter.narrative = chapter.narrative.split(edit.before).join(edit.after);
     }
+    project = reconcilePresentation(source, project);
+    for (const group of groups)
+      if (group.presentation)
+        project = applyPresentationChange(project, group.presentation, scope);
     const parsed = parseStoryProject(project);
     compileProject(parsed);
     const data = { project: parsed, assets: includedAssets, warnings };
@@ -300,6 +380,9 @@ export function compareArtworkChanges(
     after = listArtworkPlacements(candidate);
   const summary = groups.map((group) => {
     const affected = new Set([
+      ...(group.presentation
+        ? presentationChangedChapters(source, group.presentation)
+        : []),
       ...group.placements.flatMap((w) => placementChapterIds(source, w)),
       ...group.removeTargets.flatMap(
         (t) =>
@@ -311,6 +394,10 @@ export function compareArtworkChanges(
       ),
     ]);
     const newTargets = [
+      ...(group.presentation?.sections.map((s) => ({
+        kind: "section" as const,
+        id: s.id,
+      })) ?? []),
       ...group.placements.map(placementWriteTarget),
       ...group.insertedChapters.map((c) => ({
         kind: "chapter" as const,
@@ -369,23 +456,26 @@ export function validateArtworkDeliverables(
         s.layers.some(
           (l) =>
             !l.hidden &&
-            l.keyframes.length > 1 &&
-            l.keyframes.some(
-              (k) =>
-                JSON.stringify({ ...k, at: 0 }) !==
-                JSON.stringify({ ...l.keyframes[0], at: 0 }),
-            ),
+            ((l.visibleRange &&
+              (l.visibleRange.start > 0 || l.visibleRange.end < 1)) ||
+              (l.keyframes.length > 1 &&
+                l.keyframes.some(
+                  (k) =>
+                    JSON.stringify({ ...k, at: 0 }) !==
+                    JSON.stringify({ ...l.keyframes[0], at: 0 }),
+                ))),
         ),
     )
   )
     throw new Error("Include the requested visible motion.");
   if (
-    assets.length &&
-    !layers.some(
-      (l) => l.kind === "image" && assets.some((a) => a.id === l.sourceId),
+    assets.some(
+      (a) =>
+        a.usage === "display" &&
+        !layers.some((l) => l.kind === "image" && l.sourceId === a.id),
     )
   )
     throw new Error(
-      "Use the supplied artwork in the proposed changes, not only as a style reference.",
+      "Include every illustration explicitly marked for display.",
     );
 }

@@ -1,3 +1,8 @@
+import {
+  resolveReaderPalette,
+  contentForChapter,
+  renderArtworkScene,
+} from "@earth-stories/story-schema";
 import { resolveProjectArtwork } from "./artworkResolution.js";
 import { staticScene } from "./staticScene.js";
 import { readFile } from "node:fs/promises";
@@ -213,7 +218,8 @@ export async function buildArchivalHtml({
   mapSnapshots = {},
   exportedAt = new Date().toISOString(),
 }: ArchivalOptions): Promise<string> {
-  const project = resolveProjectArtwork(parseStoryProject(authored));
+  const authoring = parseStoryProject(authored);
+  const project = resolveProjectArtwork(authoring);
   const sources = new Map(project.sources.map((source) => [source.id, source]));
   const assets = new Map(manifest.assets.map((asset) => [asset.id, asset]));
   const chapterProvenance = (ids: Array<string | null | undefined>) =>
@@ -245,7 +251,44 @@ export async function buildArchivalHtml({
     const accentFigure = accent
       ? `<figure><img src="data:image/svg+xml;base64,${Buffer.from(staticScene(accent.scene, accent.alt, await sceneImages(accent.scene), project.publication.palette, project.publication.theme, accent.scene.staticProgress)).toString("base64")}" alt="${escapeHtml(accent.alt)}"></figure>`
       : "";
-    const narrative = `${accent?.placement === "leading" ? accentFigure : ""}<div class="narrative">${prose(chapter.narrative)}</div>${accent?.placement !== "leading" ? accentFigure : ""}`;
+    let narrative = `${accent?.placement === "leading" ? accentFigure : ""}<div class="narrative">${prose(chapter.narrative)}</div>${accent?.placement !== "leading" ? accentFigure : ""}`;
+    if (authoring.presentation) {
+      const original = authoring.chapters.find((c) => c.id === chapter.id)!;
+      const content = contentForChapter(
+        original,
+        authoring.contentBindings?.find((b) => b.chapterId === chapter.id),
+      );
+      const chunks: string[] = [];
+      for (const block of content) {
+        const section = authoring.presentation.sections.find((s) =>
+          s.steps.some((step) => step.contentIds[0] === block.id),
+        );
+        const step = section?.steps.find(
+          (step) => step.contentIds[0] === block.id,
+        );
+        const scene = authoring.artworkScenes.find(
+          (s) => s.id === section?.sceneId,
+        );
+        if (scene && step) {
+          const resolved = renderArtworkScene(scene);
+          const svg = staticScene(
+            resolved,
+            scene.name,
+            await sceneImages(resolved),
+            authoring.presentation.design?.palette ??
+              project.publication.palette,
+            project.publication.theme,
+            step.sceneProgress,
+          );
+          chunks.push(
+            `<figure><img src="data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}" alt="${escapeHtml(scene.name)}"></figure>${chapterProvenance(resolved.layers.flatMap((l) => (l.kind === "image" ? [l.sourceId] : [])))}`,
+          );
+        }
+        if (block.kind === "text")
+          chunks.push(`<div class="narrative">${prose(block.markdown)}</div>`);
+      }
+      narrative = `${accent?.placement === "leading" ? accentFigure : ""}${chunks.join("")}${accent?.placement !== "leading" ? accentFigure : ""}`;
+    }
     const sequence = project.visualSequences?.find((s) =>
       s.steps.some((step) => step.chapterId === chapter.id),
     );
@@ -367,7 +410,15 @@ export async function buildArchivalHtml({
         `<li><strong>${escapeHtml(asset.label)}</strong>${asset.attribution ? ` — ${escapeHtml(asset.attribution)}` : ""}${safeConnectedIds.has(asset.id) ? ` — <a href="${escapeHtml(asset.href)}">source</a>` : ""}</li>`,
     )
     .join("");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(project.metadata.title)}</title><meta name="dc.title" content="${escapeHtml(project.metadata.title)}">${project.metadata.author ? `<meta name="dc.creator" content="${escapeHtml(project.metadata.author)}">` : ""}<meta name="dc.date" content="${escapeHtml(exportedAt)}"><meta name="dc.description" content="${escapeHtml(project.metadata.description)}">${sourceTags}<style>${archiveCss}</style></head><body><article><header><p class="kicker">Earth Stories archival edition</p><h1>${escapeHtml(project.metadata.title)}</h1><p class="description">${escapeHtml(project.metadata.description)}</p>${project.metadata.author ? `<p>By ${escapeHtml(project.metadata.author)}</p>` : ""}</header>${chapters.join("\n")}<section class="citations"><h2>Sources and attribution</h2><ul>${citations || "<li>None recorded.</li>"}</ul></section></article><footer>Exported ${escapeHtml(exportedAt)} · Project ${escapeHtml(project.id)} · Build ${escapeHtml(manifest.build.id)} · Earth Stories</footer></body></html>`;
+  const design = authoring.presentation?.design;
+  const colors = resolveReaderPalette(
+    { ...project.publication.palette, ...design?.palette },
+    project.publication.theme,
+  );
+  const compositionCss = design
+    ? `body,article{background:${colors.background};color:${colors.text};font-family:${design.font === "serif" ? "Georgia,serif" : "system-ui,sans-serif"}}.description,footer{color:${colors.mutedText}}a,.kicker{color:${colors.accentText}}.narrative{max-width:${design.textWidth}ch}section{margin:${design.density === "compact" ? 2 : design.density === "spacious" ? 6 : 4}rem 0}`
+    : "";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(project.metadata.title)}</title><meta name="dc.title" content="${escapeHtml(project.metadata.title)}">${project.metadata.author ? `<meta name="dc.creator" content="${escapeHtml(project.metadata.author)}">` : ""}<meta name="dc.date" content="${escapeHtml(exportedAt)}"><meta name="dc.description" content="${escapeHtml(project.metadata.description)}">${sourceTags}<style>${archiveCss}${compositionCss}</style></head><body><article><header><p class="kicker">Earth Stories archival edition</p><h1>${escapeHtml(project.metadata.title)}</h1><p class="description">${escapeHtml(project.metadata.description)}</p>${project.metadata.author ? `<p>By ${escapeHtml(project.metadata.author)}</p>` : ""}</header>${chapters.join("\n")}<section class="citations"><h2>Sources and attribution</h2><ul>${citations || "<li>None recorded.</li>"}</ul></section></article><footer>Exported ${escapeHtml(exportedAt)} · Project ${escapeHtml(project.id)} · Build ${escapeHtml(manifest.build.id)} · Earth Stories</footer></body></html>`;
 }
 
 const archiveCss = `:root{color:#2e2925;background:#d8d2c7;font-family:Georgia,serif}*{box-sizing:border-box}body{margin:0}article{max-width:900px;margin:auto;background:#f6f1e8;padding:clamp(24px,7vw,90px)}header{padding-bottom:3rem;border-bottom:1px solid #2e2925}h1{font-size:clamp(3rem,9vw,7rem);line-height:.9;font-weight:400;margin:.2em 0}h2{font-size:2rem;font-weight:400}section{margin:5rem 0}.kicker{font:11px monospace;text-transform:uppercase;color:#dd4b1a;letter-spacing:.14em}.description{font-size:1.3rem;color:#695d54}.narrative{font-size:1.1rem;line-height:1.7;max-width:680px}img,svg{display:block;width:100%;height:auto;border:1px solid #2e2925}figcaption{font:11px monospace;margin-top:.6rem}.unavailable{padding:3rem;border:1px dashed #dd4b1a;background:#fffaf1}.provenance{margin:1rem 0 2rem;padding:1rem;border-top:1px solid #695d54;font:12px/1.5 monospace}.provenance summary{font-weight:bold}.provenance section{margin:1rem 0}.provenance dl{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem}.provenance dd{margin:0;overflow-wrap:anywhere}.provenance h4{margin-bottom:.3rem}.citations{border-top:1px solid #2e2925;padding-top:2rem}.citations li{margin:.7rem 0}a{color:#a92c08}footer{max-width:900px;margin:auto;padding:2rem;font:10px monospace;color:#695d54}`;

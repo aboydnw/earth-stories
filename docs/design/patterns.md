@@ -308,3 +308,7 @@ selection itself never spends model calls. Applying incomplete or high-severity
 review requires the author to check an acknowledgement and choose **Apply with
 these review notes**, bound to the current candidate digest. Usage and internal
 capture evidence stay in disclosures, outside routine editing controls.
+
+## Optional story appearance
+
+Keep Add chapter and ordinary content editing as the primary workflow. Appearance and Advanced presentation are progressive controls; users need not learn the persisted schema. Shared scene controls belong to the reader domain, while form controls reuse product UI contracts. Fonts use local stacks; surfaces are bounded renderer treatments. Reference-only artwork is never an implicit hero image. See [story composition](../story-composition.md).

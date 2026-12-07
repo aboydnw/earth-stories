@@ -6,7 +6,14 @@ import {
 
 /** Resolve authoring identity only at the reader boundary; never persist this view. */
 export function resolveProjectArtwork(project: StoryProject): StoryProjectV3 {
-  const { artworkScenes, visualSequences, visualAccents, ...base } = project;
+  const {
+    artworkScenes,
+    visualSequences,
+    visualAccents,
+    presentation: _presentation,
+    contentBindings: _bindings,
+    ...base
+  } = project;
   const scenes = new Map(artworkScenes.map((s) => [s.id, s]));
   const resolve = (id: string) => {
     const scene = scenes.get(id);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sectionChapterIds } from "./compositionChanges.js";
 import {
   sceneLayerSchema,
   sceneSchema,
@@ -15,7 +16,7 @@ const name = z.string().trim().min(1).max(200);
 export const artworkSceneIdSchema = z.string().min(1).max(512);
 export const artworkTargetSchema = z
   .object({
-    kind: z.enum(["chapter", "sequence", "accent"]),
+    kind: z.enum(["chapter", "sequence", "accent", "section", "design"]),
     id: z.string().min(1),
   })
   .strict();
@@ -102,6 +103,13 @@ export function listArtworkPlacements(
   project: StoryProject,
 ): ArtworkPlacement[] {
   return [
+    ...(project.presentation?.sections ?? []).map((s) => ({
+      target: { kind: "section" as const, id: s.id },
+      sceneId: s.sceneId ?? "",
+      chapterIds: sectionChapterIds(project, s),
+      alt: s.name,
+      caption: "",
+    })),
     ...project.chapters.flatMap((c) =>
       c.type === "illustrated"
         ? [

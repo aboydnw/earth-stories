@@ -23,6 +23,7 @@ host.earthReview = {
       target: unknown;
       progress: number | null;
       chapterId: string;
+      contentId?: string;
       overview?: boolean;
     };
     const manifest: PublicationManifest = parsePublicationManifest(v.manifest),
@@ -64,7 +65,14 @@ host.earthReview = {
       requestAnimationFrame(() => requestAnimationFrame(() => r())),
     );
     if (v.overview) {
+      const content = v.contentId
+        ? document.querySelector(
+            `[data-content-id="${CSS.escape(v.contentId)}"]`,
+          )
+        : null;
       const element =
+        content?.closest("[data-composition-step]") ??
+        content ??
         document.getElementById(v.chapterId) ??
         document.querySelector(
           `[data-chapter-id="${CSS.escape(v.chapterId)}"]`,

@@ -1,3 +1,4 @@
+import { toComposedProject } from "@earth-stories/story-schema";
 import {
   listArtworkRevisions,
   readArtworkRevision,
@@ -656,8 +657,8 @@ export class ProjectStore {
             "Project history directory cannot be a symbolic link.",
           );
         const previous = await readFile(storyPath, "utf8");
-        if (JSON.parse(previous).schema !== "earth-stories/project/v4") {
-          const preserved = join(privateDirectory, "pre-v4-story.json");
+        if (JSON.parse(previous).schema !== "earth-stories/project/v5") {
+          const preserved = join(privateDirectory, "pre-v5-story.json");
           const existing = await lstat(preserved).catch(
             (error: NodeJS.ErrnoException) => {
               if (error.code === "ENOENT") return null;
@@ -707,7 +708,10 @@ export class ProjectStore {
 
       const file = await open(temporaryPath, "wx");
       try {
-        await file.writeFile(`${JSON.stringify(project, null, 2)}\n`, "utf8");
+        await file.writeFile(
+          `${JSON.stringify(toComposedProject(project), null, 2)}\n`,
+          "utf8",
+        );
         await file.sync();
       } finally {
         await file.close();

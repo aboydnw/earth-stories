@@ -55,6 +55,7 @@ export function AtlasStoryViewer({
   onChapterCameraChange?: (chapterId: string, camera: Camera) => void;
 }) {
   const chapters = manifest.chapters;
+  const design = manifest.presentation?.design;
   const chapterFromHash = () => {
     try {
       const id = decodeURIComponent(window.location.hash.slice(1));
@@ -183,7 +184,31 @@ export function AtlasStoryViewer({
   return (
     <AtlasMotionContext.Provider value={motion}>
       <main
-        style={readerPaletteStyle(manifest.publication.palette)}
+        style={
+          {
+            ...readerPaletteStyle(manifest.publication.palette),
+            ...readerPaletteStyle(design?.palette),
+            ...(design
+              ? {
+                  "--atlas-reader-font":
+                    design.font === "system"
+                      ? "system-ui, sans-serif"
+                      : 'Georgia, "Times New Roman", serif',
+                  "--atlas-reader-width": `${design.textWidth}ch`,
+                  "--atlas-reader-gap":
+                    design.density === "compact"
+                      ? "24px"
+                      : design.density === "spacious"
+                        ? "64px"
+                        : "42px",
+                  ...(design.surface === "plain"
+                    ? { backgroundImage: "none" }
+                    : {}),
+                }
+              : {}),
+          } as CSSProperties
+        }
+        data-story-panel={design?.panel}
         className={`story-publication story-publication--atlas${sea ? " atlas--sea" : ice ? " atlas--ice" : ""}${embed ? " story-publication--embed" : ""}${allVisible ? " atlas--read-all" : ""}`}
         data-motion={atmosphericMotion ? "running" : "still"}
       >

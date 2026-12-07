@@ -79,7 +79,7 @@ export function ArtworkInspector({
   onRecovery?: (project: StoryProject) => void;
 }) {
   const scene = resolveArtworkScene(project, selection.target);
-  const placements = listArtworkPlacements(project);
+  const placements = listArtworkPlacements(project).filter((p) => p.sceneId);
   const related = placements.filter(
     (p) => !chapterId || p.chapterIds.includes(chapterId),
   );
@@ -162,11 +162,13 @@ export function ArtworkInspector({
               value={JSON.stringify(p.target)}
             >
               {resolveArtworkScene(project, p.target).name} ·{" "}
-              {p.target.kind === "sequence"
-                ? "Continuous scene"
-                : p.target.kind === "accent"
-                  ? "Companion artwork"
-                  : "Chapter illustration"}
+              {p.target.kind === "section"
+                ? "Shared presentation"
+                : p.target.kind === "sequence"
+                  ? "Continuous scene"
+                  : p.target.kind === "accent"
+                    ? "Companion artwork"
+                    : "Chapter illustration"}
             </option>
           ))}
         </SelectInput>
@@ -404,6 +406,57 @@ export function ArtworkInspector({
                 }
               />
             </FormField>
+            {layer ? (
+              <>
+                <FormField label="Visible from (0–1)">
+                  <DraftInput
+                    number
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={layer.visibleRange?.start ?? 0}
+                    onValue={(v) =>
+                      setLayer({
+                        ...layer,
+                        visibleRange: {
+                          start: Number(v),
+                          end: layer.visibleRange?.end ?? 1,
+                        },
+                      })
+                    }
+                  />
+                </FormField>
+                <FormField label="Visible until (0–1)">
+                  <DraftInput
+                    number
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={layer.visibleRange?.end ?? 1}
+                    onValue={(v) =>
+                      setLayer({
+                        ...layer,
+                        visibleRange: {
+                          start: layer.visibleRange?.start ?? 0,
+                          end: Number(v),
+                        },
+                      })
+                    }
+                  />
+                </FormField>
+                <FormField label="Vector mask (optional)">
+                  <DraftInput
+                    value={layer.maskPath ?? ""}
+                    onValue={(v) => {
+                      const next = { ...layer };
+                      if (v.trim()) next.maskPath = v;
+                      else delete next.maskPath;
+                      setLayer(next);
+                    }}
+                  />
+                </FormField>
+              </>
+            ) : null}
             {layer?.kind === "text" ? (
               <FormField label="Label text">
                 <TextArea

@@ -1,6 +1,8 @@
 import { resolveProjectArtwork } from "./artworkResolution.js";
 import {
   supportsTimeseriesChart,
+  renderArtworkScene,
+  sectionChapterIds,
   type ProjectChapterV3,
   type ProjectChapter,
   type ProjectSource,
@@ -202,6 +204,27 @@ export function projectCompileIssues(input: StoryProject | StoryProjectV3) {
       : input;
   const sources = new Map(project.sources.map((source) => [source.id, source]));
   return [
+    ...(input.schema === "earth-stories/project/v4"
+      ? (input.presentation?.sections ?? []).flatMap((section) => {
+          const scene = input.artworkScenes.find(
+            (s) => s.id === section.sceneId,
+          );
+          return scene
+            ? chapterCompileIssues(
+                {
+                  id: sectionChapterIds(input, section)[0] ?? section.id,
+                  type: "illustrated",
+                  title: section.name,
+                  narrative: "",
+                  alt: section.name,
+                  caption: "",
+                  scene: renderArtworkScene(scene),
+                },
+                sources,
+              )
+            : [];
+        })
+      : []),
     ...project.chapters.flatMap((chapter) =>
       chapterCompileIssues(chapter, sources),
     ),

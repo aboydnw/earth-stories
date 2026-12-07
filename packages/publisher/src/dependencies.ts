@@ -1,3 +1,4 @@
+import { publicationSources } from "./publicationSources.js";
 import type {
   PublicationDependency,
   ProjectChapter,
@@ -340,7 +341,7 @@ export function inventoryPublicationDependencies(
         ),
       ];
 
-  for (const source of project.sources) {
+  for (const source of publicationSources(project)) {
     const id = `source:${source.id}:data`;
     const owner = { type: "source" as const, id: source.id };
     const locator = sourceLocator(source);
