@@ -1,3 +1,5 @@
+import { StoryPresentationEditor } from "./StoryPresentationEditor";
+import { reconcilePresentation } from "@earth-stories/story-schema";
 import { ArtworkRecovery } from "./ArtworkRecovery";
 import { ArtworkInspector } from "./ArtworkInspector";
 import {
@@ -409,6 +411,16 @@ export function App() {
     setProject((current) => {
       if (!current) return current;
       let next = update(current);
+      try {
+        next = reconcilePresentation(current, next);
+      } catch (cause) {
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Could not update the shared presentation.",
+        );
+        return current;
+      }
       if (next.visualSequences?.length && next.chapters !== current.chapters)
         next = reconcileArtworkSequences(next);
       if (next.visualAccents)
@@ -2831,13 +2843,31 @@ export function App() {
                     </label>
                   )}
                 </div>
+                <StoryPresentationEditor
+                  project={project}
+                  onChange={(next) => changeProject(() => next)}
+                />
                 <ReaderPaletteEditor
-                  value={project.publication.palette}
+                  value={
+                    project.presentation?.design?.palette ??
+                    project.publication.palette
+                  }
                   theme={project.publication.theme}
                   onChange={(palette) =>
                     changeProject((current) => ({
                       ...current,
                       publication: { ...current.publication, palette },
+                      ...(current.presentation?.design
+                        ? {
+                            presentation: {
+                              ...current.presentation,
+                              design: {
+                                ...current.presentation.design,
+                                palette,
+                              },
+                            },
+                          }
+                        : {}),
                     }))
                   }
                 />

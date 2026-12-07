@@ -132,7 +132,7 @@ const step = z
 - `compilePresentation(project, compiledChapters, compiledScenes)` resolves all referenced content and assets deterministically.
 - `ComposedStory({manifest, snapshotMode})` renders the publication's resolved presentation using existing media components.
 
-- [ ] Add compile/reader tests for text+image+chart+map composition, no duplicate headings/media, unchanged data/provenance, referenced scene assets in publication dependencies, and complete reduced-motion content.
+- [x] Add compile/reader tests for text+image+chart+map composition, no duplicate headings/media, unchanged data/provenance, referenced scene assets in publication dependencies, and complete reduced-motion content.
 
 ```tsx
 render(<StoryViewer manifest={mixedManifest} snapshotMode />);
@@ -141,8 +141,8 @@ expect(screen.getAllByText("The glacier retreated.")).toHaveLength(1);
 expect(compileProject(project)).toEqual(compileProject(project));
 ```
 
-- [ ] Run targeted publisher/viewer tests to establish failures.
-- [ ] Resolve content references at compile time. Reuse existing media rendering and source policy. The stage can retain one background while foreground media changes; narrative remains readable HTML. Use section-local scroll progress, a passive listener with animation-frame scheduling, and cleanup on unmount.
+- [x] Run targeted publisher/viewer tests to establish failures.
+- [x] Resolve content references at compile time. Reuse existing media rendering and source policy. The stage can retain one background while foreground media changes; narrative remains readable HTML. Use section-local scroll progress, a passive listener with animation-frame scheduling, and cleanup on unmount.
 
 ```ts
 const progress = Math.max(
@@ -152,8 +152,8 @@ const progress = Math.max(
 const state = start + (end - start) * progress;
 ```
 
-- [ ] Use static states for print/reduced motion and a stacked phone layout. Preserve real chapter anchors. Ensure composed output participates in archival and snapshot paths; add explicit errors for unresolved media. Scope CSS under the composed reader.
-- [ ] Run compile/viewer/dependency tests, typecheck and publication fixture build. Commit `feat: render composed stories across preview and publication`.
+- [x] Use static states for print/reduced motion and a stacked phone layout. Preserve real chapter anchors. Ensure composed output participates in archival and snapshot paths; add explicit errors for unresolved media. Scope CSS under the composed reader.
+- [x] Run compile/viewer/dependency tests, typecheck and publication fixture build. Commit `feat: render composed stories across preview and publication`.
 
 ## Task 4: Optional appearance and advanced presentation editor
 
@@ -161,7 +161,7 @@ const state = start + (end - start) * progress;
 
 **Interfaces:** `StoryPresentationEditor({project, onChange})` emits a complete validated authoring projection and offers reset without content deletion.
 
-- [ ] Add user-interaction tests: basic chapter creation requires no advanced controls; manually select chapters for a shared section, choose a scene/layout/progress, edit text after composition and reset.
+- [x] Add user-interaction tests: basic chapter creation requires no advanced controls; manually select chapters for a shared section, choose a scene/layout/progress, edit text after composition and reset.
 
 ```tsx
 await user.click(screen.getByRole("button", { name: "Advanced presentation" }));
@@ -169,9 +169,9 @@ await user.click(screen.getByRole("button", { name: "Use simple layout" }));
 expect(lastProject.chapters).toEqual(original.chapters);
 ```
 
-- [ ] Run editor tests and observe feature failures.
-- [ ] Implement collapsed advanced controls, normal labels, shared-scope messaging, layout/scene/progress selectors, bounded typography/spacing/surface choices and error messages. Keep the existing palette editor. Manual grouping and editing must work without an AI connection. Feed ordinary project edits through presentation reconciliation.
-- [ ] Add stable narrow/empty/error/reduced-motion fixture states. Run editor tests and UI checks. Commit `feat: expose optional story appearance and shared presentation controls`.
+- [x] Run editor tests and observe feature failures.
+- [x] Implement collapsed advanced controls, normal labels, shared-scope messaging, layout/scene/progress selectors, bounded typography/spacing/surface choices and error messages. Keep the existing palette editor. Manual grouping and editing must work without an AI connection. Feed ordinary project edits through presentation reconciliation.
+- [x] Add stable narrow/empty/error/reduced-motion fixture states. Run editor tests and UI checks. Commit `feat: expose optional story appearance and shared presentation controls`.
 
 ## Task 5: Scoped AI presentation proposals and recovery
 
@@ -228,3 +228,5 @@ await expect(prepareDerivative(disallowedReference, request)).rejects.toThrow();
 Task 1 owns the normalized schema and lossless migration. Task 2 owns referential integrity and safe editing. Task 3 owns all reader/publication behavior. Task 4 owns simple and advanced manual authoring. Task 5 owns scoped AI composition and recovery. Task 6 owns reference intent, derivatives and raster states. Task 7 owns whole-product validation, docs and review. Each task must pass its behavior tests before being checked complete.
 
 Execution evidence: Tasks 1–2 passed 125 schema/store tests and repository typecheck. The full-suite server permission restriction was resolved; a concurrent build encountered an intentionally failing in-progress test and will be rerun after implementation.
+
+Tasks 3–4 evidence: 410 publisher/viewer/schema tests passed; build and publication fixture build passed. Six focused editor tests, UI contracts and typecheck passed. Full browser inspection remains in Task 7.
