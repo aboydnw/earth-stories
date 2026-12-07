@@ -43,3 +43,36 @@ describe("compiled story composition", () => {
     }
   });
 });
+it("rejects manifests that hide, duplicate or skip authored content through invalid presentation ranges", async () => {
+  const { parsePublicationManifest } =
+    await import("@earth-stories/story-schema");
+  const manifest = compileProject(composedFixture());
+  const missing = structuredClone(manifest);
+  missing.presentation!.content = missing.presentation!.content.filter(
+    (c) => c.id !== "facts:media",
+  );
+  missing.presentation!.sections = [];
+  expect(() => parsePublicationManifest(missing)).toThrow();
+  const truncated = structuredClone(manifest);
+  const first = truncated.presentation!.content[0]!;
+  if (first.kind === "text") first.start = 2;
+  expect(() => parsePublicationManifest(truncated)).toThrow();
+  const skipped = structuredClone(manifest);
+  skipped.presentation!.sections[0]!.steps.splice(1, 1);
+  expect(() => parsePublicationManifest(skipped)).toThrow();
+});
+it("keeps all shared sections that touch a focused chapter", () => {
+  const p = composedFixture(),
+    s = p.presentation!.sections[0]!;
+  p.presentation!.sections = [
+    { ...s, id: "first", steps: s.steps.slice(0, 1) },
+    { ...s, id: "second", steps: s.steps.slice(1) },
+  ];
+  const result = compileFocusedChapter(p, "opening");
+  expect(result.status).toBe("ready");
+  if (result.status === "ready")
+    expect(result.manifest.presentation?.sections.map((s) => s.id)).toEqual([
+      "first",
+      "second",
+    ]);
+});

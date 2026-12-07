@@ -1,5 +1,7 @@
 import {
   useEffect,
+  lazy,
+  Suspense,
   useMemo,
   useRef,
   useState,
@@ -18,6 +20,10 @@ import { readerPaletteStyle } from "./readerPalette.js";
 import { publicationRuntimePolicy } from "./publicationRuntime.js";
 import { VisualSequence } from "./VisualSequence.js";
 import "./composition.css";
+import { VisualizationProvenance } from "./VisualizationProvenance.js";
+const ScrollytellingBlock = lazy(async () => ({
+  default: (await import("./ScrollytellingBlock.js")).ScrollytellingBlock,
+}));
 type Block = PublicationPresentation["content"][number];
 export function ComposedStory({
   manifest,
@@ -42,30 +48,36 @@ export function ComposedStory({
     const block = content.get(id);
     if (!block) return <p role="alert">This story item is unavailable.</p>;
     const chapter = manifest.chapters.find((c) => c.id === block.chapterId)!;
+    const firstText =
+      p.content.find((c) => c.chapterId === chapter.id && c.kind === "text")
+        ?.id === id;
     if (block.kind === "text")
       return (
         <div
           key={id}
           className="composition-copy"
-          id={block.start === 0 ? chapter.id : undefined}
+          id={firstText ? chapter.id : undefined}
           data-chapter-id={chapter.id}
+          data-content-id={id}
         >
-          {block.start === 0 && chapter.title ? <h2>{chapter.title}</h2> : null}
+          {firstText && chapter.title ? <h2>{chapter.title}</h2> : null}
           <ReactMarkdown>
             {chapter.narrative.slice(block.start, block.end)}
           </ReactMarkdown>
         </div>
       );
     return (
-      <PublicationChapterRenderer
-        key={id}
-        chapter={chapter}
-        assets={assets}
-        basemapStyle={publicationBasemapHref(manifest.basemap)}
-        runtimePolicy={runtimePolicy}
-        snapshotMode={snapshotMode}
-        mediaOnly
-      />
+      <div key={id} data-content-id={id}>
+        <PublicationChapterRenderer
+          key={id}
+          chapter={chapter}
+          assets={assets}
+          basemapStyle={publicationBasemapHref(manifest.basemap)}
+          runtimePolicy={runtimePolicy}
+          snapshotMode={snapshotMode}
+          mediaOnly
+        />
+      </div>
     );
   };
   const sectionStarts = new Map(
@@ -127,6 +139,44 @@ export function ComposedStory({
         />,
       ];
     }
+    const startIndex = manifest.chapters.findIndex(
+      (c) => c.id === block.chapterId,
+    );
+    const guided = [];
+    for (const c of manifest.chapters.slice(startIndex)) {
+      if (
+        c.type !== "scrolly" ||
+        p.content.some((b) => b.chapterId === c.id && covered.has(b.id)) ||
+        (focusedChapterId && c.id !== focusedChapterId)
+      )
+        break;
+      guided.push(c);
+    }
+    if (guided.length) {
+      const chapterIds = new Set(guided.map((c) => c.id));
+      p.content
+        .filter((b) => chapterIds.has(b.chapterId))
+        .forEach((b) => emitted.add(b.id));
+      const evidence = [
+        ...new Set(guided.flatMap((c) => [c.assetId, ...c.overlayAssetIds])),
+      ].flatMap((id) => (assets.has(id) ? [assets.get(id)!] : []));
+      return [
+        <div key={`guided-${block.id}`}>
+          <Suspense fallback={<p>Preparing guided map…</p>}>
+            <ScrollytellingBlock
+              chapters={guided}
+              startIndex={startIndex}
+              assets={assets}
+              basemapStyle={publicationBasemapHref(manifest.basemap)}
+              runtimePolicy={runtimePolicy}
+              snapshotMode={snapshotMode}
+              visualAccents={manifest.visualAccents}
+            />
+          </Suspense>
+          <VisualizationProvenance assets={evidence} />
+        </div>,
+      ];
+    }
     const siblings = p.content.filter((b) => b.chapterId === block.chapterId);
     if (siblings.every((b) => !covered.has(b.id))) {
       siblings.forEach((b) => emitted.add(b.id));
@@ -182,6 +232,7 @@ function ComposedSection({
     [paused, setPaused] = useState(false);
   const [position, setPosition] = useState({
     index: 0,
+    fraction: 1,
     progress: section.steps[0]!.sceneProgress,
   });
   useEffect(() => {
@@ -206,6 +257,13 @@ function ComposedSection({
     let frame = 0;
     const update = () => {
       frame = 0;
+      const bounds = element.getBoundingClientRect();
+      if (
+        bounds.bottom < (scrollport?.getBoundingClientRect().top ?? 0) ||
+        bounds.top >
+          (scrollport?.getBoundingClientRect().bottom ?? window.innerHeight)
+      )
+        return;
       const anchor =
         (scrollport?.getBoundingClientRect().top ?? 0) +
         (scrollport?.clientHeight ?? window.innerHeight) * 0.55;
@@ -228,6 +286,7 @@ function ComposedSection({
         start = section.steps[Math.max(0, index - 1)]!.sceneProgress;
       setPosition({
         index,
+        fraction,
         progress:
           section.transition === "cut" ? end : start + (end - start) * fraction,
       });
@@ -295,7 +354,21 @@ function ComposedSection({
             {frame(position.progress)}
           </div>
           {active.mediaPlacement === "stage" ? (
-            <div className="composition-stage-media" key={active.id}>
+            <div
+              className="composition-stage-media"
+              key={active.id}
+              style={
+                position.index > 0
+                  ? section.transition === "fade"
+                    ? { opacity: Math.min(1, position.fraction * 5) }
+                    : section.transition === "reveal"
+                      ? {
+                          clipPath: `inset(0 ${(1 - Math.min(1, position.fraction * 5)) * 100}% 0 0)`,
+                        }
+                      : undefined
+                  : undefined
+              }
+            >
               {active.contentIds
                 .filter((id) => kind(id) === "media")
                 .map(renderBlock)}
@@ -322,6 +395,17 @@ function ComposedSection({
           </section>
         ))}
       </div>
+      {scene ? (
+        <VisualizationProvenance
+          assets={[
+            ...new Set(
+              scene.scene.layers.flatMap((l) =>
+                l.kind === "image" ? [l.assetId] : [],
+              ),
+            ),
+          ].flatMap((id) => (assets.has(id) ? [assets.get(id)!] : []))}
+        />
+      ) : null}
     </section>
   );
 }

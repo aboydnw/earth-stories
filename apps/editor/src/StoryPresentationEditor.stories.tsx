@@ -90,3 +90,23 @@ export const SharedVisual: StoryObj<typeof meta> = {
     },
   },
 };
+
+export const Empty: StoryObj<typeof meta> = {
+  args: { project: { ...project, chapters: [] } },
+};
+export const ReducedMotion: StoryObj<typeof meta> = {
+  ...SharedVisual,
+  parameters: { chromatic: { prefersReducedMotion: "reduce" } },
+};
+export const OverlappingSelection: StoryObj<typeof meta> = {
+  ...SharedVisual,
+  play: async ({ canvasElement }) => {
+    Array.from(canvasElement.querySelectorAll("button"))
+      .find((b) => b.textContent === "Advanced presentation")
+      ?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    Array.from(canvasElement.querySelectorAll("button"))
+      .find((b) => b.textContent === "Create shared visual")
+      ?.click();
+  },
+};

@@ -12,7 +12,7 @@ it("switches aligned raster states independently and preserves a mask for each l
         kind: "image",
         sourceId: "original",
         alt: "Early ice",
-        visibleRange: [0, 0.5],
+        visibleRange: { start: 0, end: 0.5 },
         maskPath: "M 0 0 L 1 0 L 1 1 Z",
       },
       {
@@ -20,7 +20,7 @@ it("switches aligned raster states independently and preserves a mask for each l
         kind: "image",
         sourceId: "derived",
         alt: "Late ice",
-        visibleRange: [0.5, 1],
+        visibleRange: { start: 0.5, end: 1 },
       },
     ],
   });
@@ -34,4 +34,34 @@ it("switches aligned raster states independently and preserves a mask for each l
       layers: [{ ...scene.layers[0], maskPath: "<script>alert(1)</script>" }],
     }),
   ).toThrow();
+});
+it("supports explicit unused masks and visibility ranges in structured model output", async () => {
+  const { z } = await import("zod");
+  const { sceneBuildResultSchema } = await import("./artworkWorkflow.js");
+  expect(() =>
+    sceneSchema.parse({
+      width: 1000,
+      height: 600,
+      layers: [
+        {
+          id: "ice",
+          kind: "image",
+          sourceId: "original",
+          alt: "Ice",
+          maskPath: null,
+          visibleRange: null,
+        },
+      ],
+    }),
+  ).not.toThrow();
+  const schema = z.toJSONSchema(sceneBuildResultSchema, { target: "draft-7" });
+  const inspect = (value: unknown) => {
+    if (!value || typeof value !== "object") return;
+    for (const [key, entry] of Object.entries(value)) {
+      if (key === "items") expect(Array.isArray(entry)).toBe(false);
+      if (Array.isArray(entry)) entry.forEach(inspect);
+      else inspect(entry);
+    }
+  };
+  inspect(schema);
 });

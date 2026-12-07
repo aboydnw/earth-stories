@@ -36,7 +36,7 @@ export function compileFocusedChapter(
       message: "The selected chapter is no longer available.",
     };
 
-  const section = project.presentation?.sections.find((s) =>
+  const sections = project.presentation?.sections.filter((s) =>
     s.steps.some((step) =>
       step.contentIds.some((id) =>
         contentForChapter(
@@ -47,7 +47,9 @@ export function compileFocusedChapter(
     ),
   );
   const sectionContent = new Set(
-    section?.steps.flatMap((s) => s.contentIds) ?? [],
+    sections?.flatMap((section) =>
+      section.steps.flatMap((s) => s.contentIds),
+    ) ?? [],
   );
   const sectionChapters = project.chapters
     .filter((c) =>
@@ -57,11 +59,13 @@ export function compileFocusedChapter(
       ).some((b) => sectionContent.has(b.id)),
     )
     .map((c) => c.id);
-  const sequence = project.visualSequences?.find((s) =>
-    s.steps.some((step) => step.chapterId === chapterId),
-  );
+  const sequence = sections?.length
+    ? undefined
+    : project.visualSequences?.find((s) =>
+        s.steps.some((step) => step.chapterId === chapterId),
+      );
   const chapterIds = new Set(
-    section
+    sections?.length
       ? sectionChapters
       : (sequence?.steps.map((step) => step.chapterId) ?? [chapterId]),
   );
@@ -72,7 +76,7 @@ export function compileFocusedChapter(
   const resolved = resolveProjectArtwork(project);
   const scenes = [
     ...project.artworkScenes
-      .filter((s) => s.id === section?.sceneId)
+      .filter((s) => sections?.some((section) => s.id === section.sceneId))
       .map(renderArtworkScene),
     ...(sequence
       ? [resolved.visualSequences!.find((s) => s.id === sequence.id)!.scene]
@@ -87,7 +91,7 @@ export function compileFocusedChapter(
   const focusedProject: StoryProject = {
     ...project,
     presentation: project.presentation
-      ? { ...project.presentation, sections: section ? [section] : [] }
+      ? { ...project.presentation, sections: sections ?? [] }
       : undefined,
     contentBindings: project.contentBindings?.filter((b) =>
       chapterIds.has(b.chapterId),
@@ -99,7 +103,7 @@ export function compileFocusedChapter(
           (c) => c.type === "illustrated" && c.sceneId === scene.id,
         ) ||
         sequence?.sceneId === scene.id ||
-        section?.sceneId === scene.id ||
+        sections?.some((section) => section.sceneId === scene.id) ||
         project.visualAccents?.some(
           (a) => chapterIds.has(a.chapterId) && a.sceneId === scene.id,
         ),

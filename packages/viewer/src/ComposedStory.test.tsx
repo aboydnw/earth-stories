@@ -42,3 +42,18 @@ it("uses the complete static reading layout when motion is reduced", () => {
   ).toBeTruthy();
   expect(screen.getByText("Recorded values.")).toBeTruthy();
 });
+it("keeps one chapter heading when manual edits leave empty passage boundaries", () => {
+  const manifest = fixture();
+  manifest.chapters[0]!.narrative = "";
+  for (const block of manifest.presentation!.content)
+    if (block.chapterId === "opening" && block.kind === "text") {
+      block.start = 0;
+      block.end = 0;
+    }
+  render(
+    <StoryViewer manifest={parsePublicationManifest(manifest)} snapshotMode />,
+  );
+  expect(screen.getAllByRole("heading", { name: "At the ice" })).toHaveLength(
+    1,
+  );
+});

@@ -161,20 +161,17 @@ uploads from active writers before deleting data.
 
 ## Editable artwork and older projects
 
-The current editable format is `earth-stories/project/v4`. Artwork lives in a
-project-level `artworkScenes` registry; illustrated chapters, continuous scenes,
-and companion artwork refer to scenes by stable `sceneId`. Scene names, named
-objects, groups, visibility, locks, and recorded origins belong to the editable
-project. Chapters retain their own narrative, image description, and caption.
+The current saved format is `earth-stories/project/v5`. Content is stored once;
+chapter groups retain familiar authoring and optional shared presentation refers
+to content IDs. The service/editor expose a lossless v4 chapter-authoring projection.
+Artwork remains in a project-level `artworkScenes` registry. See
+[story composition](story-composition.md) for the adapter and manual controls.
 
-Versions 1–3 are read compatibly. Each old embedded scene becomes its own registry
-entry; migration does not combine apparently similar artwork or discard an
-illustration underneath a continuous scene. Reading alone does not rewrite the
-file. The first save keeps the original bytes in
-`.earth-stories/pre-v4-story.json`, outside the rolling backup retention, and saves
-v4 atomically. Later saves never overwrite that pre-migration copy. Older
-applications cannot edit v4 projects; use a separate copy of the preserved old
-file if returning to an older application.
+Versions 1–4 are read compatibly without rewriting the file. The first save keeps
+the original bytes in `.earth-stories/pre-v5-story.json`, outside rolling backup
+retention, and writes v5 atomically. Any existing pre-v4 backup remains untouched.
+Older applications cannot edit v5 projects; use a separate copy of the preserved
+old file when returning to an older application.
 
 A reused scene is shared. Choose **Edit shared scene** to change every named use,
 or **Make a copy here** for an independent scene at this placement. Copying keeps
@@ -183,7 +180,8 @@ Artwork undo/redo changes the affected artwork without reverting unrelated prose
 The preview motion control only changes the displayed frame; it does not save a
 new animation or mark the story dirty.
 
-The compiler resolves scene references to the existing publication v3 contract.
+The compiler resolves scene references to publication v4 for composed output,
+and v3 for ordinary output.
 Editor-only names, locks and groups do not enter reader manifests. Hidden objects
 remain editable but render invisibly, including throughout their motion tracks;
 their source references are retained. Preview and publication use the shared
@@ -195,8 +193,8 @@ Enhancement defaults to **Add artwork**. **Replace selected artwork** authorizes
 only the checked placements, not every use of a shared scene. Whole story means
 considering the entire narrative; a useful result can contain one visual moment
 and no new chapters. Focused artwork limits changes to selected chapters. Source
-records, measured media, metadata, original chapter order, and publication settings
-stay protected.
+records, measured media, metadata and original chapter order stay protected.
+Explicitly reviewed appearance changes require whole-story scope.
 
 The generation record stores an immutable source, author scope, and independent
 change groups. Each group includes its dependent text and placement changes.
@@ -205,7 +203,7 @@ match that exact reviewed digest; stale requests and empty selections are refuse
 Both before/after thumbnails use the actual shared renderer. Preview and acceptance
 use the same selected candidate. No selection operation publishes or saves a story.
 
-Accepted replacements also retain private targeted recovery records inside the
+Accepted replacements and presentation changes retain private targeted recovery records inside the
 project, independently of generation staging. A pending record is written before
 the atomic project save and committed after it. Retrying a save-before-receipt
 interruption finalizes the same receipt. Orphan pending records cannot be restored.

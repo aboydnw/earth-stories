@@ -131,3 +131,42 @@ describe("normalized story persistence", () => {
     expect(() => schema.fromComposedProject(mismatch)).toThrow();
   });
 });
+it("rejects bindings that discard a media item or repeat it under another identity", () => {
+  const p = makeArtworkProject();
+  expect(() =>
+    schema.toComposedProject({
+      ...p,
+      contentBindings: [
+        {
+          chapterId: "opening",
+          blocks: [
+            {
+              id: "only-text",
+              kind: "text",
+              length: p.chapters[0]!.narrative.length,
+            },
+          ],
+        },
+      ],
+    }),
+  ).toThrow();
+  expect(() =>
+    schema.toComposedProject({
+      ...p,
+      contentBindings: [
+        {
+          chapterId: "opening",
+          blocks: [
+            {
+              id: "text",
+              kind: "text",
+              length: p.chapters[0]!.narrative.length,
+            },
+            { id: "media-a", kind: "media", length: 0 },
+            { id: "media-b", kind: "media", length: 0 },
+          ],
+        },
+      ],
+    }),
+  ).toThrow();
+});

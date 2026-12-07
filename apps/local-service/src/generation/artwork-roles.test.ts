@@ -62,3 +62,40 @@ it("rejects invented frame evidence", () => {
     ),
   ).toThrow(/frame/);
 });
+it("allows review findings about whole-story appearance without inventing a scene", () => {
+  const receipt = {
+    candidateDigest: "a".repeat(64),
+    rendererDigest: "b".repeat(64),
+    sceneDigests: {},
+    targets: [{ kind: "design" as const, id: "story" }],
+    frames: [
+      {
+        id: "overview",
+        target: { kind: "design" as const, id: "story" },
+        view: "desktop" as const,
+        mode: "overview" as const,
+        progress: [1],
+        artifactDigest: "c".repeat(64),
+        path: `previews/${"c".repeat(64)}.png`,
+      },
+    ],
+    unavailable: [],
+  };
+  const review = {
+    inspectedFrameIds: ["overview"],
+    findings: [
+      {
+        id: "contrast",
+        sceneId: null,
+        target: { kind: "design" as const, id: "story" },
+        layerIds: [],
+        frameIds: ["overview"],
+        category: "readability" as const,
+        severity: "high" as const,
+        observation: "Text is faint.",
+        correction: "Increase contrast.",
+      },
+    ],
+  };
+  expect(() => assertReviewScope(review, receipt, [])).not.toThrow();
+});

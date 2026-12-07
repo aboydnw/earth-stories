@@ -1,3 +1,4 @@
+import { hasDesignChange } from "@earth-stories/story-schema";
 import { compileProject } from "@earth-stories/publisher/compile";
 import {
   applyPresentationChange,
@@ -110,7 +111,7 @@ export function buildArtworkCandidate(
       group.presentation &&
       !group.presentation.sections.length &&
       !group.presentation.removeSectionIds.length &&
-      group.presentation.design === undefined
+      !hasDesignChange(group.presentation)
     )
       throw Error("Presentation change is empty.");
     if (group.presentation) {
@@ -123,8 +124,7 @@ export function buildArtworkCandidate(
         group.presentation,
         scope,
       );
-      if (group.presentation.design !== undefined)
-        claim("story-design", group.id);
+      if (hasDesignChange(group.presentation)) claim("story-design", group.id);
       for (const section of group.presentation.sections) {
         claim(`section:${section.id}`, group.id);
         if (
@@ -297,7 +297,7 @@ export function buildArtworkCandidate(
       ),
     );
     // Preserve uploaded references and derivative parents as authoring assets, even when not displayed.
-    const includedAssets = assets.filter(
+    const includedAssets = (groups.length ? assets : []).filter(
       (a) =>
         imageIds.has(a.id) ||
         a.origin === "supplied" ||
@@ -446,7 +446,7 @@ export function validateArtworkDeliverables(
           (l) =>
             !l.hidden &&
             ((l.visibleRange &&
-              (l.visibleRange[0] > 0 || l.visibleRange[1] < 1)) ||
+              (l.visibleRange.start > 0 || l.visibleRange.end < 1)) ||
               (l.keyframes.length > 1 &&
                 l.keyframes.some(
                   (k) =>

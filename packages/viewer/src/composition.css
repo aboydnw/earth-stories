@@ -144,3 +144,9 @@
     min-height: 0;
   }
 }
+.composition-section > .story-provenance {
+  position: relative;
+  margin: 0;
+  padding: 1rem 5vw;
+  background: var(--story-paper);
+}

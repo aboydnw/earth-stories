@@ -37,9 +37,9 @@ export function sceneFrame(
     const at = scene.motionStrength === 0 ? scene.staticProgress : t;
     const visible =
       !layer.visibleRange ||
-      (at >= layer.visibleRange[0] &&
-        (at < layer.visibleRange[1] ||
-          (at === 1 && layer.visibleRange[1] === 1)));
+      (at >= layer.visibleRange.start &&
+        (at < layer.visibleRange.end ||
+          (at === 1 && layer.visibleRange.end === 1)));
     if (!layer.keyframes.length)
       return {
         id: layer.id,

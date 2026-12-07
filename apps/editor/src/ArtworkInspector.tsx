@@ -414,11 +414,14 @@ export function ArtworkInspector({
                     min={0}
                     max={1}
                     step={0.01}
-                    value={layer.visibleRange?.[0] ?? 0}
+                    value={layer.visibleRange?.start ?? 0}
                     onValue={(v) =>
                       setLayer({
                         ...layer,
-                        visibleRange: [Number(v), layer.visibleRange?.[1] ?? 1],
+                        visibleRange: {
+                          start: Number(v),
+                          end: layer.visibleRange?.end ?? 1,
+                        },
                       })
                     }
                   />
@@ -429,11 +432,14 @@ export function ArtworkInspector({
                     min={0}
                     max={1}
                     step={0.01}
-                    value={layer.visibleRange?.[1] ?? 1}
+                    value={layer.visibleRange?.end ?? 1}
                     onValue={(v) =>
                       setLayer({
                         ...layer,
-                        visibleRange: [layer.visibleRange?.[0] ?? 0, Number(v)],
+                        visibleRange: {
+                          start: layer.visibleRange?.start ?? 0,
+                          end: Number(v),
+                        },
                       })
                     }
                   />

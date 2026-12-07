@@ -76,7 +76,7 @@ export const sceneBuildResultSchema = z
 export const reviewFindingSchema = z
   .object({
     id,
-    sceneId: z.string().min(1).max(512),
+    sceneId: z.string().min(1).max(512).nullable(),
     target: artworkTargetSchema,
     layerIds: z.array(z.string().min(1)).max(64),
     frameIds: z.array(id).min(1).max(100),

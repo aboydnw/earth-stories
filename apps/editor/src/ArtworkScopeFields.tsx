@@ -86,11 +86,14 @@ export function ArtworkScopeFields({
                   });
                 }}
               />
-              {resolveArtworkScene(project, p.target).name} ·{" "}
+              {p.sceneId ? resolveArtworkScene(project, p.target).name : p.alt}{" "}
+              ·{" "}
               {p.chapterIds
                 .map((id) => project.chapters.find((c) => c.id === id)?.title)
                 .join(", ")}
-              <ArtworkThumbnail project={project} sceneId={p.sceneId} />
+              {p.sceneId ? (
+                <ArtworkThumbnail project={project} sceneId={p.sceneId} />
+              ) : null}
             </label>
           ))}
         </fieldset>

@@ -43,6 +43,19 @@ export function contentForChapter(
     content.push({ id: `${id}:media`, kind: "media", media });
   if (!binding) return content;
   if (
+    !binding.blocks.some((b) => b.kind === "text") ||
+    binding.blocks.filter((b) => b.kind === "media").length !==
+      (chapter.type === "prose" ? 0 : 1) ||
+    binding.blocks.some(
+      (b, i) =>
+        b.kind === "media" &&
+        (b.length !== 0 || i !== binding.blocks.length - 1),
+    )
+  )
+    throw Error(
+      "Content boundaries must preserve every text and media item once in reading order.",
+    );
+  if (
     binding.blocks
       .filter((b) => b.kind === "text")
       .reduce((n, b) => n + b.length, 0) !== narrative.length

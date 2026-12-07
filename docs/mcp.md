@@ -86,7 +86,10 @@ follow-up work.
 
 ## Artwork authoring format
 
-Project reads return canonical v4 with `artworkScenes` and `sceneId` references.
+Project reads return the v4 chapter-authoring projection with `artworkScenes` and
+`sceneId` references; the store writes normalized v5. Preserve `contentBindings`
+and optional `presentation` when updating a project. See
+[story composition](story-composition.md) for content identity and scope rules.
 New illustrated chapters can refer to a registered scene. For compatibility,
 `add_chapter` also accepts the older inline `scene` chapter shape and registers an
 independent scene before saving; this adapter does not give old applications v4

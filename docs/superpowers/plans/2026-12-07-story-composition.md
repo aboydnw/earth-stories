@@ -217,10 +217,10 @@ await expect(prepareDerivative(disallowedReference, request)).rejects.toThrow();
 
 **Files:** Update product/architecture/design/MCP/publication guidance, test fixtures, migration coverage and devlog; maintain existing instructions.
 
-- [ ] Add an integration fixture containing ordinary and composed sections, real local test image/CSV/GeoJSON assets and a deterministic fake provider. Use it to exercise save/reopen, enhance/review/apply, manual edits, reset and publication. Never use a real author project as a disposable fixture.
-- [ ] Exercise the shared reader at desktop and phone sizes, with motion enabled/disabled, and inspect output images. Compare content coverage with the source; do not infer visual success from unit tests.
-- [ ] Run `yarn typecheck`, `yarn test`, `yarn check:independence`, `yarn check:ui`, `yarn format:check`, `yarn build`, `yarn build:publication`, `yarn storybook:build`, `yarn test:publishing:no-git`, `yarn test:offline-runtime`. Record passes/failures/limitations.
-- [ ] Review the complete diff inline for data loss, scope escape, duplicate content, migrations, recovery, media accessibility and dependency policy. Fix findings and repeat only affected checks.
+- [x] Add an integration fixture containing ordinary and composed sections, real local test image/CSV/GeoJSON assets and a deterministic fake provider. Use it to exercise save/reopen, enhance/review/apply, manual edits, reset and publication. Never use a real author project as a disposable fixture.
+- [x] Exercise the shared reader at desktop and phone sizes, with motion enabled/disabled, and inspect output images. Compare content coverage with the source; do not infer visual success from unit tests.
+- [x] Run `yarn typecheck`, `yarn test`, `yarn check:independence`, `yarn check:ui`, `yarn format:check`, `yarn build`, `yarn build:publication`, `yarn storybook:build`, `yarn test:publishing:no-git`, `yarn test:offline-runtime`. Record passes/failures/limitations.
+- [x] Review the complete diff inline for data loss, scope escape, duplicate content, migrations, recovery, media accessibility and dependency policy. Fix findings and repeat only affected checks.
 - [ ] Update documentation with shipped behavior and actual evidence. Commit and prepare a ready-for-review pull request using the repository template, attach it to the task and report material limitations. Do not merge or deploy.
 
 ## Coverage review
@@ -234,3 +234,17 @@ Tasks 3–4 evidence: 410 publisher/viewer/schema tests passed; build and public
 Task 5 evidence: 48 scoped proposal, workflow, recovery, review and editor tests passed; repository typecheck passed. Shared sections are editable artwork targets and appear in actual viewer capture.
 
 Task 6 evidence: 294 generation/schema/store/editor tests passed and typecheck passed. Image editing is an explicit optional provider capability; the current ChatGPT connection does not provide it. Reference-led vectors, uploaded raster layers, visibility ranges and masks work now. Unsupported derivative generation is explained rather than claimed.
+
+Task 7 verification: the final full suite passed 1,703 tests in 236 files. Typecheck,
+independence, UI contracts, application/publication builds, Storybook and 126 no-Git
+publishing tests passed. Actual browser proofs covered desktop scrolling, foreground
+CSV charts, phone stacking, reduced motion, pause, text coverage and horizontal
+overflow. Shared-viewer overview captures include every passage and an ordinary
+closing chapter. Generative derivative flow was exercised with a deterministic
+provider and real local PNG/CSV/GeoJSON files, not a live image-editing service.
+
+Two baseline limitations remain: repository formatting fails on four unchanged
+files (three GeoJSON fixtures and an older plan); offline runtime acceptance times
+out on the existing GeoParquet/COG map. The same offline timeout was reproduced
+from the unchanged 4296687 baseline, with no off-origin requests or runtime errors.
+See the development log for the exact evidence and scope.

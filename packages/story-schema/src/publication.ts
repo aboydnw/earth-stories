@@ -503,9 +503,56 @@ export const publicationManifestV4Schema = z
         code: "custom",
         message: "Presentation identities must be unique",
       });
+    let offset = 0;
+    for (const chapter of manifest.chapters) {
+      const chapterBlocks = p.content.filter((b) => b.chapterId === chapter.id);
+      let end = 0;
+      const texts = chapterBlocks.filter((b) => b.kind === "text");
+      for (const b of texts) {
+        if (b.start !== end)
+          ctx.addIssue({
+            code: "custom",
+            message:
+              "Presentation text ranges must cover original text exactly once",
+          });
+        end = b.end;
+      }
+      if (
+        !texts.length ||
+        end !== chapter.narrative.length ||
+        chapterBlocks.filter((b) => b.kind === "media").length !==
+          (chapter.type === "prose" ? 0 : 1) ||
+        chapterBlocks.some(
+          (b, i) => b.kind === "media" && i !== chapterBlocks.length - 1,
+        )
+      )
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "Presentation must preserve every chapter's complete text and media",
+        });
+      const actual = p.content.slice(offset, offset + chapterBlocks.length);
+      if (actual.some((b) => b.chapterId !== chapter.id))
+        ctx.addIssue({
+          code: "custom",
+          message: "Presentation content must preserve chapter order",
+        });
+      offset += chapterBlocks.length;
+    }
+    if (new Set(p.sections.map((s) => s.id)).size !== p.sections.length)
+      ctx.addIssue({
+        code: "custom",
+        message: "Presentation section IDs must be unique",
+      });
     const used = new Set<string>();
     let previous = -1;
     for (const section of p.sections) {
+      let sectionPrevious = -1;
+      if (new Set(section.steps.map((s) => s.id)).size !== section.steps.length)
+        ctx.addIssue({
+          code: "custom",
+          message: "Presentation step IDs must be unique",
+        });
       if (section.sceneId && !scenes.has(section.sceneId))
         ctx.addIssue({ code: "custom", message: "Missing presentation scene" });
       for (const step of section.steps)
@@ -516,6 +563,12 @@ export const publicationManifestV4Schema = z
               code: "custom",
               message: "Presentation content must exist once in reading order",
             });
+          if (sectionPrevious >= 0 && index !== sectionPrevious + 1)
+            ctx.addIssue({
+              code: "custom",
+              message: "Shared presentation must cover consecutive content",
+            });
+          sectionPrevious = index;
           previous = index;
           used.add(id);
         }

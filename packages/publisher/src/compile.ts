@@ -499,7 +499,7 @@ export function compileProject(
 ): PublicationManifest {
   const authored = parseStoryProject(input);
   const project = resolveProjectArtwork(authored);
-  const [issue] = projectCompileIssues(project);
+  const [issue] = projectCompileIssues(authored);
   if (issue) throw new Error(issue.message);
   const projectDigest = digestProject(authored);
   const assets = project.sources.map((source) =>

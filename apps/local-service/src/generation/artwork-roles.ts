@@ -70,7 +70,7 @@ export function directorRequest(brief: StoryBrief, c: ArtworkContext) {
   return request(
     "director",
     storyTreatmentSchema,
-    `${enhancementArtDirection} ${wholeStoryDirection} Plan named scene intents and independent change groups without geometry. Every sceneId must be new. Groups refer to those assigned sceneIds; no placements outside scope and no removal except exact authorized replacement targets. Preserve existing prose and metadata; prefer no text edits. Explain every scoped narrative chapter once. For existing stories newStory is null. For new stories supply fixed narrative prose chapters once; groups add artwork to those chapters. No quota of placement types. Use optional presentation changes to connect consecutive content IDs across chapter boundaries with shared scenes, progress and foreground media. Story-wide design may change only when all chapters are selected; preserve authored content and reading order. Prefer coherent shared presentation over adding illustration chapters. Existing sections can only be replaced when selected for replacement. Use null presentation when no presentation change helps. Reference usage=reference does not require display; usage=display requires the original image to appear. Do not automatically paste reference artwork as a hero. Match colors, texture, composition and visual density throughout. If context.imageEditing is true and the reference allows derivatives, request at most six derivatives with distinct IDs, parent sourceId and explicit transformation prompts. Reference their assigned source IDs derived-ID in scene intents. Otherwise derivatives must be empty: never simulate successful image editing with vector tracing or claim segmentation. Supplied whole images remain one editable object; prepared layers can move separately. Honor requested outputs.`,
+    `${enhancementArtDirection} ${wholeStoryDirection} Plan named scene intents and independent change groups without geometry. Every sceneId must be new. Groups refer to those assigned sceneIds; no placements outside scope and no removal except exact authorized replacement targets. Preserve existing prose and metadata; prefer no text edits. Explain every scoped narrative chapter once. For existing stories newStory is null. For new stories supply fixed narrative prose chapters once; groups add artwork to those chapters. No quota of placement types. Use optional presentation changes to connect consecutive content IDs across chapter boundaries with shared scenes, progress and foreground media. Story-wide design may change only when all chapters are selected; preserve authored content and reading order. Prefer coherent shared presentation over adding illustration chapters. Existing sections can only be replaced when selected for replacement. Use null presentation when no presentation change helps. Within presentation, design null means leave appearance unchanged; resetDesign false is the default, and true explicitly restores appearance defaults and requires whole-story scope. Reference usage=reference does not require display; usage=display requires the original image to appear. Do not automatically paste reference artwork as a hero. Match colors, texture, composition and visual density throughout. If context.imageEditing is true and the reference allows derivatives, request at most six derivatives with distinct IDs, parent sourceId and explicit transformation prompts. Reference their assigned source IDs derived-ID in scene intents. Otherwise derivatives must be empty: never simulate successful image editing with vector tracing or claim segmentation. Supplied whole images remain one editable object; prepared layers can move separately. Honor requested outputs.`,
     { brief: b, context: { ...c, references: references(c) } },
     c.references.flatMap((r) => (r.image ? [r.image] : [])),
   );
@@ -90,7 +90,7 @@ export function builderRequest(
   return request(
     "builder",
     sceneBuildResultSchema,
-    `${enhancementArtDirection} ${sceneCoordinateDirection} Build only the assigned scene with its exact sceneId and intentId. Name every editable object meaningfully. Aligned raster layers can represent changing scene states using visibleRange [start,end] and normalized maskPath. Use opacity keyframes for crossfades. Masks must use the supported vector path grammar, never markup. Use only assigned source IDs. Do not edit narrative, placements, other scenes or treatment. Origin kind generated; application owns provenance. A revision replaces only this staged scene and must retain its identity, fixing the cited visual problems.`,
+    `${enhancementArtDirection} ${sceneCoordinateDirection} Build only the assigned scene with its exact sceneId and intentId. Name every editable object meaningfully. Aligned raster layers can represent changing scene states using visibleRange {start,end} and normalized maskPath. Use null for unused visibility ranges and masks. Use opacity keyframes for crossfades. Masks must use the supported vector path grammar, never markup. Use only assigned source IDs. Do not edit narrative, placements, other scenes or treatment. Origin kind generated; application owns provenance. A revision replaces only this staged scene and must retain its identity, fixing the cited visual problems.`,
     {
       brief: {
         visualDirection: brief.visualDirection,
@@ -144,7 +144,7 @@ export function reviewerRequest(
   return request(
     "reviewer",
     visualReviewSchema,
-    `Inspect the actual rendered frames independently. ${enhancementArtDirection} Evaluate subject/style, text readability, duplication of retained/new artwork, responsive crop, meaningful motion and unsupported factual labels. Cite actual frame/scene/placement/layer IDs. Report concrete observations and corrections; do not invent scores or certify facts. Every supplied frame must be listed in inspectedFrameIds. Unavailable measured media were not inspected. Final overview review reports problems without starting another repair loop.`,
+    `Inspect the actual rendered frames independently. ${enhancementArtDirection} Evaluate subject/style, text readability, duplication of retained/new artwork, responsive crop, meaningful motion and unsupported factual labels. Cite actual frame/scene/placement/layer IDs. For appearance-only findings use target kind design with id story, sceneId null, and no layer IDs. Report concrete observations and corrections; do not invent scores or certify facts. Every supplied frame must be listed in inspectedFrameIds. Unavailable measured media were not inspected. Final overview review reports problems without starting another repair loop.`,
     {
       brief: {
         visualDirection: brief.visualDirection,
@@ -271,12 +271,17 @@ export function assertReviewScope(
     throw Error("Review must inspect each supplied frame exactly once.");
   for (const f of review.findings) {
     const scene = scenes.find((s) => s.id === f.sceneId);
+    const designOnly =
+      f.target.kind === "design" &&
+      f.sceneId === null &&
+      f.layerIds.length === 0;
     if (
       !(receipt.targets ?? receipt.frames.map((f) => f.target)).some(
         (t) => artworkTargetKey(t) === artworkTargetKey(f.target),
       ) ||
-      !scene ||
-      f.layerIds.some((id) => !scene.layers.some((l) => l.id === id)) ||
+      (!designOnly &&
+        (!scene ||
+          f.layerIds.some((id) => !scene.layers.some((l) => l.id === id)))) ||
       f.frameIds.some((id) => {
         const frame = frames.get(id);
         return (

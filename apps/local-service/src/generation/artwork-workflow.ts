@@ -1,3 +1,4 @@
+import { hasDesignChange } from "@earth-stories/story-schema";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -500,7 +501,10 @@ export async function runArtworkWorkflow(
           id: c.chapter.id,
         })),
       ]);
-    if (!targets.length && changes.groups.some((g) => g.presentation))
+    if (
+      changes.groups.some((g) => hasDesignChange(g.presentation)) ||
+      (!targets.length && changes.groups.some((g) => g.presentation))
+    )
       targets.push({ kind: "design", id: "story" });
     try {
       await stage("rendering");
@@ -562,7 +566,9 @@ export async function runArtworkWorkflow(
         layers: result.scene.layers.map((l) => ({
           ...l,
           origin:
-            l.kind === "image"
+            l.kind === "image" &&
+            input.assets.find((a) => a.id === l.sourceId)?.origin !==
+              "derivative"
               ? { kind: "supplied" }
               : { kind: "generated", generationId: input.jobId },
         })),

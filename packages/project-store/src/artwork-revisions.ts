@@ -1,3 +1,4 @@
+import { hasDesignChange } from "@earth-stories/story-schema";
 import { constants } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -170,7 +171,7 @@ export function createArtworkRevision(
           kind: "section" as const,
           id,
         })) ?? []),
-        ...(group.presentation?.design !== undefined
+        ...(hasDesignChange(group.presentation)
           ? [{ kind: "design" as const, id: "story" }]
           : []),
         ...group.removeTargets,
@@ -198,7 +199,7 @@ export function createArtworkRevision(
     sceneIds,
     targets,
     sectionIds: targets.filter((t) => t.kind === "section").map((t) => t.id),
-    design: group.presentation?.design !== undefined,
+    design: hasDesignChange(group.presentation),
     composition: Boolean(group.presentation),
     chapterIds: group.presentation
       ? presentationChangedChapters(source, group.presentation)

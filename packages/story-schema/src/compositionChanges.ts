@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paletteContrastWarnings } from "./illustration.js";
 import {
   presentationSectionSchema,
   storyDesignSchema,
@@ -13,9 +14,17 @@ export const presentationChangeSchema = z
     sections: z.array(presentationSectionSchema).max(100),
     removeSectionIds: z.array(z.string().min(1)).max(100),
     design: storyDesignSchema.nullable().optional(),
+    resetDesign: z.boolean().optional(),
   })
   .strict();
 export type PresentationChange = z.infer<typeof presentationChangeSchema>;
+export function hasDesignChange(
+  change: PresentationChange | null | undefined,
+): boolean {
+  return Boolean(
+    change && (change.design != null || change.resetDesign === true),
+  );
+}
 export function sectionChapterIds(
   project: StoryProject,
   section: PresentationSection,
@@ -34,7 +43,7 @@ export function presentationChangedChapters(
   project: StoryProject,
   change: PresentationChange,
 ): string[] {
-  if (change.design !== undefined) return project.chapters.map((c) => c.id);
+  if (hasDesignChange(change)) return project.chapters.map((c) => c.id);
   return [
     ...new Set(
       [
@@ -53,7 +62,7 @@ export function applyPresentationChange(
   scope: ArtworkScope,
 ): StoryProject {
   if (
-    change.design !== undefined &&
+    hasDesignChange(change) &&
     source.chapters.some((c) => !scope.chapterIds.includes(c.id))
   )
     throw Error(
@@ -65,6 +74,14 @@ export function applyPresentationChange(
     )
   )
     throw Error("Shared presentation is outside the selected chapters.");
+  if (
+    change.design?.palette &&
+    paletteContrastWarnings(
+      { ...source.publication.palette, ...change.design.palette },
+      source.publication.theme,
+    ).length
+  )
+    throw Error("Proposed story colors need sufficient text contrast.");
   const old = source.presentation?.sections ?? [];
   const removing = new Set(change.removeSectionIds);
   if (
@@ -108,8 +125,10 @@ export function applyPresentationChange(
       order.indexOf(a.steps[0]!.contentIds[0]!) -
       order.indexOf(b.steps[0]!.contentIds[0]!),
   );
-  if (change.design === null) delete next.presentation.design;
-  else if (change.design !== undefined)
+  if (change.resetDesign && change.design)
+    throw Error("Choose a new design or reset it, not both.");
+  if (change.resetDesign) delete next.presentation.design;
+  else if (change.design)
     next.presentation.design = structuredClone(change.design);
   const issues = validatePresentation(next);
   if (issues.length) throw Error(issues.join(" "));

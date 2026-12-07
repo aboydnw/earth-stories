@@ -60,7 +60,7 @@ export function FocusedChapterViewer({
       className={`story-publication story-publication--${manifest.publication.theme} story-publication--focused`}
     >
       <article className="story-chapters story-chapters--focused">
-        {manifest.presentation ? (
+        {manifest.presentation && !interactiveMap ? (
           <ComposedStory
             manifest={manifest}
             focusedChapterId={chapterId}

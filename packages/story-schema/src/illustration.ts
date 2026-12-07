@@ -87,10 +87,13 @@ const common = {
   maskPath: z
     .string()
     .refine(validScenePath, "Use supported vector mask commands")
+    .nullable()
     .optional(),
   visibleRange: z
-    .tuple([unit, unit])
-    .refine(([a, b]) => a < b, "Visible range must increase")
+    .object({ start: unit, end: unit })
+    .strict()
+    .refine(({ start, end }) => start < end, "Visible range must increase")
+    .nullable()
     .optional(),
   id: z.string().min(1).max(100),
   x: coordinate.default(0),

@@ -1,3 +1,4 @@
+import { hasDesignChange } from "@earth-stories/story-schema";
 import { useMemo } from "react";
 import {
   artworkTargetKey,
@@ -141,7 +142,7 @@ export function ArtworkChangeReview({
             {group.presentation ? (
               <section aria-label="Presentation changes">
                 <h3>Story presentation</h3>
-                {group.presentation.design !== undefined ? (
+                {hasDesignChange(group.presentation) ? (
                   <p>
                     Whole-story appearance:{" "}
                     {group.presentation.design

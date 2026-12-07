@@ -206,3 +206,37 @@ it("uses reference art for direction without forcing the original into a scene, 
       .some((l) => l.kind === "image" && l.sourceId === "reference"),
   ).toBe(false);
 });
+it("treats a model null design as no change in partial scope", () => {
+  const source = makeArtworkProject();
+  source.chapters.push({
+    id: "other",
+    type: "prose",
+    title: "Other",
+    narrative: "Keep.",
+  });
+  source.presentation = {
+    version: 1,
+    sections: [],
+    design: storyDesignSchema.parse({ font: "system" }),
+  };
+  const input = proposed(source);
+  input.presentation.sections[0]!.steps.pop();
+  const group = artworkChangeSchema.parse({
+    ...input,
+    presentation: { ...input.presentation, design: null, resetDesign: false },
+  });
+  const candidate = buildArtworkCandidate(
+    source,
+    {
+      version: 1,
+      sourceDigest: digestBytes(JSON.stringify(source)),
+      groups: [group],
+      selectedIds: [group.id],
+    },
+    { mode: "add", chapterIds: ["opening"], replacementTargets: [] },
+    [],
+  );
+  expect(candidate.project.presentation?.design).toEqual(
+    source.presentation.design,
+  );
+});
