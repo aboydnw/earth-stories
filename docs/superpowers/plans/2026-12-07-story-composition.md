@@ -221,7 +221,7 @@ await expect(prepareDerivative(disallowedReference, request)).rejects.toThrow();
 - [x] Exercise the shared reader at desktop and phone sizes, with motion enabled/disabled, and inspect output images. Compare content coverage with the source; do not infer visual success from unit tests.
 - [x] Run `yarn typecheck`, `yarn test`, `yarn check:independence`, `yarn check:ui`, `yarn format:check`, `yarn build`, `yarn build:publication`, `yarn storybook:build`, `yarn test:publishing:no-git`, `yarn test:offline-runtime`. Record passes/failures/limitations.
 - [x] Review the complete diff inline for data loss, scope escape, duplicate content, migrations, recovery, media accessibility and dependency policy. Fix findings and repeat only affected checks.
-- [ ] Update documentation with shipped behavior and actual evidence. Commit and prepare a ready-for-review pull request using the repository template, attach it to the task and report material limitations. Do not merge or deploy.
+- [x] Update documentation with implemented behavior and actual evidence. Commit and prepare a ready-for-review pull request using the repository template, link it to the task and report material limitations. Do not merge or deploy.
 
 ## Coverage review
 
@@ -248,3 +248,7 @@ files (three GeoJSON fixtures and an older plan); offline runtime acceptance tim
 out on the existing GeoParquet/COG map. The same offline timeout was reproduced
 from the unchanged 4296687 baseline, with no off-origin requests or runtime errors.
 See the development log for the exact evidence and scope.
+
+Delivery: [PR #55](https://github.com/aboydnw/earth-stories/pull/55) is ready for review.
+The app attachment request stalled; the PR is linked directly in the task. No merge
+or deployment was performed.
