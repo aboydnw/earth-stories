@@ -1,3 +1,4 @@
+import { useArtworkInteraction } from "./ArtworkInteraction.js";
 import { useEffect, useRef, useState } from "react";
 import type {
   PublicationAsset,
@@ -32,6 +33,7 @@ export function IllustratedChapter({
   focused?: boolean;
 }) {
   const { scene } = chapter;
+  const interaction = useArtworkInteraction();
   const root = useRef<HTMLDivElement>(null);
   const [progress, setProgress] = useState(scene.staticProgress);
   const [scrub, setScrub] = useState(scene.staticProgress);
@@ -117,6 +119,7 @@ export function IllustratedChapter({
         }}
       >
         <SceneCanvas
+          target={{ kind: "chapter", id: chapter.id }}
           scene={scene}
           progress={
             staticMode
@@ -136,7 +139,7 @@ export function IllustratedChapter({
         </p>
       ))}
       {chapter.caption ? <figcaption>{chapter.caption}</figcaption> : null}
-      {focused && !snapshotMode ? (
+      {focused && !snapshotMode && !interaction ? (
         <label className="story-illustration__scrubber">
           Scene preview
           <input

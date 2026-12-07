@@ -145,8 +145,8 @@ account registration for later reconnection. The UI reports unconfirmed revocati
 Existing-story AI enhancements stage an original project snapshot and bounded
 context under `.generation/<job>/source.json`. Routine status responses exclude
 these image/data inputs. The candidate retains the original project ID and asset
-paths, and only inserts illustrated chapters plus bounded supporting narrative
-replacements. Applying compares the current parsed project against the original
+paths. New artwork changes can add or explicitly replace selected placements,
+insert illustrated chapters, and propose bounded supporting narrative edits. Applying compares the current parsed project against the original
 under the project write lock, checks inspected/local source file size and modification
 time, and uses the ordinary atomic-save/backup mechanism. A repeat after a saved
 candidate but missing job receipt recognizes that same content and avoids duplicate
@@ -158,3 +158,73 @@ the Data workspace while readable datasets remain usable. Upload failures clean
 up their staging directories; abrupt process termination can leave `.pending-*`
 files. Automatic reclamation is not enabled because it must distinguish abandoned
 uploads from active writers before deleting data.
+
+## Editable artwork and older projects
+
+The current editable format is `earth-stories/project/v4`. Artwork lives in a
+project-level `artworkScenes` registry; illustrated chapters, continuous scenes,
+and companion artwork refer to scenes by stable `sceneId`. Scene names, named
+objects, groups, visibility, locks, and recorded origins belong to the editable
+project. Chapters retain their own narrative, image description, and caption.
+
+Versions 1–3 are read compatibly. Each old embedded scene becomes its own registry
+entry; migration does not combine apparently similar artwork or discard an
+illustration underneath a continuous scene. Reading alone does not rewrite the
+file. The first save keeps the original bytes in
+`.earth-stories/pre-v4-story.json`, outside the rolling backup retention, and saves
+v4 atomically. Later saves never overwrite that pre-migration copy. Older
+applications cannot edit v4 projects; use a separate copy of the preserved old
+file if returning to an older application.
+
+A reused scene is shared. Choose **Edit shared scene** to change every named use,
+or **Make a copy here** for an independent scene at this placement. Copying keeps
+object identities inside the new scene and does not duplicate image files.
+Artwork undo/redo changes the affected artwork without reverting unrelated prose.
+The preview motion control only changes the displayed frame; it does not save a
+new animation or mark the story dirty.
+
+The compiler resolves scene references to the existing publication v3 contract.
+Editor-only names, locks and groups do not enter reader manifests. Hidden objects
+remain editable but render invisibly, including throughout their motion tracks;
+their source references are retained. Preview and publication use the shared
+viewer renderer.
+
+## Scoped artwork review and recovery
+
+Enhancement defaults to **Add artwork**. **Replace selected artwork** authorizes
+only the checked placements, not every use of a shared scene. Whole story means
+considering the entire narrative; a useful result can contain one visual moment
+and no new chapters. Focused artwork limits changes to selected chapters. Source
+records, measured media, metadata, original chapter order, and publication settings
+stay protected.
+
+The generation record stores an immutable source, author scope, and independent
+change groups. Each group includes its dependent text and placement changes.
+Selection rebuilds the candidate on the service and changes its digest. Apply must
+match that exact reviewed digest; stale requests and empty selections are refused.
+Both before/after thumbnails use the actual shared renderer. Preview and acceptance
+use the same selected candidate. No selection operation publishes or saves a story.
+
+Accepted replacements also retain private targeted recovery records inside the
+project, independently of generation staging. A pending record is written before
+the atomic project save and committed after it. Retrying a save-before-receipt
+interruption finalizes the same receipt. Orphan pending records cannot be restored.
+Public API responses expose only summaries, not receipt paths or raw records.
+
+**Restore previous artwork** checks the affected artwork and supporting text and
+creates an ordinary undoable draft. Other prose/source edits survive. If affected
+content has changed, **Add previous scene as a copy** retains those edits and adds
+an unplaced scene; **Use existing scene** can place it later. The editor can include
+its validated unsaved draft in the read-only restore preview request, while the
+service still checks the saved revision. Deleting a generation record preserves
+applied assets and recovery. Recovery never publishes.
+
+Reviewed generation stores versioned atomic checkpoints and digest-addressed preview
+PNGs inside the private generation job. Model request reservations are saved before
+dispatch, including failed/interrupted attempts; explicit retry resets per-run budgets
+and retains cumulative usage. Reuse requires matching source, references, scene,
+renderer, prompt, account and model identities. Preview artifacts are limited to
+4 MiB each and 256 MiB per job and are served only from retained verified receipts.
+They are separate from authored project assets and project-owned recovery records.
+The trusted `review.html` entry is inert without a service-supplied manifest and has
+no credential or filesystem interface, including when copied into a publication.

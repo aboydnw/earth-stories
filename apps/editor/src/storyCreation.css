@@ -199,3 +199,42 @@
     animation: none;
   }
 }
+
+.artwork-change-card {
+  border-block-start: 1px solid var(--es-border);
+  padding-block: 24px;
+  overflow-wrap: anywhere;
+}
+.artwork-change-card > label {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+.artwork-change-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.artwork-change-comparison figure {
+  margin: 0;
+}
+.artwork-change-comparison svg {
+  width: 100%;
+  height: auto;
+}
+@media (max-width: 600px) {
+  .artwork-change-comparison {
+    grid-template-columns: 1fr;
+  }
+}
+
+.artwork-scope-choice {
+  display: block;
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.artwork-scope-choice svg {
+  display: block;
+  width: min(100%, 240px);
+  height: auto;
+}

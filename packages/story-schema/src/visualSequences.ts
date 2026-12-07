@@ -112,7 +112,7 @@ export const visualSequenceSchema = z
   })
   .strict()
   .superRefine(validateSequenceSteps);
-function validateSequenceSteps(
+export function validateSequenceSteps(
   sequence: { steps: { chapterId: string; start: number; end: number }[] },
   ctx: z.RefinementCtx,
 ) {

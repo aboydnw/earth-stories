@@ -1,6 +1,19 @@
+import type { WorkflowSession } from "./structured-model.js";
+import {
+  artworkChangePrompt,
+  artworkChangeResponseSchema,
+  artworkChangeJsonSchema,
+} from "./artwork-change-provider.js";
+import {
+  buildArtworkCandidate,
+  validateArtworkDeliverables,
+} from "./artwork-changes.js";
+import { digestBytes } from "./candidate.js";
+import type { ArtworkScope } from "@earth-stories/story-schema";
 import { inspectVisualTreatment } from "./visual-treatment.js";
 import {
   sceneCoordinateDirection,
+  wholeStoryDirection,
   enhancementArtDirection,
 } from "./enhancement-direction.js";
 import { assembleEnhancement } from "./enhancement.js";
@@ -108,6 +121,165 @@ export class ChatGPTProvider implements GenerationProvider {
       )
       .map((m: any) => ({ id: m.slug, label: m.display_name }));
   }
+  async workflowSession(
+    brief: StoryBrief,
+    signal: AbortSignal,
+  ): Promise<WorkflowSession> {
+    const { token, accountId } = await this.connection.access();
+    const models = await this.listModels(token, signal),
+      modelId = brief.model ?? models[0]?.id;
+    if (!modelId || !models.some((m) => m.id === modelId))
+      throw Error("Choose a model available to your ChatGPT account.");
+    const current = () => {
+      signal.throwIfAborted();
+      if (
+        !this.configured ||
+        this.connection.status().activeAccount !== accountId
+      )
+        throw Error(
+          "The ChatGPT account changed. Retry with the selected account.",
+        );
+    };
+    return {
+      accountId,
+      modelId,
+      assertCurrent: current,
+      model: {
+        invoke: async (request, callSignal) => {
+          current();
+          const result = await readPlanStream(
+            await this.request("responses", token, callSignal, {
+              model: modelId,
+              store: false,
+              stream: true,
+              instructions: request.instructions,
+              input: request.input,
+              text: {
+                format: {
+                  type: "json_schema",
+                  name: request.schemaName,
+                  strict: true,
+                  schema: request.jsonSchema,
+                },
+              },
+            }),
+            callSignal,
+          );
+          return {
+            text: result.text,
+            usage: Object.keys(result.usage).length
+              ? Object.fromEntries(
+                  Object.entries(result.usage).filter(
+                    (pair): pair is [string, number] =>
+                      typeof pair[1] === "number",
+                  ),
+                )
+              : null,
+          };
+        },
+      },
+    };
+  }
+  async planArtwork(
+    brief: StoryBrief,
+    references: PreparedReference[],
+    signal: AbortSignal,
+    source: StoryProject,
+    scope: ArtworkScope,
+  ) {
+    signal.throwIfAborted();
+    const timeout = AbortSignal.any([signal, AbortSignal.timeout(15 * 60_000)]);
+    const { token, accountId } = await this.connection.access();
+    const models = await this.listModels(token, timeout),
+      model = brief.model ?? models[0]?.id;
+    if (!model || !models.some((m) => m.id === model))
+      throw new Error("Choose a model available to your ChatGPT account.");
+    const prompt = artworkChangePrompt(brief, references, source, scope);
+    const attempts: Record<string, unknown>[] = [];
+    let repair = "";
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await this.request("responses", token, timeout, {
+        model,
+        store: false,
+        stream: true,
+        instructions: prompt.instructions + repair,
+        input: [{ role: "user", content: prompt.content }],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "earth_artwork_changes",
+            strict: true,
+            schema: artworkChangeJsonSchema,
+          },
+        },
+      });
+      const result = await readPlanStream(response, timeout);
+      attempts.push({ ...result.usage, model });
+      signal.throwIfAborted();
+      if (
+        this.connection.status().activeAccount !== undefined &&
+        this.connection.status().activeAccount !== accountId
+      )
+        throw new Error(
+          "The ChatGPT account changed. Generate again with the selected account.",
+        );
+      try {
+        const output = artworkChangeResponseSchema.parse(
+          JSON.parse(result.text),
+        );
+        const considered = new Set(
+          output.consideredChapters.map((c) => c.chapterId),
+        );
+        if (
+          considered.size !== output.consideredChapters.length ||
+          considered.size !== scope.chapterIds.length ||
+          scope.chapterIds.some((id) => !considered.has(id))
+        )
+          throw new Error("Explain every selected chapter exactly once.");
+        const assets = references
+          .filter((r) => r.artwork)
+          .map((r) => ({
+            id: r.artwork!.sourceId,
+            path: `assets/${r.artwork!.digest}.png`,
+            digest: r.artwork!.digest,
+            sizeBytes: r.artwork!.sizeBytes,
+            mediaType: "image/png" as const,
+            model: "",
+            prompt: "",
+            origin: "supplied" as const,
+            name: r.name,
+          }));
+        buildArtworkCandidate(
+          source,
+          {
+            version: 1,
+            sourceDigest: digestBytes(JSON.stringify(source)),
+            groups: output.groups,
+            selectedIds: output.groups.map((g) => g.id),
+          },
+          scope,
+          assets,
+        );
+        validateArtworkDeliverables(output.groups, brief, assets);
+        return {
+          groups: output.groups,
+          warnings: [
+            ...output.warnings,
+            ...output.consideredChapters.map(
+              (c) =>
+                `${source.chapters.find((s) => s.id === c.chapterId)?.title ?? c.chapterId}: ${c.reason}`,
+            ),
+          ],
+          usage: { model, attempts },
+        };
+      } catch (error) {
+        repair = ` Previous output failed validation: ${String(error).slice(0, 3000)}. Return a complete valid change set.`;
+      }
+    }
+    throw new Error(
+      "ChatGPT could not produce valid scoped artwork after one repair. Adjust the brief and retry.",
+    );
+  }
   async plan(
     brief: StoryBrief,
     references: PreparedReference[],
@@ -161,8 +333,9 @@ export class ChatGPTProvider implements GenerationProvider {
       instructions +=
         " ENHANCEMENT MODE: Preserve existingStory as authored. Use existing prose when it suits the thematic composition; use chapters:[] when no illustration interlude is needed. Do not force scenes onto credits or every eligible prose chapter. Sequences can cover only consecutive prose or illustrated chapters, never skip across a map, scrolly, chart, image, video or flyover chapter. Continue the visual motif in another sequence after those chapters. Do not overlap existing sequences or insert chapters between their steps. Place additions before a sequence or after its final chapter. When necessary add NEW illustrated chapters with unique IDs and afterChapterId matching an ORIGINAL chapter (null before the first); a sequence may reference these additions. Preserve original chapter order, text, metadata, maps, images, sources, attribution and publication settings. Do NOT refine, rewrite or summarize the author's prose. Only essential supporting textEdits are allowed: exact unique before substring up to 240 characters, after up to 360, original chapterId, visualChapterId identifying the supporting sequence or new visual chapter, and reason. One edit per chapter, 600 changed characters total; prefer textEdits:[]. Do not duplicate existing chapters. Missing reference content is not evidence; report uncertainty in warnings.";
     if (source && brief.visualTreatment === "whole-story")
-      instructions +=
-        " WHOLE-STORY TREATMENT: Read every original chapter and design ONE evolving visual language across the beginning, middle and later narrative. Deliver THREE distinct uses: an immersive visualSequence on original prose, at least one purposeful new illustrated transition, and visualAccents attached to existing content. Accents use chapterId, id, alt, placement (leading, trailing, margin), and a vector scene. They occupy reserved space beside chapter text, NEVER the measured map or chart viewport. Margin becomes inline on narrow screens. Keep the motif, palette and subject recognizable while its state develops. Do not add art to credits to meet coverage. A single opening scene or repeated interludes alone is insufficient. Respect existing sequences/accents and preserve all source content. Existing map groups should remain continuous; place interludes outside the group and use companion art within it. If requested, motion must remain visible in small companion slots as well as immersive scenes.";
+      instructions += " WHOLE-STORY TREATMENT: " + wholeStoryDirection;
+    instructions +=
+      " WHOLE-STORY TREATMENT: Read every original chapter and design ONE evolving visual language across the beginning, middle and later narrative. Deliver THREE distinct uses: an immersive visualSequence on original prose, at least one purposeful new illustrated transition, and visualAccents attached to existing content. Accents use chapterId, id, alt, placement (leading, trailing, margin), and a vector scene. They occupy reserved space beside chapter text, NEVER the measured map or chart viewport. Margin becomes inline on narrow screens. Keep the motif, palette and subject recognizable while its state develops. Do not add art to credits to meet coverage. A single opening scene or repeated interludes alone is insufficient. Respect existing sequences/accents and preserve all source content. Existing map groups should remain continuous; place interludes outside the group and use companion art within it. If requested, motion must remain visible in small companion slots as well as immersive scenes.";
     instructions +=
       " Include visualAccents:[] when no companion art is needed. Accents cannot target chapters inside visualSequences. Keep combined sequence/accent JSON below 600,000 characters.";
     if (supplied.length) {

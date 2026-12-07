@@ -79,7 +79,8 @@ function hifldSource(options: {
 }
 
 export const earthquakeStory: StoryProject = {
-  schema: "earth-stories/project/v3",
+  schema: "earth-stories/project/v4",
+  artworkScenes: [],
   id: "example-earthquakes",
   metadata: {
     title: "The Ground Remembers",
@@ -472,7 +473,8 @@ export const earthquakeStory: StoryProject = {
 };
 
 export const electricGridStory: StoryProject = {
-  schema: "earth-stories/project/v3",
+  schema: "earth-stories/project/v4",
+  artworkScenes: [],
   id: "example-electric-grid",
   metadata: {
     title: "The Grid Between Us",

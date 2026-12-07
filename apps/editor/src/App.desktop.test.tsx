@@ -8,6 +8,7 @@ import type { DesktopBridge } from "./desktop";
 
 const api = vi.hoisted(() => ({
   actOnConversionJob: vi.fn(),
+  artworkRevisions: vi.fn().mockResolvedValue([]),
   getExamples: vi.fn(),
   getPublicationPreflight: vi.fn(),
   listProjects: vi.fn(),
@@ -20,6 +21,7 @@ const conversion = vi.hoisted(() => ({ poll: vi.fn() }));
 vi.mock("./api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api")>()),
   actOnConversionJob: api.actOnConversionJob,
+  artworkRevisions: api.artworkRevisions,
   getExamples: api.getExamples,
   getPublicationPreflight: api.getPublicationPreflight,
   listProjects: api.listProjects,

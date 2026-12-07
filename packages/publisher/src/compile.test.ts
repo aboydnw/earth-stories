@@ -1,3 +1,4 @@
+import { resolveProjectArtwork } from "./artworkResolution.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -501,7 +502,10 @@ it("compiles companion art deterministically without rewriting chapters", async 
       layers: [{ id: "cloud", kind: "path", pathData: "M 0 0 L 1 0 L .5 1 Z" }],
     },
   };
-  const project = parseStoryProject({ ...source, visualAccents: [accent] });
+  const project = parseStoryProject({
+    ...resolveProjectArtwork(source),
+    visualAccents: [accent],
+  });
   const manifest = compileProject(project);
   expect(manifest.visualAccents?.[0]).toMatchObject(accent);
   expect(compileProject(JSON.parse(JSON.stringify(project)))).toEqual(manifest);

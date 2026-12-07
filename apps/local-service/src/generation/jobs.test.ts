@@ -176,7 +176,9 @@ it("creates vector previews that compile identically after acceptance and author
     const edited = await store.read(accepted.projectId);
     const chapter = edited.chapters.find((c) => c.type === "illustrated")!;
     if (chapter.type !== "illustrated") throw new Error("Expected scene");
-    const layer = chapter.scene.layers.find((l) => l.kind === "text")!;
+    const layer = edited.artworkScenes
+      .find((s) => s.id === chapter.sceneId)!
+      .layers.find((l) => l.kind === "text")!;
     if (layer.kind === "text") layer.text = "Author's revised title";
     await store.save(edited.id, edited);
     expect(JSON.stringify(await store.read(edited.id))).toContain(
@@ -411,6 +413,11 @@ it("rejects ineligible Whole story enhancements before creating a job", async ()
     await jobs.whenIdle();
     const accepted = await jobs.accept(created.id);
     const source = await store.read(accepted.projectId);
+    source.chapters.forEach((c) => {
+      c.title = "Credits";
+    });
+    const saved = await store.save(source.id, source);
+    source.metadata = saved.metadata;
     const before = await readdir(jobs.root);
     plan.mockClear();
     await expect(
@@ -420,7 +427,7 @@ it("rejects ineligible Whole story enhancements before creating a job", async ()
         {},
         source.metadata.updated,
       ),
-    ).rejects.toThrow(/three chapters.*Focused artwork/);
+    ).rejects.toThrow(/narrative content/);
     expect(plan).not.toHaveBeenCalled();
     expect(await readdir(jobs.root)).toEqual(before);
     const focused = await jobs.start(

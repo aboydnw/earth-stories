@@ -1,3 +1,5 @@
+import { resolveProjectArtwork } from "@earth-stories/publisher";
+import { createArtworkScene } from "@earth-stories/story-schema";
 import { readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
 import {
@@ -158,7 +160,9 @@ it("persists a sequence through preview, restart, apply, content editing, and pu
       })),
     });
     const manifest = compileProject(edited);
-    expect(manifest.visualSequences).toEqual(saved.visualSequences);
+    expect(manifest.visualSequences).toEqual(
+      resolveProjectArtwork(saved).visualSequences,
+    );
     expect(manifest.chapters[0]!.narrative).toBe(
       "Author edited this after applying.",
     );
@@ -212,7 +216,11 @@ it("explains enhancement anchors that would interrupt an existing sequence", asy
       { chapterId: "last", start: 0.5, end: 1 },
     ],
   });
-  source.visualSequences = [sequence];
+  const { scene: existingScene, ...placement } = sequence;
+  source.artworkScenes.push(
+    createArtworkScene(existingScene, "existing-scene", "Existing scene"),
+  );
+  source.visualSequences = [{ ...placement, sceneId: "existing-scene" }];
   const plan = {
     title: "Visuals",
     description: "",
@@ -239,6 +247,6 @@ it("explains enhancement anchors that would interrupt an existing sequence", asy
   plan.chapters[0]!.afterChapterId = "last";
   expect(
     assembleEnhancement({ plan, assets: [] }, source).project.visualSequences,
-  ).toEqual([sequence]);
+  ).toEqual(source.visualSequences);
   expect(source).toEqual(before);
 });

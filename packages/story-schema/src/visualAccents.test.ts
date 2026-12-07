@@ -1,14 +1,19 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { parseStoryProject, storyProjectSchema } from "./project.js";
-const project = parseStoryProject(
-  JSON.parse(
+import {
+  parseStoryProject,
+  storyProjectSchema,
+  storyProjectV3Schema,
+} from "./project.js";
+const project = storyProjectV3Schema.parse({
+  ...JSON.parse(
     readFileSync(
       new URL("../../../fixtures/field-notes/story.json", import.meta.url),
       "utf8",
     ),
   ),
-);
+  schema: "earth-stories/project/v3",
+});
 const accent = {
   id: "clouds",
   chapterId: project.chapters[0]!.id,
@@ -25,7 +30,11 @@ it("preserves companion art through compilation and project serialization", () =
     ...project,
     visualAccents: [accent],
   });
-  expect(parsed.visualAccents?.[0]).toMatchObject(accent);
+  expect(parsed.visualAccents?.[0]).toMatchObject({
+    id: accent.id,
+    sceneId: "legacy-accent-0",
+  });
+  expect(parsed.artworkScenes[0]?.layers[0]?.id).toBe("cloud");
   expect(parseStoryProject(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
   expect(parsed.chapters).toEqual(project.chapters);
   expect(storyProjectSchema.parse(project)).not.toHaveProperty("visualAccents");

@@ -1,3 +1,5 @@
+import { useState, useEffect, type ReactNode } from "react";
+import { ArtworkVisualReview } from "./ArtworkVisualReview";
 import type { GenerationJob } from "@earth-stories/story-schema";
 import { ActionButton, StatusNotice } from "@earth-stories/ui";
 export function GenerationResult({
@@ -7,17 +9,35 @@ export function GenerationResult({
   onEditInstructions,
   onDiscard,
   discarding = false,
+  artworkReview,
+  reviewPending = false,
+  reviewError = "",
 }: {
   job: GenerationJob;
   accepting: boolean;
-  onAccept: () => void;
+  onAccept: (acknowledgeVisualFindings?: boolean) => void;
   onEditInstructions: () => void;
   onDiscard?: () => void;
   discarding?: boolean;
+  artworkReview?: ReactNode;
+  reviewPending?: boolean;
+  reviewError?: string;
 }) {
+  const [acknowledged, setAcknowledged] = useState(false);
+  useEffect(() => setAcknowledged(false), [job.candidate?.digest]);
+  const needsAcknowledgement =
+    !!job.workflow &&
+    (job.workflow.reviewStatus !== "complete" ||
+      job.workflow.reviewedDigest !== job.candidate?.digest ||
+      job.workflow.findings.some((f) => f.severity === "high"));
   const candidate = job.candidate;
   if (!candidate) return <p role="status">Your story is being prepared.</p>;
-  const edits = job.plan?.textEdits ?? [];
+  const edits = job.artworkChanges ? [] : (job.plan?.textEdits ?? []);
+  const supportingEdits = job.artworkChanges
+    ? job.artworkChanges.groups
+        .filter((g) => job.artworkChanges!.selectedIds.includes(g.id))
+        .flatMap((g) => g.textEdits)
+    : edits;
   const additions = job.plan?.chapters ?? [];
   const scenes = job.plan?.visualSequences ?? [];
   const previewHref = job.enhancement
@@ -25,6 +45,18 @@ export function GenerationResult({
     : `/create/${encodeURIComponent(job.id)}/preview`;
   return (
     <section className="generation-result" aria-label="Generated story">
+      {job.workflow ? <ArtworkVisualReview job={job} /> : null}
+      {needsAcknowledgement ? (
+        <label>
+          <input
+            type="checkbox"
+            checked={acknowledged}
+            onChange={(e) => setAcknowledged(e.target.checked)}
+          />
+          I have inspected the artwork and understand the unresolved review
+          notes.
+        </label>
+      ) : null}
       <div
         className="story-creation__actions"
         role="group"
@@ -40,16 +72,28 @@ export function GenerationResult({
         </a>
         <ActionButton
           variant="surface"
-          disabled={job.stage !== "ready" || accepting || discarding}
-          onClick={onAccept}
+          disabled={
+            job.stage !== "ready" ||
+            (needsAcknowledgement && !acknowledged) ||
+            accepting ||
+            discarding ||
+            reviewPending ||
+            Boolean(reviewError) ||
+            Boolean(
+              job.artworkChanges && !job.artworkChanges.selectedIds.length,
+            )
+          }
+          onClick={() => onAccept(needsAcknowledgement && acknowledged)}
         >
           {accepting
             ? job.enhancement
               ? "Applying enhancements…"
               : "Creating your story…"
-            : job.enhancement
-              ? "Apply to story"
-              : "Create this story"}
+            : needsAcknowledgement
+              ? "Apply with these review notes"
+              : job.enhancement
+                ? "Apply to story"
+                : "Create this story"}
         </ActionButton>
         <ActionButton
           variant="surface"
@@ -79,18 +123,33 @@ export function GenerationResult({
             : "Discards this generated version; your story stays unchanged."}
         </p>
       ) : null}
+      {reviewError ? (
+        <StatusNotice tone="danger">
+          Preview unavailable: {reviewError}
+        </StatusNotice>
+      ) : null}
+      {job.artworkChanges && !job.artworkChanges.selectedIds.length ? (
+        <StatusNotice>Choose at least one change to apply.</StatusNotice>
+      ) : null}
+      {artworkReview}
       <div>
         <h2>{candidate.project.metadata.title}</h2>
         <p>{candidate.project.metadata.description}</p>
         <p>
-          {scenes.length} visual {scenes.length === 1 ? "scene" : "scenes"} ·{" "}
-          {additions.length} new{" "}
-          {additions.length === 1 ? "chapter" : "chapters"}
-          {job.plan?.visualAccents?.length
-            ? ` · ${job.plan.visualAccents.length} companion ${job.plan.visualAccents.length === 1 ? "artwork" : "artworks"}`
-            : ""}
+          {job.artworkChanges ? (
+            `${job.artworkChanges.selectedIds.length} selected artwork changes`
+          ) : (
+            <>
+              {scenes.length} visual {scenes.length === 1 ? "scene" : "scenes"}{" "}
+              · {additions.length} new{" "}
+              {additions.length === 1 ? "chapter" : "chapters"}
+              {job.plan?.visualAccents?.length
+                ? ` · ${job.plan.visualAccents.length} companion ${job.plan.visualAccents.length === 1 ? "artwork" : "artworks"}`
+                : ""}
+            </>
+          )}
           {job.enhancement
-            ? ` · ${edits.length ? `${edits.length} supporting text ${edits.length === 1 ? "change" : "changes"}` : "Original text unchanged"}`
+            ? ` · ${supportingEdits.length ? `${supportingEdits.length} supporting text ${supportingEdits.length === 1 ? "change" : "changes"}` : "Original text unchanged"}`
             : ""}
         </p>
         <p>

@@ -276,7 +276,7 @@ it("uses a constrained additive plan and supplies authored context for enhanceme
   );
 });
 
-it("repairs an opening-only whole-story result once and returns all three treatments", async () => {
+it("accepts purposeful whole-story artwork without mandatory interludes or accents", async () => {
   const { storyProjectSchema } = await import("@earth-stories/story-schema");
   const source = storyProjectSchema.parse({
     schema: "earth-stories/project/v3",
@@ -377,25 +377,20 @@ it("repairs an opening-only whole-story result once and returns all three treatm
     new AbortController().signal,
     source,
   );
-  expect(requests).toBe(2);
-  expect(result.plan.visualAccents?.[0]?.chapterId).toBe("end");
-  expect(result.plan.chapters[0]?.afterChapterId).toBe("middle");
+  expect(requests).toBe(1);
+  expect(result.plan.visualAccents).toEqual([]);
+  expect(result.plan.chapters).toEqual([]);
   expect(result.plan.visualSequences?.[0]?.steps[0]?.chapterId).toBe("start");
 });
 
-it("rejects an all-map-and-chart Whole story before accessing ChatGPT", async () => {
-  const fetcher = vi.fn<typeof fetch>();
-  const access = vi.fn(connection.access);
+it("rejects a credits-only story before accessing ChatGPT", async () => {
+  const fetcher = vi.fn<typeof fetch>(),
+    access = vi.fn(connection.access);
   const provider = new ChatGPTProvider({ ...connection, access } as never, {
     fetcher,
   });
   const source = {
-    chapters: [
-      { id: "overview", type: "map", title: "Overview" },
-      { id: "wind", type: "chart", title: "Wind" },
-      { id: "landfall", type: "scrolly", title: "Landfall" },
-      { id: "credits", type: "prose", title: "Sources and credits" },
-    ],
+    chapters: [{ id: "credits", type: "prose", title: "Sources and credits" }],
   } as StoryProject;
   await expect(
     provider.plan(
@@ -404,9 +399,8 @@ it("rejects an all-map-and-chart Whole story before accessing ChatGPT", async ()
       new AbortController().signal,
       source,
     ),
-  ).rejects.toThrow(/prose or illustrated chapter.*Focused artwork/);
+  ).rejects.toThrow(/narrative content/);
   expect(access).not.toHaveBeenCalled();
-  expect(fetcher).not.toHaveBeenCalled();
 });
 
 it("repairs overlapping companion artwork in a new story", async () => {
@@ -589,4 +583,72 @@ it("allows subscription enhancement to reuse an existing supplied image source",
   expect(result.plan.chapters[0]?.scene?.layers[0]).toMatchObject({
     sourceId: "supplied-ice",
   });
+});
+it("pins one account and model for independent structured roles without storing responses", async () => {
+  const { fetcher } = setup(completed({ findings: [] }));
+  let active = "account";
+  const provider = new ChatGPTProvider(
+    {
+      ...connection,
+      status: () => ({ configured: true, activeAccount: active }),
+    } as never,
+    { fetcher },
+  );
+  const signal = new AbortController().signal,
+    session = await provider.workflowSession(brief, signal);
+  for (const role of ["director", "reviewer"] as const)
+    await session.model.invoke(
+      {
+        role,
+        instructions: `Scoped ${role}`,
+        input: [
+          {
+            role: "user",
+            content: [{ type: "input_text", text: "Synthetic context" }],
+          },
+        ],
+        schemaName: `test_${role}`,
+        jsonSchema: {
+          type: "object",
+          properties: {},
+          additionalProperties: false,
+        },
+      },
+      signal,
+    );
+  expect(
+    fetcher.mock.calls.filter(([url]) => String(url).endsWith("/models")),
+  ).toHaveLength(1);
+  const calls = fetcher.mock.calls.filter(([url]) =>
+    String(url).endsWith("/responses"),
+  );
+  expect(calls).toHaveLength(2);
+  for (const call of calls) {
+    const body = JSON.parse(
+      (call as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(body).toMatchObject({
+      model: "available-model",
+      store: false,
+      stream: true,
+      text: { format: { type: "json_schema", strict: true } },
+    });
+  }
+  active = "different";
+  expect(() => session.assertCurrent?.()).toThrow(/account changed/);
+  await expect(
+    session.model.invoke(
+      {
+        role: "builder",
+        instructions: "",
+        input: [],
+        schemaName: "test_builder",
+        jsonSchema: {},
+      },
+      signal,
+    ),
+  ).rejects.toThrow(/account changed/);
+  expect(
+    fetcher.mock.calls.filter(([url]) => String(url).endsWith("/responses")),
+  ).toHaveLength(2);
 });

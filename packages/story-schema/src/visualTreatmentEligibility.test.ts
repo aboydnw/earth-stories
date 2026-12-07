@@ -15,45 +15,33 @@ it("allows a single available illustrated chapter and companion art on a map or 
   expect(wholeStoryVisualTreatmentIssue(source)).toBeNull();
 });
 
-it("preserves existing companion art that occupies the only immersive chapter", () => {
-  const candidate = {
-    ...source,
-    visualAccents: [{ chapterId: "opening" }],
-  } as StoryProject;
-  expect(wholeStoryVisualTreatmentIssue(candidate)).toMatch(
-    /does not already have.*Focused artwork/,
-  );
-});
-
-it("preserves an existing sequence on the only immersive chapter", () => {
-  const candidate = {
-    ...source,
-    visualSequences: [{ steps: [{ chapterId: "opening" }] }],
-  } as StoryProject;
-  expect(wholeStoryVisualTreatmentIssue(candidate)).toMatch(
-    /does not already have.*Focused artwork/,
-  );
-});
-
-it("needs a separate original chapter for companion art", () => {
-  const candidate = {
-    ...source,
-    visualAccents: [{ chapterId: "map" }, { chapterId: "chart" }],
-  } as StoryProject;
-  expect(wholeStoryVisualTreatmentIssue(candidate)).toMatch(
-    /separate available chapters.*Focused artwork/,
-  );
-});
-
-it.each(["visualSequences", "visualAccents"] as const)(
-  "cannot add all three treatments when %s is at its limit",
-  (key) => {
-    const candidate = {
+it("allows companion artwork when immersive placements are occupied", () => {
+  expect(
+    wholeStoryVisualTreatmentIssue({
       ...source,
-      [key]: Array.from({ length: 12 }, () => ({})),
-    } as StoryProject;
-    expect(wholeStoryVisualTreatmentIssue(candidate)).toMatch(
-      /reached its limit.*Focused artwork/,
-    );
-  },
-);
+      visualAccents: [{ chapterId: "opening" }],
+    } as StoryProject),
+  ).toBeNull();
+});
+it("allows a map-heavy story and a short narrative", () => {
+  expect(
+    wholeStoryVisualTreatmentIssue({
+      ...source,
+      chapters: source.chapters.slice(1, 3),
+    }),
+  ).toBeNull();
+  expect(
+    wholeStoryVisualTreatmentIssue({
+      ...source,
+      chapters: source.chapters.slice(0, 1),
+    }),
+  ).toBeNull();
+});
+it("explains when there is no narrative beyond credits", () => {
+  expect(
+    wholeStoryVisualTreatmentIssue({
+      ...source,
+      chapters: source.chapters.slice(-1),
+    }),
+  ).toMatch(/narrative/i);
+});

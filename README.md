@@ -249,7 +249,8 @@ Candidate URLs survive restart. Discarding a candidate preserves accepted storie
 Run `yarn smoke:generation --mock` for disposable integration verification. This
 is not evidence of live account/model access. For a live test, sign in through the
 running editor, enhance an existing story, inspect its reader preview, apply the
-result, edit it, and reopen it. No credential is read or printed by the smoke script.
+result, edit it, and reopen it. Accepted replacements offer **Restore previous
+artwork**; deleting their generation record does not remove that recovery. No credential is read or printed by the smoke script.
 The integration follows the official [local sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)
 and [plan-usage limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
 
@@ -260,8 +261,11 @@ form opens. Describe the visual direction, add references, and choose **Generate
 visual enhancements**. The existing story supplies the context; there is no need
 to paste its content into the form.
 
-Review the complete reader preview, insertion positions, context-coverage notes,
-and exact proposed text changes, then choose **Apply to story**. The result updates
+Choose **Add artwork** or **Replace selected artwork**, then review the before/after
+change groups, source-coverage notes, and exact supporting text changes. Keep the
+groups you want and inspect the selected reader preview before **Apply to story**.
+Whole story considers the full narrative without requiring new chapters or a
+particular mix of placements. The result updates
 the same editable project through the normal atomic save and backup path. It does
 not publish. If the story or an inspected local asset changed during generation,
 applying is blocked. **Edit brief and references** preserves your direction and
@@ -324,3 +328,48 @@ brief. Applying checks for concurrent story changes and saves atomically; a fail
 apply can leave unreferenced artwork files but cannot partially change the story.
 Removing an applied generation record does not remove its story assets. You remain
 in control of publishing.
+
+### Editable artwork
+
+Select an illustration or continuous scene directly in the canvas to edit the
+artwork you see. The Artwork inspector supports named objects and groups,
+visibility, locks, position, size, stacking, explicit motion replacement, and
+artwork undo/redo. Its motion preview does not change the saved story. Reuse a
+scene deliberately across placements, or **Make a copy here** for independent
+editing. A supplied image remains an image object; it is not automatically split
+into layers.
+
+Editable projects now use v4 with an artwork scene registry. Existing v1–v3
+projects open compatibly; the first save preserves the original file separately
+from rolling backups. Older applications cannot edit v4. Reader publications
+remain v3 and use the same renderer as editor previews. See
+[local project compatibility](docs/local-projects.md#editable-artwork-and-older-projects).
+
+Reviewed artwork generation uses separate direction, construction and visual-review
+calls through the selected ChatGPT connection. The service validates scope and
+renders desktop/mobile evidence through the shared viewer before review. It limits
+runs to 12 scenes, 36 model requests and 15 minutes, with one visual revision per
+scene and four overall. Retries retain validated work and cumulative request usage.
+Unresolved findings or a newly selected combination require explicit acknowledgement.
+
+Capture needs an installed Chrome (`CHROME_PATH` may specify its executable), the
+built `dist/viewer/review.html`, and the packaged native image dependency. Missing
+capture capability blocks new reviewed generation before model calls; editing and
+saved legacy candidates remain usable. No browser is downloaded automatically.
+Original references and derived previews are sent through the selected connection.
+
+Synthetic verification commands (use a disposable workspace):
+
+```sh
+node --import tsx scripts/verify-artwork-editing.ts
+node --import tsx scripts/verify-artwork-workflow.ts
+node --import tsx scripts/evaluate-artwork-workflow.ts --mock --output /tmp/earth-artwork-evaluation
+```
+
+The evaluation harness also accepts explicit `--live --service http://127.0.0.1:4317`
+and optional `--model`, using the normal connected service. It creates named synthetic
+fixtures and staged candidates, makes paid/limited model calls, and never reads
+credential files. The diagnostic baseline endpoint is explicit; ordinary generation
+never falls back to the legacy planner. Mock comparisons verify orchestration and
+preservation, not artistic improvement. Randomized A/B images and an unfilled human
+rubric are saved alongside costs, timings, failures and contract versions.

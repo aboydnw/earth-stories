@@ -1,0 +1,59 @@
+[
+  {
+    "id": "flat-glacier",
+    "title": "Flat supplied glacier",
+    "project": "story.json",
+    "inputPaths": ["assets/swatch.png"],
+    "protected": ["original chapter IDs and prose", "source attribution"],
+    "editableObjects": ["whole supplied image"],
+    "brief": "Use the supplied glacier as one editable image, with purposeful motion. Do not claim it is segmented."
+  },
+  {
+    "id": "prepared-layers",
+    "title": "Prepared transparent layers",
+    "project": "story.json",
+    "inputPaths": [
+      "assets/swatch.png",
+      "assets/ice-layer.png",
+      "assets/coast-layer.png"
+    ],
+    "protected": ["original chapter IDs and prose", "source attribution"],
+    "editableObjects": ["ice layer", "coast layer"],
+    "brief": "Compose the two prepared layers independently and move the ice relative to the coast."
+  },
+  {
+    "id": "vector-subject",
+    "title": "Vector-only glacier",
+    "project": "story.json",
+    "inputPaths": [],
+    "protected": ["original chapter IDs and prose"],
+    "editableObjects": ["named glacier shape"],
+    "brief": "Draw a glacier with editable vector objects and visible purposeful movement."
+  },
+  {
+    "id": "map-narrative",
+    "title": "Map-interrupted narrative",
+    "project": "../field-notes/story.json",
+    "inputPaths": [],
+    "protected": [
+      "measured map chapters",
+      "map group continuity",
+      "original prose",
+      "source attribution"
+    ],
+    "editableObjects": ["supporting vector scene"],
+    "brief": "Add one purposeful illustration around the field notes. Keep measured maps and original text unchanged."
+  },
+  {
+    "id": "nested-old-art",
+    "title": "Old illustration inside continuous artwork",
+    "project": "story.json",
+    "inputPaths": ["assets/swatch.png"],
+    "protected": ["unselected continuous artwork", "original narrative"],
+    "editableObjects": [
+      "replacement chapter artwork",
+      "retained continuous image"
+    ],
+    "brief": "Replace only the selected chapter illustration; inspect duplication against the retained continuous artwork."
+  }
+]

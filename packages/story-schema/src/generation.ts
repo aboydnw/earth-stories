@@ -1,8 +1,24 @@
+import {
+  workflowSummarySchema,
+  type WorkflowSummary,
+} from "./artworkWorkflow.js";
+import {
+  artworkScopeSchema,
+  artworkChangeSetSchema,
+  type ArtworkChange,
+  type ArtworkScope,
+} from "./artworkChanges.js";
+import { artworkTargetSchema } from "./artwork.js";
+import { enhancementTextEditSchema } from "./artworkChanges.js";
+export {
+  enhancementTextEditSchema,
+  type EnhancementTextEdit,
+} from "./artworkChanges.js";
 import { visualAccentsSchema } from "./visualAccents.js";
 import { visualSequencesSchema } from "./visualSequences.js";
 import { z } from "zod";
 import { readerPaletteSchema, sceneSchema } from "./illustration.js";
-import { type StoryProject, storyProjectV3Schema } from "./project.js";
+import { type StoryProject, storyProjectV4Schema } from "./project.js";
 const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/);
 const classification = z.enum(["facts", "visual-style", "background"]);
 export const referenceInputSchema = z.discriminatedUnion("kind", [
@@ -50,6 +66,7 @@ export const storyBriefSchema = z
     narrative: z.string().max(50000),
     visualDirection: z.string().max(60002),
     visualTreatment: z.enum(["focused", "whole-story"]).optional(),
+    artworkScope: artworkScopeSchema.optional(),
     references: z.array(referenceInputSchema).max(20),
     requestedOutputs: z
       .array(z.enum(["illustration", "animation", "prose"]))
@@ -64,15 +81,6 @@ export const illustrationRequestSchema = z
     referenceIds: z.array(id).max(4),
     width: z.literal(1024),
     height: z.literal(1024),
-  })
-  .strict();
-export const enhancementTextEditSchema = z
-  .object({
-    chapterId: z.string().min(1),
-    before: z.string().min(1).max(240),
-    after: z.string().min(1).max(360),
-    reason: z.string().min(1).max(500),
-    visualChapterId: id,
   })
   .strict();
 export const storyPlanSchema = z
@@ -178,7 +186,7 @@ export const generatedAssetSchema = z
   .strict();
 export const generationCandidateSchema = z
   .object({
-    project: storyProjectV3Schema,
+    project: storyProjectV4Schema,
     assets: z.array(generatedAssetSchema).max(24),
     warnings: z.array(z.string()),
     digest: z.string(),
@@ -194,6 +202,34 @@ export const generationJobSchema = z
         projectId: z.string().min(1),
         sourceDigest: z.string(),
         warnings: z.array(z.string()),
+      })
+      .strict()
+      .optional(),
+    evaluationMode: z.literal("legacy-single-call").optional(),
+    workflowVersion: z.literal(1).optional(),
+    workflow: workflowSummarySchema.optional(),
+    artworkScope: artworkScopeSchema.optional(),
+    artworkChanges: artworkChangeSetSchema.optional(),
+    artworkSummaries: z
+      .array(
+        z
+          .object({
+            id: z.string(),
+            reason: z.string(),
+            kind: z.enum(["added", "modified", "replaced"]),
+            chapterIds: z.array(z.string()),
+            before: z.array(artworkTargetSchema),
+            after: z.array(artworkTargetSchema),
+          })
+          .strict(),
+      )
+      .max(12)
+      .optional(),
+    legacyReceipt: z
+      .object({
+        version: z.literal(1),
+        candidateDigest: z.string().optional(),
+        sourceDigest: z.string().optional(),
       })
       .strict()
       .optional(),
@@ -251,8 +287,41 @@ export type PreparedReference = {
   requestedUrl?: string;
   warnings?: string[];
 };
+export type WorkflowRoleRequest = {
+  role: "director" | "builder" | "reviewer";
+  instructions: string;
+  input: object[];
+  schemaName: string;
+  jsonSchema: object;
+};
+export type WorkflowSession = {
+  accountId: string;
+  modelId: string;
+  assertCurrent?: () => void;
+  model: {
+    invoke(
+      request: WorkflowRoleRequest,
+      signal: AbortSignal,
+    ): Promise<{ text: string; usage: Record<string, number> | null }>;
+  };
+};
 export interface GenerationProvider {
+  workflowSession?(
+    brief: StoryBrief,
+    signal: AbortSignal,
+  ): Promise<WorkflowSession>;
   configured: boolean;
+  planArtwork?(
+    brief: StoryBrief,
+    references: PreparedReference[],
+    signal: AbortSignal,
+    source: StoryProject,
+    scope: ArtworkScope,
+  ): Promise<{
+    groups: ArtworkChange[];
+    warnings: string[];
+    usage: Record<string, unknown>;
+  }>;
   plan(
     brief: StoryBrief,
     references: PreparedReference[],

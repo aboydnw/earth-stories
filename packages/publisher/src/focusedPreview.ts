@@ -1,7 +1,10 @@
+import { parseStoryProject } from "@earth-stories/story-schema";
 import type {
   PublicationManifest,
   StoryProject,
+  StoryProjectV3,
 } from "@earth-stories/story-schema";
+import { resolveProjectArtwork } from "./artworkResolution.js";
 import { compileProject } from "./compile.js";
 import { referencedSourceIds } from "./chapterSources.js";
 
@@ -14,9 +17,13 @@ export type FocusedPreviewResult =
     };
 
 export function compileFocusedChapter(
-  project: StoryProject,
+  input: StoryProject | StoryProjectV3,
   chapterId: string,
 ): FocusedPreviewResult {
+  const project =
+    input.schema === "earth-stories/project/v4"
+      ? input
+      : parseStoryProject(input);
   const chapter = project.chapters.find(({ id }) => id === chapterId);
   if (!chapter)
     return {
@@ -32,10 +39,15 @@ export function compileFocusedChapter(
     sequence?.steps.map((step) => step.chapterId) ?? [chapterId],
   );
   const chapters = project.chapters.filter((item) => chapterIds.has(item.id));
-  const sourceIds = new Set(chapters.flatMap(referencedSourceIds));
+  const sourceIds = new Set(
+    chapters.flatMap((c) => referencedSourceIds(c, project)),
+  );
+  const resolved = resolveProjectArtwork(project);
   const scenes = [
-    ...(sequence ? [sequence.scene] : []),
-    ...(project.visualAccents ?? [])
+    ...(sequence
+      ? [resolved.visualSequences!.find((s) => s.id === sequence.id)!.scene]
+      : []),
+    ...(resolved.visualAccents ?? [])
       .filter((a) => chapterIds.has(a.chapterId))
       .map((a) => a.scene),
   ];
@@ -45,6 +57,16 @@ export function compileFocusedChapter(
   const focusedProject: StoryProject = {
     ...project,
     chapters: structuredClone(chapters),
+    artworkScenes: project.artworkScenes.filter(
+      (scene) =>
+        chapters.some(
+          (c) => c.type === "illustrated" && c.sceneId === scene.id,
+        ) ||
+        sequence?.sceneId === scene.id ||
+        project.visualAccents?.some(
+          (a) => chapterIds.has(a.chapterId) && a.sceneId === scene.id,
+        ),
+    ),
     visualSequences: sequence ? [structuredClone(sequence)] : undefined,
     visualAccents: project.visualAccents
       ?.filter((accent) => chapterIds.has(accent.chapterId))
