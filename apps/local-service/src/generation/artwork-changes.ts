@@ -1,5 +1,9 @@
 import { compileProject } from "@earth-stories/publisher/compile";
 import {
+  applyPresentationChange,
+  presentationChangedChapters,
+  sectionChapterIds,
+  reconcilePresentation,
   removeArtworkPlacement,
   writeArtworkPlacement,
   artworkChangeSetSchema,
@@ -102,6 +106,39 @@ export function buildArtworkCandidate(
         );
       scenes.add(scene.id);
     }
+    if (
+      group.presentation &&
+      !group.presentation.sections.length &&
+      !group.presentation.removeSectionIds.length &&
+      group.presentation.design === undefined
+    )
+      throw Error("Presentation change is empty.");
+    if (group.presentation) {
+      // Validate against the full registry, but never mutate the original.
+      applyPresentationChange(
+        {
+          ...source,
+          artworkScenes: [...source.artworkScenes, ...group.scenes],
+        },
+        group.presentation,
+        scope,
+      );
+      if (group.presentation.design !== undefined)
+        claim("story-design", group.id);
+      for (const section of group.presentation.sections) {
+        claim(`section:${section.id}`, group.id);
+        if (
+          section.sceneId &&
+          !ownedScenes.has(section.sceneId) &&
+          !source.artworkScenes.some((s) => s.id === section.sceneId)
+        )
+          throw Error(
+            "Shared presentation must use an existing scene or its own group's new scene.",
+          );
+      }
+      for (const id of group.presentation.removeSectionIds)
+        claim(`section:${id}`, group.id);
+    }
     const removes = new Set<string>();
     for (const target of group.removeTargets) {
       const key = artworkTargetKey(target);
@@ -175,6 +212,9 @@ export function buildArtworkCandidate(
         throw new Error("Cannot insert inside an existing continuous scene.");
     }
     const touched = new Set([
+      ...(group.presentation
+        ? presentationChangedChapters(source, group.presentation)
+        : []),
       ...group.placements.flatMap((w) => placementChapterIds(source, w)),
       ...group.removeTargets.flatMap(
         (t) => originals.get(artworkTargetKey(t))?.chapterIds ?? [],
@@ -189,7 +229,17 @@ export function buildArtworkCandidate(
     for (const chapter of touched) {
       if (!chapterScope.has(chapter))
         throw new Error("Artwork change is outside the selected chapters.");
-      claim(`chapter-content:${chapter}`, group.id);
+      if (
+        !group.presentation ||
+        group.placements.length ||
+        group.removeTargets.length ||
+        group.textEdits.length ||
+        group.insertedChapters.length ||
+        group.presentation.sections.some((s) =>
+          sectionChapterIds(source, s).includes(chapter),
+        )
+      )
+        claim(`chapter-content:${chapter}`, group.id);
     }
     if (
       scope.mode === "add" &&
@@ -203,6 +253,9 @@ export function buildArtworkCandidate(
       ...group.insertedChapters.map((c) => c.chapter.id),
     ]);
     const usedScenes = new Set([
+      ...(group.presentation?.sections.flatMap((s) =>
+        s.sceneId ? [s.sceneId] : [],
+      ) ?? []),
       ...group.placements.map((w) =>
         w.kind === "chapter"
           ? w.sceneId
@@ -236,7 +289,7 @@ export function buildArtworkCandidate(
     throw new Error("Supporting text changes exceed 600 characters.");
   validateSuppliedSources(assets, source.sources);
   const assemble = (groups: ArtworkChange[]) => {
-    const project = structuredClone(source);
+    let project = structuredClone(source);
     const selectedScenes = groups.flatMap((g) => g.scenes);
     const imageIds = new Set(
       selectedScenes.flatMap((s) =>
@@ -257,8 +310,14 @@ export function buildArtworkCandidate(
     );
     project.artworkScenes.push(...structuredClone(selectedScenes));
     for (const group of groups) {
-      for (const target of group.removeTargets)
-        removeArtworkPlacement(project, target);
+      for (const target of group.removeTargets) {
+        if (target.kind === "section") {
+          if (!group.presentation?.removeSectionIds.includes(target.id))
+            throw Error(
+              "Shared section removal must be part of a presentation change.",
+            );
+        } else removeArtworkPlacement(project, target);
+      }
       for (const write of group.placements)
         writeArtworkPlacement(project, write);
     }
@@ -278,6 +337,10 @@ export function buildArtworkCandidate(
       const chapter = project.chapters.find((c) => c.id === edit.chapterId)!;
       chapter.narrative = chapter.narrative.split(edit.before).join(edit.after);
     }
+    project = reconcilePresentation(source, project);
+    for (const group of groups)
+      if (group.presentation)
+        project = applyPresentationChange(project, group.presentation, scope);
     const parsed = parseStoryProject(project);
     compileProject(parsed);
     const data = { project: parsed, assets: includedAssets, warnings };
@@ -300,6 +363,9 @@ export function compareArtworkChanges(
     after = listArtworkPlacements(candidate);
   const summary = groups.map((group) => {
     const affected = new Set([
+      ...(group.presentation
+        ? presentationChangedChapters(source, group.presentation)
+        : []),
       ...group.placements.flatMap((w) => placementChapterIds(source, w)),
       ...group.removeTargets.flatMap(
         (t) =>
@@ -311,6 +377,10 @@ export function compareArtworkChanges(
       ),
     ]);
     const newTargets = [
+      ...(group.presentation?.sections.map((s) => ({
+        kind: "section" as const,
+        id: s.id,
+      })) ?? []),
       ...group.placements.map(placementWriteTarget),
       ...group.insertedChapters.map((c) => ({
         kind: "chapter" as const,

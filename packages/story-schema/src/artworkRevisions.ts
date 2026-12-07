@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { presentationSectionSchema, storyDesignSchema } from "./composition.js";
 import { artworkSceneSchema, artworkTargetSchema } from "./artwork.js";
 import { artworkPlacementWriteSchema } from "./artworkChanges.js";
 import {
@@ -8,6 +9,10 @@ import {
 export const artworkRevisionValuesSchema = z
   .object({
     scenes: z.array(artworkSceneSchema).max(48),
+    sections: z.array(presentationSectionSchema).optional(),
+    design: storyDesignSchema.nullable().optional(),
+    presentationPresent: z.boolean().optional(),
+    affectedChapterIds: z.array(z.string()).optional(),
     placements: z.array(artworkPlacementWriteSchema).max(48),
     chapterText: z
       .array(z.object({ id: z.string(), narrative: z.string() }).strict())

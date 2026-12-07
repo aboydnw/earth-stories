@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { presentationChangeSchema } from "./compositionChanges.js";
 import {
   artworkSceneSchema,
   artworkSequenceSchema,
@@ -41,7 +42,8 @@ export const artworkChangeSchema = z
   .object({
     id,
     reason: z.string().trim().min(1).max(2000),
-    scenes: z.array(artworkSceneSchema).min(1).max(12),
+    scenes: z.array(artworkSceneSchema).max(12),
+    presentation: presentationChangeSchema.nullable().optional(),
     removeTargets: z.array(artworkTargetSchema).max(36),
     placements: z.array(artworkPlacementWriteSchema).max(36),
     insertedChapters: z
@@ -142,7 +144,13 @@ export function removeArtworkPlacement(
     project.visualSequences = project.visualSequences?.filter(
       (s) => s.id !== target.id,
     );
-  else
+  else if (target.kind === "section" && project.presentation)
+    project.presentation.sections = project.presentation.sections.filter(
+      (s) => s.id !== target.id,
+    );
+  else if (target.kind === "design" && project.presentation)
+    delete project.presentation.design;
+  else if (target.kind === "accent")
     project.visualAccents = project.visualAccents?.filter(
       (a) => a.id !== target.id,
     );

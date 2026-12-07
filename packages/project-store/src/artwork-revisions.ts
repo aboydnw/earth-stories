@@ -12,6 +12,9 @@ import {
 import { join, dirname, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
+  presentationChangedChapters,
+  contentForChapter,
+  reconcilePresentation,
   artworkRevisionSchema,
   artworkRevisionIdSchema,
   artworkTargetKey,
@@ -53,6 +56,7 @@ function placement(
     const sequence = project.visualSequences?.find((s) => s.id === target.id);
     return sequence ? { kind: "sequence", sequence } : undefined;
   }
+  if (target.kind !== "accent") return undefined;
   const accent = project.visualAccents?.find((a) => a.id === target.id);
   return accent ? { kind: "accent", accent } : undefined;
 }
@@ -62,12 +66,30 @@ type Selection = {
   textIds: string[];
   typeIds: string[];
   insertedIds: string[];
+  sectionIds: string[];
+  design: boolean;
+  composition: boolean;
+  chapterIds: string[];
 };
 function values(
   project: StoryProject,
   selection: Selection,
 ): ArtworkRevisionValues {
   return {
+    ...(selection.composition
+      ? {
+          sections: structuredClone(
+            project.presentation?.sections.filter((s) =>
+              selection.sectionIds.includes(s.id),
+            ) ?? [],
+          ),
+          presentationPresent: Boolean(project.presentation),
+          affectedChapterIds: selection.chapterIds,
+        }
+      : {}),
+    ...(selection.design
+      ? { design: structuredClone(project.presentation?.design ?? null) }
+      : {}),
     scenes: selection.sceneIds.flatMap((id) => {
       const scene = project.artworkScenes.find((s) => s.id === id);
       return scene ? [structuredClone(scene)] : [];
@@ -103,6 +125,16 @@ function selectors(revision: ArtworkRevision): Selection {
     ).values(),
   ];
   return {
+    sectionIds: [
+      ...new Set(
+        projections.flatMap((p) => p.sections?.map((s) => s.id) ?? []),
+      ),
+    ],
+    design: projections.some((p) => p.design !== undefined),
+    composition: projections.some((p) => p.sections !== undefined),
+    chapterIds: [
+      ...new Set(projections.flatMap((p) => p.affectedChapterIds ?? [])),
+    ],
     sceneIds: [
       ...new Set(projections.flatMap((p) => p.scenes.map((s) => s.id))),
     ],
@@ -130,6 +162,17 @@ export function createArtworkRevision(
   const targets = [
     ...new Map(
       [
+        ...(group.presentation?.sections.map((s) => ({
+          kind: "section" as const,
+          id: s.id,
+        })) ?? []),
+        ...(group.presentation?.removeSectionIds.map((id) => ({
+          kind: "section" as const,
+          id,
+        })) ?? []),
+        ...(group.presentation?.design !== undefined
+          ? [{ kind: "design" as const, id: "story" }]
+          : []),
         ...group.removeTargets,
         ...group.placements.map(placementWriteTarget),
         ...group.insertedChapters.map((i) => ({
@@ -154,6 +197,12 @@ export function createArtworkRevision(
   const selection: Selection = {
     sceneIds,
     targets,
+    sectionIds: targets.filter((t) => t.kind === "section").map((t) => t.id),
+    design: group.presentation?.design !== undefined,
+    composition: Boolean(group.presentation),
+    chapterIds: group.presentation
+      ? presentationChangedChapters(source, group.presentation)
+      : [],
     textIds: group.textEdits.map((e) => e.chapterId),
     typeIds: targets.filter((t) => t.kind === "chapter").map((t) => t.id),
     insertedIds: group.insertedChapters.map((c) => c.chapter.id),
@@ -164,7 +213,7 @@ export function createArtworkRevision(
     sourceDigest: hash(source),
     candidateDigest,
     status: "pending",
-    targets: group.removeTargets,
+    targets: group.presentation ? targets : group.removeTargets,
     before: values(source, selection),
     after: values(candidate, selection),
   });
@@ -188,14 +237,21 @@ export function prepareArtworkRestore(
     const oldPlacement = revision.before.placements.find(
       (p) => key(placementWriteTarget(p)) === key(target),
     );
+    const sectionSceneId = revision.before.sections?.find(
+      (s) => target.kind === "section" && s.id === target.id,
+    )?.sceneId;
     const sceneId =
-      oldPlacement?.kind === "chapter"
+      sectionSceneId ??
+      (oldPlacement?.kind === "chapter"
         ? oldPlacement.sceneId
         : oldPlacement?.kind === "sequence"
           ? oldPlacement.sequence.sceneId
-          : oldPlacement?.accent.sceneId;
+          : oldPlacement?.accent.sceneId);
     const previous = revision.before.scenes.find((s) => s.id === sceneId);
-    if (!previous) throw new Error("Previous artwork is unavailable.");
+    if (!previous)
+      throw new Error(
+        "This presentation has changed since the enhancement. Restoration would overwrite your edits; adjust it manually or use simple layout.",
+      );
     const base = `restored-${revision.id}`,
       ids = new Set(current.artworkScenes.map((s) => s.id));
     let id = base,
@@ -212,7 +268,7 @@ export function prepareArtworkRestore(
         "This artwork or its supporting text has changed. Add the previous scene as a copy to preserve those edits.",
     };
   }
-  const project = structuredClone(current);
+  let project = structuredClone(current);
   for (const target of selection.targets)
     removeArtworkPlacement(project, target);
   project.chapters = project.chapters.filter(
@@ -230,6 +286,40 @@ export function prepareArtworkRestore(
       throw new Error("A chapter needed for restoration is missing.");
     chapter.narrative = text.narrative;
   }
+  if (selection.composition) {
+    project.presentation ??= { version: 1, sections: [] };
+    project.presentation.sections = [
+      ...project.presentation.sections.filter(
+        (s) => !selection.sectionIds.includes(s.id),
+      ),
+      ...structuredClone(revision.before.sections ?? []),
+    ];
+    const order = project.chapters
+      .flatMap((c) =>
+        contentForChapter(
+          c,
+          project.contentBindings?.find((b) => b.chapterId === c.id),
+        ),
+      )
+      .map((b) => b.id);
+    project.presentation.sections.sort(
+      (a, b) =>
+        order.indexOf(a.steps[0]!.contentIds[0]!) -
+        order.indexOf(b.steps[0]!.contentIds[0]!),
+    );
+    if (selection.design) {
+      if (revision.before.design)
+        project.presentation.design = structuredClone(revision.before.design);
+      else delete project.presentation.design;
+    }
+    if (
+      !revision.before.presentationPresent &&
+      !project.presentation.sections.length &&
+      !project.presentation.design
+    )
+      delete project.presentation;
+  }
+  project = reconcilePresentation(current, project);
   // Retain newly unreferenced scenes and assets; later uses must never lose data.
   return { kind: "restore", project: parseStoryProject(project) };
 }
@@ -410,9 +500,19 @@ export async function listArtworkRevisions(
     result.push({
       id: revision.id,
       targets: revision.targets,
-      afterTargets: revision.after.placements.map(placementWriteTarget),
+      afterTargets: [
+        ...revision.after.placements.map(placementWriteTarget),
+        ...(revision.after.sections?.map((s) => ({
+          kind: "section" as const,
+          id: s.id,
+        })) ?? []),
+        ...(revision.after.design !== undefined
+          ? [{ kind: "design" as const, id: "story" }]
+          : []),
+      ],
       chapterIds: [
         ...new Set([
+          ...(revision.before.affectedChapterIds ?? []),
           ...revision.before.chapterTypes.map((c) => c.id),
           ...revision.after.chapterTypes.map((c) => c.id),
           ...revision.before.chapterText.map((c) => c.id),

@@ -331,3 +331,73 @@ it.each(["scene", "supporting text"])(
     ).rejects.toThrow(/committed/);
   },
 );
+it("persists and restores a presentation addition without reverting later text edits", async () => {
+  const { store, source } = await setup();
+  const section = {
+    id: "shared",
+    name: "Shared fjord",
+    layout: "overlay" as const,
+    sceneId: source.artworkScenes[0]!.id,
+    transition: "fade" as const,
+    mobileLayout: "stacked" as const,
+    steps: [
+      {
+        id: "one",
+        contentIds: ["opening:text", "opening:media"],
+        sceneProgress: 1,
+        mediaPlacement: "inline" as const,
+      },
+    ],
+  };
+  const candidate = {
+    ...source,
+    presentation: { version: 1 as const, sections: [section] },
+  };
+  const group: ArtworkChange = {
+    id: "compose",
+    reason: "Shared presentation",
+    scenes: [],
+    placements: [],
+    removeTargets: [],
+    insertedChapters: [],
+    textEdits: [],
+    presentation: { sections: [section], removeSectionIds: [] },
+  };
+  const revision = createArtworkRevision(
+    "c".repeat(32),
+    source,
+    candidate,
+    group,
+    "d".repeat(64),
+  );
+  await store.applyEnhancement(
+    source.id,
+    candidate,
+    source,
+    undefined,
+    [],
+    [revision],
+  );
+  const reopened = await store.read(source.id);
+  reopened.chapters[0]!.narrative = "Author revised this after enhancement.";
+  const restored = prepareArtworkRestore(
+    reopened,
+    { ...revision, status: "committed" },
+    { kind: "section", id: "shared" },
+  );
+  expect(restored.kind).toBe("restore");
+  if (restored.kind === "restore") {
+    expect(restored.project.presentation).toBeUndefined();
+    expect(restored.project.chapters[0]!.narrative).toBe(
+      reopened.chapters[0]!.narrative,
+    );
+  }
+  reopened.presentation!.sections[0]!.name = "Author changed presentation";
+  expect(() =>
+    prepareArtworkRestore(
+      reopened,
+      { ...revision, status: "committed" },
+      { kind: "section", id: "shared" },
+    ),
+  ).toThrow(/changed since/);
+});

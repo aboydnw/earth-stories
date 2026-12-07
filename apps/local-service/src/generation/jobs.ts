@@ -1016,7 +1016,7 @@ export class GenerationJobs {
             .filter(
               (g) =>
                 job.artworkChanges!.selectedIds.includes(g.id) &&
-                g.removeTargets.length,
+                (g.removeTargets.length || g.presentation),
             )
             .map((group) =>
               createArtworkRevision(

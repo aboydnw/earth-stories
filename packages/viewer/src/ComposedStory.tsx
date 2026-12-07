@@ -256,6 +256,7 @@ function ComposedSection({
   const frame = (progress: number) =>
     scene ? (
       <SceneCanvas
+        target={{ kind: "section", id: section.id }}
         scene={scene.scene}
         assets={assets}
         progress={progress}

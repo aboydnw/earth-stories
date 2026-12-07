@@ -280,7 +280,16 @@ export class BrowserArtworkReviewRenderer implements ArtworkReviewRenderer {
     const files = await this.bundle(),
       rendererDigest = await this.fingerprint(signal),
       manifest = compileProject(input.candidate.project),
-      placements = listArtworkPlacements(input.candidate.project);
+      placements = [
+        ...listArtworkPlacements(input.candidate.project),
+        {
+          target: { kind: "design" as const, id: "story" },
+          sceneId: "",
+          chapterIds: input.candidate.project.chapters.map((c) => c.id),
+          alt: "Story appearance",
+          caption: "",
+        },
+      ];
     const targets = [...input.targets].sort((a, b) => {
       const ap = placements.find(
           (p) => artworkTargetKey(p.target) === artworkTargetKey(a),
@@ -306,6 +315,7 @@ export class BrowserArtworkReviewRenderer implements ArtworkReviewRenderer {
       unavailable: [],
     };
     for (const target of targets) {
+      if (target.kind === "design") continue;
       const scene = resolveArtworkScene(input.candidate.project, target);
       receipt.sceneDigests[scene.id] = digestBytes(JSON.stringify(scene));
     }
@@ -437,7 +447,10 @@ export class BrowserArtworkReviewRenderer implements ArtworkReviewRenderer {
           const p = placements.find(
               (p) => artworkTargetKey(p.target) === artworkTargetKey(target),
             )!,
-            scene = resolveArtworkScene(input.candidate.project, target);
+            scene =
+              target.kind === "design"
+                ? null
+                : resolveArtworkScene(input.candidate.project, target);
           const frames: { bytes: Buffer; label: string }[] = [];
           for (const progress of input.overview
             ? [null]
@@ -470,7 +483,7 @@ export class BrowserArtworkReviewRenderer implements ArtworkReviewRenderer {
                   target,
                   view,
                   "still",
-                  [scene.staticProgress],
+                  [scene?.staticProgress ?? 1],
                 );
             } else frames.push({ bytes, label });
           }

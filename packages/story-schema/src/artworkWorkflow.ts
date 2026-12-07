@@ -37,7 +37,7 @@ export const storyTreatmentSchema = z
       })
       .strict()
       .nullable(),
-    intents: z.array(sceneIntentSchema).min(1).max(12),
+    intents: z.array(sceneIntentSchema).max(12),
     groups: z
       .array(artworkChangeSchema.omit({ scenes: true }))
       .min(1)

@@ -359,6 +359,9 @@ export async function runArtworkWorkflow(
       }
       const group = t.groups.find((g) => g.id === intent.changeId)!,
         targets = [
+          ...(group.presentation?.sections
+            .filter((s) => s.sceneId === intent.sceneId)
+            .map((s) => ({ kind: "section" as const, id: s.id })) ?? []),
           ...group.placements
             .filter(
               (p) =>
@@ -465,13 +468,19 @@ export async function runArtworkWorkflow(
     await stage("assembling");
     ({ candidate, changes } = assemble(false));
     validateArtworkDeliverables(changes.groups, input.brief, input.assets);
-    const targets = changes.groups.flatMap((g) => [
-      ...g.placements.map(placementWriteTarget),
-      ...g.insertedChapters.map((c) => ({
-        kind: "chapter" as const,
-        id: c.chapter.id,
-      })),
-    ]);
+    const targets: import("@earth-stories/story-schema").ArtworkTarget[] =
+      changes.groups.flatMap((g) => [
+        ...(g.presentation?.sections
+          .filter((s) => s.sceneId)
+          .map((s) => ({ kind: "section" as const, id: s.id })) ?? []),
+        ...g.placements.map(placementWriteTarget),
+        ...g.insertedChapters.map((c) => ({
+          kind: "chapter" as const,
+          id: c.chapter.id,
+        })),
+      ]);
+    if (!targets.length && changes.groups.some((g) => g.presentation))
+      targets.push({ kind: "design", id: "story" });
     try {
       await stage("rendering");
       const receipt = await deps.renderer.render(

@@ -179,7 +179,7 @@ expect(lastProject.chapters).toEqual(original.chapters);
 
 **Interfaces:** Optional presentation changes belong to independent artwork change groups; `applyPresentationChange(source, change, scope)` checks chapter scope and protected content before application. Recovery records include before/after presentation and design values.
 
-- [ ] Test protected text/order/data, rejecting partial-scope global design, independent group selection, conflicts between shared sections, save/reopen/recovery after unrelated edits, and explicit review descriptions.
+- [x] Test protected text/order/data, rejecting partial-scope global design, independent group selection, conflicts between shared sections, save/reopen/recovery after unrelated edits, and explicit review descriptions.
 
 ```ts
 expect(() =>
@@ -189,10 +189,10 @@ expect(candidate.chapters).toEqual(source.chapters);
 expect(restored.presentation).toEqual(source.presentation);
 ```
 
-- [ ] Run affected tests and confirm failures.
-- [ ] Extend director output with optional presentation/design changes and expose stable content IDs in context. Keep geometry in the builder. Apply validated sections only after referenced scenes exist. Show design/layout changes in review; no silent global changes. Include composed whole-page frames in actual visual review.
-- [ ] Extend recovery snapshot/conflict matching to presentation values; guard overlapping groups and selection/replay. Reset/copy behavior must not lose independently edited content.
-- [ ] Run generation, scope, selection, recovery and review UI tests. Commit `feat: let enhancement compose existing content with reviewable design changes`.
+- [x] Run affected tests and confirm failures.
+- [x] Extend director output with optional presentation/design changes and expose stable content IDs in context. Keep geometry in the builder. Apply validated sections only after referenced scenes exist. Show design/layout changes in review; no silent global changes. Include composed whole-page frames in actual visual review.
+- [x] Extend recovery snapshot/conflict matching to presentation values; guard overlapping groups and selection/replay. Reset/copy behavior must not lose independently edited content.
+- [x] Run generation, scope, selection, recovery and review UI tests. Commit `feat: let enhancement compose existing content with reviewable design changes`.
 
 ## Task 6: References, derivatives and raster scene states
 
@@ -230,3 +230,5 @@ Task 1 owns the normalized schema and lossless migration. Task 2 owns referentia
 Execution evidence: Tasks 1–2 passed 125 schema/store tests and repository typecheck. The full-suite server permission restriction was resolved; a concurrent build encountered an intentionally failing in-progress test and will be rerun after implementation.
 
 Tasks 3–4 evidence: 410 publisher/viewer/schema tests passed; build and publication fixture build passed. Six focused editor tests, UI contracts and typecheck passed. Full browser inspection remains in Task 7.
+
+Task 5 evidence: 48 scoped proposal, workflow, recovery, review and editor tests passed; repository typecheck passed. Shared sections are editable artwork targets and appear in actual viewer capture.

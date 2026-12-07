@@ -70,7 +70,7 @@ export function directorRequest(brief: StoryBrief, c: ArtworkContext) {
   return request(
     "director",
     storyTreatmentSchema,
-    `${enhancementArtDirection} ${wholeStoryDirection} Plan named scene intents and independent change groups without geometry. Every sceneId must be new. Groups refer to those assigned sceneIds; no placements outside scope and no removal except exact authorized replacement targets. Preserve existing prose and metadata; prefer no text edits. Explain every scoped narrative chapter once. For existing stories newStory is null. For new stories supply fixed narrative prose chapters once; groups add artwork to those chapters. No quota of placement types. Supplied whole images remain one editable object; prepared layers can move separately. Honor requested outputs.`,
+    `${enhancementArtDirection} ${wholeStoryDirection} Plan named scene intents and independent change groups without geometry. Every sceneId must be new. Groups refer to those assigned sceneIds; no placements outside scope and no removal except exact authorized replacement targets. Preserve existing prose and metadata; prefer no text edits. Explain every scoped narrative chapter once. For existing stories newStory is null. For new stories supply fixed narrative prose chapters once; groups add artwork to those chapters. No quota of placement types. Use optional presentation changes to connect consecutive content IDs across chapter boundaries with shared scenes, progress and foreground media. Story-wide design may change only when all chapters are selected; preserve authored content and reading order. Prefer coherent shared presentation over adding illustration chapters. Existing sections can only be replaced when selected for replacement. Use null presentation when no presentation change helps. Supplied whole images remain one editable object; prepared layers can move separately. Honor requested outputs.`,
     { brief: b, context: { ...c, references: references(c) } },
     c.references.flatMap((r) => (r.image ? [r.image] : [])),
   );
@@ -200,9 +200,14 @@ export function assertTreatmentScope(t: StoryTreatment, c: ArtworkContext) {
     )
       throw Error("Intent exceeds assigned scope or sources.");
   for (const g of t.groups) {
-    if (!t.intents.some((i) => i.changeId === g.id))
+    if (!t.intents.some((i) => i.changeId === g.id) && !g.presentation)
       throw Error("Every change needs an assigned scene.");
     for (const p of [
+      ...(g.presentation?.sections.flatMap((s) =>
+        s.sceneId && !c.project?.artworkScenes.some((a) => a.id === s.sceneId)
+          ? [s.sceneId]
+          : [],
+      ) ?? []),
       ...g.placements.map((p) =>
         p.kind === "chapter"
           ? p.sceneId

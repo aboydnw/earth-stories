@@ -29,7 +29,7 @@ export function repairArtworkSelection(
   current: ArtworkSelection | null,
 ): ArtworkSelection | null {
   const placements = listArtworkPlacements(project).filter((p) =>
-    p.chapterIds.includes(chapterId),
+    Boolean(p.sceneId) && p.chapterIds.includes(chapterId),
   );
   const kept = placements.find(
     (p) =>

@@ -79,7 +79,7 @@ export function ArtworkInspector({
   onRecovery?: (project: StoryProject) => void;
 }) {
   const scene = resolveArtworkScene(project, selection.target);
-  const placements = listArtworkPlacements(project);
+  const placements = listArtworkPlacements(project).filter((p) => p.sceneId);
   const related = placements.filter(
     (p) => !chapterId || p.chapterIds.includes(chapterId),
   );
@@ -162,11 +162,13 @@ export function ArtworkInspector({
               value={JSON.stringify(p.target)}
             >
               {resolveArtworkScene(project, p.target).name} ·{" "}
-              {p.target.kind === "sequence"
-                ? "Continuous scene"
-                : p.target.kind === "accent"
-                  ? "Companion artwork"
-                  : "Chapter illustration"}
+              {p.target.kind === "section"
+                ? "Shared presentation"
+                : p.target.kind === "sequence"
+                  ? "Continuous scene"
+                  : p.target.kind === "accent"
+                    ? "Companion artwork"
+                    : "Chapter illustration"}
             </option>
           ))}
         </SelectInput>

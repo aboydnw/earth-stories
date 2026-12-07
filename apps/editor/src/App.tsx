@@ -408,6 +408,7 @@ export function App() {
     setSaveState("saved");
   }
   function changeProject(update: (current: StoryProject) => StoryProject) {
+    setError(null);
     setProject((current) => {
       if (!current) return current;
       let next = update(current);
@@ -434,7 +435,6 @@ export function App() {
       return next;
     });
     setSaveState("changed");
-    setError(null);
   }
 
   function applyArtworkResult(result: EditResult, gestureId?: string) {

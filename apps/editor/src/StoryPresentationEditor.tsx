@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ArtworkRecovery } from "./ArtworkRecovery";
 import {
   contentForChapter,
   parseStoryProject,
@@ -160,6 +161,19 @@ export function StoryPresentationEditor({
       </ActionButton>
       {advanced ? (
         <div>
+          <ArtworkRecovery
+            project={project}
+            target={{ kind: "design", id: "story" }}
+            onChange={commit}
+          />
+          {p.sections.map((s) => (
+            <ArtworkRecovery
+              key={s.id}
+              project={project}
+              target={{ kind: "section", id: s.id }}
+              onChange={commit}
+            />
+          ))}
           <p>
             Connect chapters with a shared visual. Your chapter text and data
             stay in their normal editors.
