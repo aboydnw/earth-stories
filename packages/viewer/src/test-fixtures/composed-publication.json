@@ -1,0 +1,304 @@
+{
+  "schema": "earth-stories/publication/v4",
+  "build": {
+    "id": "920b693ed508688e",
+    "projectId": "story-artwork",
+    "projectDigest": "920b693ed508688e67333a10f7a7c5db404c039df403d13c21cac20441646c43",
+    "runtimeVersion": "0.1.0",
+    "dependencyDigests": []
+  },
+  "metadata": {
+    "title": "Fjord",
+    "description": "Synthetic illustration test",
+    "author": null
+  },
+  "assets": [
+    {
+      "id": "original",
+      "label": "Original illustration",
+      "kind": "image",
+      "delivery": "included",
+      "href": "assets/original.png",
+      "attribution": null,
+      "provenance": {
+        "publisher": null,
+        "sourceUrl": null,
+        "licenseName": null,
+        "licenseUrl": null,
+        "dataUpdatedAt": null,
+        "accessedAt": null,
+        "staleAfterDays": null,
+        "temporalCoverage": null,
+        "spatialCoverage": null,
+        "transformations": []
+      },
+      "sizeBytes": null,
+      "tileType": null,
+      "presentation": {
+        "opacity": 0.85,
+        "color": "#cf3f02",
+        "strokeColor": "#443f3f",
+        "radius": 6,
+        "sourceLayer": null,
+        "rasterBand": 1,
+        "rescale": null,
+        "colormap": "viridis",
+        "colormapReversed": false,
+        "legendTitle": "",
+        "legendVisible": true,
+        "symbolProperty": null,
+        "categoryColors": {},
+        "filterProperty": null,
+        "filterValue": null
+      },
+      "zarr": null,
+      "cog": null,
+      "trajectory": null,
+      "copc": null
+    },
+    {
+      "id": "measurements",
+      "label": "Measurements",
+      "kind": "csv",
+      "delivery": "included",
+      "href": "assets/measurements.csv",
+      "attribution": "Test survey",
+      "provenance": {
+        "publisher": null,
+        "sourceUrl": null,
+        "licenseName": null,
+        "licenseUrl": null,
+        "dataUpdatedAt": null,
+        "accessedAt": null,
+        "staleAfterDays": null,
+        "temporalCoverage": null,
+        "spatialCoverage": null,
+        "transformations": []
+      },
+      "sizeBytes": null,
+      "tileType": null,
+      "presentation": {
+        "opacity": 0.85,
+        "color": "#cf3f02",
+        "strokeColor": "#443f3f",
+        "radius": 6,
+        "sourceLayer": null,
+        "rasterBand": 1,
+        "rescale": null,
+        "colormap": "viridis",
+        "colormapReversed": false,
+        "legendTitle": "",
+        "legendVisible": true,
+        "symbolProperty": null,
+        "categoryColors": {},
+        "filterProperty": null,
+        "filterValue": null
+      },
+      "zarr": null,
+      "cog": null,
+      "trajectory": null,
+      "copc": null
+    }
+  ],
+  "chapters": [
+    {
+      "id": "opening",
+      "title": "At the ice",
+      "narrative": "The glacier retreated.\n\nHere is the evidence.",
+      "type": "illustrated",
+      "alt": "Old line drawing",
+      "caption": "",
+      "scene": {
+        "width": 1000,
+        "height": 600,
+        "staticProgress": 1,
+        "motionStrength": 1,
+        "scrollLength": 2,
+        "layers": [
+          {
+            "id": "old-shape",
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1,
+            "opacity": 1,
+            "keyframes": [],
+            "kind": "path",
+            "pathData": "M 0 0 L 1 0 L 1 1 Z",
+            "fillRole": "accent",
+            "strokeRole": null,
+            "strokeWidth": 0.005
+          }
+        ]
+      }
+    },
+    {
+      "id": "facts",
+      "title": "Measured retreat",
+      "narrative": "Recorded values.",
+      "type": "prose"
+    }
+  ],
+  "externalDependencies": [
+    {
+      "resourceId": "neutral",
+      "href": "https://example.com/style.json",
+      "requirements": ["network", "cors"]
+    }
+  ],
+  "hostingRequirements": ["static-http"],
+  "continuations": [],
+  "publication": {
+    "profile": "connected",
+    "theme": "cng"
+  },
+  "basemap": {
+    "delivery": "connected",
+    "id": "neutral",
+    "label": "Neutral",
+    "styleUrl": "https://example.com/style.json",
+    "attribution": null
+  },
+  "connectivity": {
+    "requested": "connected",
+    "state": "pending"
+  },
+  "dependencies": [
+    {
+      "id": "basemap:neutral:style",
+      "owner": {
+        "type": "basemap",
+        "id": "neutral"
+      },
+      "locator": "https://example.com/style.json",
+      "estimatedBytes": null,
+      "delivery": "connected",
+      "materialization": "none",
+      "requirements": ["network", "cors"]
+    },
+    {
+      "id": "source:original:data",
+      "owner": {
+        "type": "source",
+        "id": "original"
+      },
+      "locator": "assets/original.png",
+      "estimatedBytes": null,
+      "delivery": "unsupported",
+      "materialization": "none",
+      "requirements": [],
+      "reason": "Included bytes have not been materialized and verified with a SHA-256 digest."
+    },
+    {
+      "id": "source:measurements:data",
+      "owner": {
+        "type": "source",
+        "id": "measurements"
+      },
+      "locator": "assets/measurements.csv",
+      "estimatedBytes": null,
+      "delivery": "unsupported",
+      "materialization": "none",
+      "requirements": [],
+      "reason": "Included bytes have not been materialized and verified with a SHA-256 digest."
+    }
+  ],
+  "projectionDefinitions": [],
+  "runtimeAssets": [],
+  "visualSequences": [],
+  "presentation": {
+    "version": 1,
+    "design": {
+      "font": "serif",
+      "density": "spacious",
+      "surface": "paper",
+      "panel": "soft",
+      "textWidth": 58
+    },
+    "sections": [
+      {
+        "id": "fjord",
+        "name": "Fjord retreat",
+        "layout": "overlay",
+        "sceneId": "legacy-sequence-0",
+        "transition": "fade",
+        "mobileLayout": "stacked",
+        "steps": [
+          {
+            "id": "early",
+            "contentIds": ["opening:text"],
+            "sceneProgress": 0,
+            "mediaPlacement": "inline"
+          },
+          {
+            "id": "later",
+            "contentIds": ["evidence-intro", "opening:media"],
+            "sceneProgress": 0.5,
+            "mediaPlacement": "inline"
+          },
+          {
+            "id": "evidence",
+            "contentIds": ["facts:text"],
+            "sceneProgress": 1,
+            "mediaPlacement": "stage"
+          }
+        ]
+      }
+    ],
+    "content": [
+      {
+        "id": "opening:text",
+        "chapterId": "opening",
+        "kind": "text",
+        "start": 0,
+        "end": 23
+      },
+      {
+        "id": "evidence-intro",
+        "chapterId": "opening",
+        "kind": "text",
+        "start": 23,
+        "end": 45
+      },
+      {
+        "id": "opening:media",
+        "chapterId": "opening",
+        "kind": "media"
+      },
+      {
+        "id": "facts:text",
+        "chapterId": "facts",
+        "kind": "text",
+        "start": 0,
+        "end": 16
+      }
+    ],
+    "scenes": [
+      {
+        "id": "legacy-sequence-0",
+        "name": "Supplied fjord",
+        "scene": {
+          "width": 1000,
+          "height": 600,
+          "staticProgress": 1,
+          "motionStrength": 1,
+          "scrollLength": 2,
+          "layers": [
+            {
+              "id": "original-image",
+              "x": 0,
+              "y": 0,
+              "width": 1,
+              "height": 1,
+              "opacity": 1,
+              "keyframes": [],
+              "kind": "image",
+              "alt": "Fjord",
+              "assetId": "original"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -102,7 +102,9 @@ export function PublicationChapterRenderer({
   cameraOverride,
   illustratedScene = false,
   visualAccent,
+  mediaOnly = false,
 }: {
+  mediaOnly?: boolean;
   chapter: PublicationChapter;
   visualAccent?: VisualAccent;
   index?: number;
@@ -139,27 +141,29 @@ export function PublicationChapterRenderer({
   return (
     <section
       className={`story-chapter story-chapter--${chapter.type}${focused ? " story-chapter--focused" : ""}${visualAccent ? " story-chapter--has-accent" : ""}`}
-      id={chapter.id}
+      id={mediaOnly ? undefined : chapter.id}
       data-chapter-id={chapter.id}
     >
-      {!focused ? (
+      {!focused && !mediaOnly ? (
         <p className="story-folio">{String(index + 1).padStart(2, "0")}</p>
       ) : null}
-      <div
-        className="story-copy"
-        key={composition === "atlas" ? chapter.id : undefined}
-      >
-        <ChapterVisualContent
-          assets={assets}
-          accent={visualAccent}
-          snapshotMode={snapshotMode || focused}
+      {!mediaOnly ? (
+        <div
+          className="story-copy"
+          key={composition === "atlas" ? chapter.id : undefined}
         >
-          <h2 tabIndex={composition === "atlas" ? -1 : undefined}>
-            {chapter.title}
-          </h2>
-          <ReactMarkdown>{chapter.narrative}</ReactMarkdown>
-        </ChapterVisualContent>
-      </div>
+          <ChapterVisualContent
+            assets={assets}
+            accent={visualAccent}
+            snapshotMode={snapshotMode || focused}
+          >
+            <h2 tabIndex={composition === "atlas" ? -1 : undefined}>
+              {chapter.title}
+            </h2>
+            <ReactMarkdown>{chapter.narrative}</ReactMarkdown>
+          </ChapterVisualContent>
+        </div>
+      ) : null}
       {chapter.type === "illustrated" ? (
         <IllustratedChapter
           chapter={chapter}

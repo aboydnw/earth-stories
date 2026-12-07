@@ -1,3 +1,4 @@
+import { compilePresentation } from "./composition.js";
 import { resolveProjectArtwork } from "./artworkResolution.js";
 import type {
   PublicationAsset,
@@ -548,7 +549,10 @@ export function compileProject(
     throw new Error("The neutral offline basemap has undeclared resources");
 
   return publicationManifestSchema.parse({
-    schema: "earth-stories/publication/v3",
+    schema: authored.presentation
+      ? "earth-stories/publication/v4"
+      : "earth-stories/publication/v3",
+    presentation: compilePresentation(authored, compileScene),
     build: {
       id: buildId,
       projectId: project.id,

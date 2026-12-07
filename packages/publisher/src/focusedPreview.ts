@@ -1,3 +1,7 @@
+import {
+  contentForChapter,
+  renderArtworkScene,
+} from "@earth-stories/story-schema";
 import { parseStoryProject } from "@earth-stories/story-schema";
 import type {
   PublicationManifest,
@@ -32,11 +36,34 @@ export function compileFocusedChapter(
       message: "The selected chapter is no longer available.",
     };
 
+  const section = project.presentation?.sections.find((s) =>
+    s.steps.some((step) =>
+      step.contentIds.some((id) =>
+        contentForChapter(
+          chapter,
+          project.contentBindings?.find((b) => b.chapterId === chapterId),
+        ).some((b) => b.id === id),
+      ),
+    ),
+  );
+  const sectionContent = new Set(
+    section?.steps.flatMap((s) => s.contentIds) ?? [],
+  );
+  const sectionChapters = project.chapters
+    .filter((c) =>
+      contentForChapter(
+        c,
+        project.contentBindings?.find((b) => b.chapterId === c.id),
+      ).some((b) => sectionContent.has(b.id)),
+    )
+    .map((c) => c.id);
   const sequence = project.visualSequences?.find((s) =>
     s.steps.some((step) => step.chapterId === chapterId),
   );
   const chapterIds = new Set(
-    sequence?.steps.map((step) => step.chapterId) ?? [chapterId],
+    section
+      ? sectionChapters
+      : (sequence?.steps.map((step) => step.chapterId) ?? [chapterId]),
   );
   const chapters = project.chapters.filter((item) => chapterIds.has(item.id));
   const sourceIds = new Set(
@@ -44,6 +71,9 @@ export function compileFocusedChapter(
   );
   const resolved = resolveProjectArtwork(project);
   const scenes = [
+    ...project.artworkScenes
+      .filter((s) => s.id === section?.sceneId)
+      .map(renderArtworkScene),
     ...(sequence
       ? [resolved.visualSequences!.find((s) => s.id === sequence.id)!.scene]
       : []),
@@ -56,6 +86,12 @@ export function compileFocusedChapter(
       if (layer.kind === "image") sourceIds.add(layer.sourceId);
   const focusedProject: StoryProject = {
     ...project,
+    presentation: project.presentation
+      ? { ...project.presentation, sections: section ? [section] : [] }
+      : undefined,
+    contentBindings: project.contentBindings?.filter((b) =>
+      chapterIds.has(b.chapterId),
+    ),
     chapters: structuredClone(chapters),
     artworkScenes: project.artworkScenes.filter(
       (scene) =>
@@ -63,6 +99,7 @@ export function compileFocusedChapter(
           (c) => c.type === "illustrated" && c.sceneId === scene.id,
         ) ||
         sequence?.sceneId === scene.id ||
+        section?.sceneId === scene.id ||
         project.visualAccents?.some(
           (a) => chapterIds.has(a.chapterId) && a.sceneId === scene.id,
         ),

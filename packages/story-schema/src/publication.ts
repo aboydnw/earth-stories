@@ -1,3 +1,4 @@
+import { publicationPresentationSchema } from "./publicationComposition.js";
 import {
   publicationVisualAccentsSchema,
   validateVisualAccents,
@@ -469,6 +470,83 @@ export const publicationManifestV3Schema = publicationManifestV2BaseSchema
           });
   });
 
+/** V4 adds resolved presentation while retaining all earlier publication policy. */
+export const publicationManifestV4Schema = z
+  .object({
+    ...publicationManifestV3Schema.shape,
+    schema: z.enum([
+      "earth-stories/publication/v3",
+      "earth-stories/publication/v4",
+    ]),
+    presentation: publicationPresentationSchema.optional(),
+  })
+  .superRefine((manifest, ctx) => {
+    const { presentation, ...legacy } = manifest;
+    const old = publicationManifestV3Schema.safeParse({
+      ...legacy,
+      schema: "earth-stories/publication/v3",
+    });
+    if (!old.success)
+      for (const issue of old.error.issues) ctx.addIssue({ ...issue });
+    const p = manifest.presentation;
+    if (!p) return;
+    if (manifest.schema !== "earth-stories/publication/v4")
+      ctx.addIssue({
+        code: "custom",
+        message: "Composed presentation requires publication v4",
+      });
+    const chapters = new Map(manifest.chapters.map((c) => [c.id, c]));
+    const blocks = new Map(p.content.map((c) => [c.id, c]));
+    const scenes = new Map(p.scenes.map((s) => [s.id, s]));
+    if (blocks.size !== p.content.length || scenes.size !== p.scenes.length)
+      ctx.addIssue({
+        code: "custom",
+        message: "Presentation identities must be unique",
+      });
+    const used = new Set<string>();
+    let previous = -1;
+    for (const section of p.sections) {
+      if (section.sceneId && !scenes.has(section.sceneId))
+        ctx.addIssue({ code: "custom", message: "Missing presentation scene" });
+      for (const step of section.steps)
+        for (const id of step.contentIds) {
+          const index = p.content.findIndex((c) => c.id === id);
+          if (index < 0 || used.has(id) || index <= previous)
+            ctx.addIssue({
+              code: "custom",
+              message: "Presentation content must exist once in reading order",
+            });
+          previous = index;
+          used.add(id);
+        }
+    }
+    for (const block of p.content) {
+      const chapter = chapters.get(block.chapterId);
+      if (
+        !chapter ||
+        (block.kind === "text" &&
+          (block.end < block.start || block.end > chapter.narrative.length)) ||
+        (block.kind === "media" && chapter.type === "prose")
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: "Invalid presentation content reference",
+        });
+    }
+    for (const { scene } of p.scenes)
+      for (const layer of scene.layers)
+        if (
+          layer.kind === "image" &&
+          !manifest.assets.some(
+            (a) => a.id === layer.assetId && a.kind === "image",
+          )
+        )
+          ctx.addIssue({
+            code: "custom",
+            message: "Presentation image asset is missing",
+          });
+  });
+
 function migratePublicationManifestV1(value: unknown): unknown {
   const parsed = publicationManifestV1Schema.safeParse(value);
   if (!parsed.success) return value;
@@ -535,7 +613,7 @@ export const publicationManifestSchema = z.preprocess((value) => {
     migrated = { ...parsed.data, schema: "earth-stories/publication/v3" };
   }
   return migrated;
-}, publicationManifestV3Schema);
+}, publicationManifestV4Schema);
 
 export function parsePublicationManifest(value: unknown): PublicationManifest {
   return publicationManifestSchema.parse(value);
@@ -556,6 +634,6 @@ export type PublicationConnectivity = z.infer<
   typeof publicationConnectivitySchema
 >;
 export type PublicationManifestV1 = z.infer<typeof publicationManifestV1Schema>;
-export type PublicationManifest = z.infer<typeof publicationManifestV3Schema>;
+export type PublicationManifest = z.infer<typeof publicationManifestV4Schema>;
 export type PublicationContinuation =
   PublicationManifest["continuations"][number];

@@ -1,3 +1,7 @@
+import {
+  contentForChapter,
+  renderArtworkScene,
+} from "@earth-stories/story-schema";
 import { resolveProjectArtwork } from "./artworkResolution.js";
 import { staticScene } from "./staticScene.js";
 import { readFile } from "node:fs/promises";
@@ -213,7 +217,8 @@ export async function buildArchivalHtml({
   mapSnapshots = {},
   exportedAt = new Date().toISOString(),
 }: ArchivalOptions): Promise<string> {
-  const project = resolveProjectArtwork(parseStoryProject(authored));
+  const authoring = parseStoryProject(authored);
+  const project = resolveProjectArtwork(authoring);
   const sources = new Map(project.sources.map((source) => [source.id, source]));
   const assets = new Map(manifest.assets.map((asset) => [asset.id, asset]));
   const chapterProvenance = (ids: Array<string | null | undefined>) =>
@@ -245,7 +250,44 @@ export async function buildArchivalHtml({
     const accentFigure = accent
       ? `<figure><img src="data:image/svg+xml;base64,${Buffer.from(staticScene(accent.scene, accent.alt, await sceneImages(accent.scene), project.publication.palette, project.publication.theme, accent.scene.staticProgress)).toString("base64")}" alt="${escapeHtml(accent.alt)}"></figure>`
       : "";
-    const narrative = `${accent?.placement === "leading" ? accentFigure : ""}<div class="narrative">${prose(chapter.narrative)}</div>${accent?.placement !== "leading" ? accentFigure : ""}`;
+    let narrative = `${accent?.placement === "leading" ? accentFigure : ""}<div class="narrative">${prose(chapter.narrative)}</div>${accent?.placement !== "leading" ? accentFigure : ""}`;
+    if (authoring.presentation) {
+      const original = authoring.chapters.find((c) => c.id === chapter.id)!;
+      const content = contentForChapter(
+        original,
+        authoring.contentBindings?.find((b) => b.chapterId === chapter.id),
+      );
+      const chunks: string[] = [];
+      for (const block of content) {
+        const section = authoring.presentation.sections.find((s) =>
+          s.steps.some((step) => step.contentIds[0] === block.id),
+        );
+        const step = section?.steps.find(
+          (step) => step.contentIds[0] === block.id,
+        );
+        const scene = authoring.artworkScenes.find(
+          (s) => s.id === section?.sceneId,
+        );
+        if (scene && step) {
+          const resolved = renderArtworkScene(scene);
+          const svg = staticScene(
+            resolved,
+            scene.name,
+            await sceneImages(resolved),
+            authoring.presentation.design?.palette ??
+              project.publication.palette,
+            project.publication.theme,
+            step.sceneProgress,
+          );
+          chunks.push(
+            `<figure><img src="data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}" alt="${escapeHtml(scene.name)}"></figure>`,
+          );
+        }
+        if (block.kind === "text")
+          chunks.push(`<div class="narrative">${prose(block.markdown)}</div>`);
+      }
+      narrative = `${accent?.placement === "leading" ? accentFigure : ""}${chunks.join("")}${accent?.placement !== "leading" ? accentFigure : ""}`;
+    }
     const sequence = project.visualSequences?.find((s) =>
       s.steps.some((step) => step.chapterId === chapter.id),
     );

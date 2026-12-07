@@ -1,0 +1,146 @@
+.story-composition {
+  color: var(--story-ink);
+  background: var(--story-canvas);
+  --composition-gap: 3rem;
+}
+.composition-font-serif {
+  font-family: Georgia, "Times New Roman", serif;
+}
+.composition-font-system {
+  font-family: system-ui, sans-serif;
+}
+.composition-density-compact {
+  --composition-gap: 1.5rem;
+}
+.composition-density-spacious {
+  --composition-gap: 5rem;
+}
+.composition-surface-paper {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgb(110 90 60 / 3%) 4px
+  );
+}
+.composition-section {
+  position: relative;
+  isolation: isolate;
+}
+.composition-stage {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  margin-bottom: -100dvh;
+  overflow: hidden;
+}
+.composition-background {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.composition-scene {
+  display: block;
+  width: 100%;
+  max-height: 100dvh;
+}
+.composition-background .composition-scene {
+  height: 100%;
+}
+.composition-stage-media {
+  position: absolute;
+  inset: 5vh 5vw 5vh 48%;
+  overflow: auto;
+  background: var(--story-paper);
+  border-radius: 0.4rem;
+}
+.composition-stage-media .story-chapter {
+  margin: 0;
+  padding: 1rem;
+}
+.composition-stage-media .story-chart,
+.composition-stage-media .story-map {
+  min-height: 65vh;
+}
+.composition-steps {
+  position: relative;
+  pointer-events: none;
+}
+.composition-step {
+  min-height: 85dvh;
+  padding: var(--composition-gap) 5vw;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+}
+.composition-step > * {
+  pointer-events: auto;
+}
+.composition-copy {
+  width: min(100%, var(--composition-text-width, 62ch));
+  padding: 1.5rem;
+  background: var(--story-paper);
+  line-height: 1.75;
+  box-sizing: border-box;
+}
+.composition-copy h2 {
+  margin-top: 0;
+}
+.composition-panel-soft .composition-copy {
+  background: color-mix(in srgb, var(--story-paper) 94%, transparent);
+}
+.composition-panel-none .composition-copy {
+  background: transparent;
+}
+.composition-layout-overlay[data-composition-mode="motion"] .composition-copy {
+  max-width: 38%;
+}
+.composition-layout-side-by-side[data-composition-mode="motion"]
+  .composition-background {
+  left: 46%;
+}
+.composition-layout-side-by-side[data-composition-mode="motion"]
+  .composition-copy {
+  max-width: 40%;
+}
+.composition-motion {
+  position: relative;
+  z-index: 2;
+  margin: 1rem;
+  padding: 0.65rem 1rem;
+  background: var(--story-paper);
+  color: var(--story-ink);
+  border: 1px solid currentColor;
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+.composition-section[data-composition-mode="static"] .composition-step {
+  min-height: 0;
+}
+.composition-section[data-composition-mode="static"] .composition-copy {
+  margin-inline: auto;
+}
+.composition-section[data-composition-mode="static"] .composition-scene {
+  max-height: 65vh;
+}
+.composition-section .story-chapter {
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 760px) {
+  .composition-copy {
+    max-width: 100% !important;
+  }
+  .composition-step {
+    padding: 1rem;
+  }
+  .composition-stage-media {
+    inset: 2vh 2vw 50%;
+  }
+}
+@media print, (prefers-reduced-motion: reduce) {
+  .composition-step {
+    min-height: 0;
+  }
+}

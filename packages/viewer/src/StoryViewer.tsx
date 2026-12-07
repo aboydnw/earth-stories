@@ -1,3 +1,4 @@
+import { ComposedStory } from "./ComposedStory.js";
 import { VisualSequence } from "./VisualSequence.js";
 import { readerPaletteStyle } from "./readerPalette.js";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -73,7 +74,10 @@ export function StoryViewer({
     };
   }, [embed]);
 
-  if ((theme ?? manifest.publication.theme) === "atlas") {
+  if (
+    (theme ?? manifest.publication.theme) === "atlas" &&
+    !manifest.presentation
+  ) {
     return (
       <AtlasStoryViewer
         manifest={manifest}
@@ -86,7 +90,18 @@ export function StoryViewer({
 
   return (
     <main
-      style={readerPaletteStyle(manifest.publication.palette)}
+      style={{
+        ...readerPaletteStyle(manifest.publication.palette),
+        ...readerPaletteStyle(manifest.presentation?.design?.palette),
+        ...(manifest.presentation?.design
+          ? {
+              fontFamily:
+                manifest.presentation.design.font === "system"
+                  ? "system-ui, sans-serif"
+                  : "Georgia, serif",
+            }
+          : {}),
+      }}
       className={`story-publication story-publication--${theme ?? manifest.publication.theme}${embed ? " story-publication--embed" : ""}`}
     >
       {!embed ? (
@@ -106,41 +121,34 @@ export function StoryViewer({
         </header>
       ) : null}
 
-      <article className="story-chapters">
-        {chapterBlocks.map((block) => {
-          if (block.type === "visual")
-            return (
-              <VisualSequence
-                assets={assets}
-                key={block.sequence.id}
-                sequence={block.sequence}
-                chapters={block.chapters}
-                snapshotMode={snapshotMode}
-              />
-            );
-          if (block.type === "scrolly") {
-            const blockAssets = block.chapters.flatMap((chapter) => [
-              ...(assets.get(chapter.assetId)
-                ? [assets.get(chapter.assetId)!]
-                : []),
-              ...chapter.overlayAssetIds.flatMap((id) =>
-                assets.get(id) ? [assets.get(id)!] : [],
-              ),
-            ]);
-            return (
-              <Fragment key={`scrolly-${block.startIndex}`}>
-                <StoryMapHydrationBoundary
-                  eager={snapshotMode}
-                  fallback={
-                    <div
-                      className="story-map story-map--loading story-map--scrolly-placeholder"
-                      style={{ minHeight: `${block.chapters.length * 92}dvh` }}
-                    >
-                      Preparing guided map…
-                    </div>
-                  }
-                >
-                  <Suspense
+      {manifest.presentation ? (
+        <ComposedStory manifest={manifest} snapshotMode={snapshotMode} />
+      ) : (
+        <article className="story-chapters">
+          {chapterBlocks.map((block) => {
+            if (block.type === "visual")
+              return (
+                <VisualSequence
+                  assets={assets}
+                  key={block.sequence.id}
+                  sequence={block.sequence}
+                  chapters={block.chapters}
+                  snapshotMode={snapshotMode}
+                />
+              );
+            if (block.type === "scrolly") {
+              const blockAssets = block.chapters.flatMap((chapter) => [
+                ...(assets.get(chapter.assetId)
+                  ? [assets.get(chapter.assetId)!]
+                  : []),
+                ...chapter.overlayAssetIds.flatMap((id) =>
+                  assets.get(id) ? [assets.get(id)!] : [],
+                ),
+              ]);
+              return (
+                <Fragment key={`scrolly-${block.startIndex}`}>
+                  <StoryMapHydrationBoundary
+                    eager={snapshotMode}
                     fallback={
                       <div
                         className="story-map story-map--loading story-map--scrolly-placeholder"
@@ -152,41 +160,54 @@ export function StoryViewer({
                       </div>
                     }
                   >
-                    <ScrollytellingBlock
-                      visualAccents={manifest.visualAccents}
-                      chapters={block.chapters}
-                      startIndex={block.startIndex}
-                      assets={assets}
-                      basemapStyle={publicationBasemapHref(manifest.basemap)}
-                      runtimePolicy={runtimePolicy}
-                      snapshotMode={snapshotMode}
-                    />
-                  </Suspense>
-                </StoryMapHydrationBoundary>
-                <VisualizationProvenance assets={blockAssets} />
-              </Fragment>
+                    <Suspense
+                      fallback={
+                        <div
+                          className="story-map story-map--loading story-map--scrolly-placeholder"
+                          style={{
+                            minHeight: `${block.chapters.length * 92}dvh`,
+                          }}
+                        >
+                          Preparing guided map…
+                        </div>
+                      }
+                    >
+                      <ScrollytellingBlock
+                        visualAccents={manifest.visualAccents}
+                        chapters={block.chapters}
+                        startIndex={block.startIndex}
+                        assets={assets}
+                        basemapStyle={publicationBasemapHref(manifest.basemap)}
+                        runtimePolicy={runtimePolicy}
+                        snapshotMode={snapshotMode}
+                      />
+                    </Suspense>
+                  </StoryMapHydrationBoundary>
+                  <VisualizationProvenance assets={blockAssets} />
+                </Fragment>
+              );
+            }
+            const { chapter, index } = block;
+            return (
+              <PublicationChapterRenderer
+                visualAccent={manifest.visualAccents?.find(
+                  (a) => a.chapterId === chapter.id,
+                )}
+                key={chapter.id}
+                chapter={chapter}
+                index={index}
+                assets={assets}
+                basemapStyle={publicationBasemapHref(manifest.basemap)}
+                runtimePolicy={runtimePolicy}
+                snapshotMode={snapshotMode}
+                onCameraChange={(camera) =>
+                  onChapterCameraChange?.(chapter.id, camera)
+                }
+              />
             );
-          }
-          const { chapter, index } = block;
-          return (
-            <PublicationChapterRenderer
-              visualAccent={manifest.visualAccents?.find(
-                (a) => a.chapterId === chapter.id,
-              )}
-              key={chapter.id}
-              chapter={chapter}
-              index={index}
-              assets={assets}
-              basemapStyle={publicationBasemapHref(manifest.basemap)}
-              runtimePolicy={runtimePolicy}
-              snapshotMode={snapshotMode}
-              onCameraChange={(camera) =>
-                onChapterCameraChange?.(chapter.id, camera)
-              }
-            />
-          );
-        })}
-      </article>
+          })}
+        </article>
+      )}
 
       {!embed ? (
         <StoryContinuations continuations={manifest.continuations} />
