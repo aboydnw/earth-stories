@@ -296,7 +296,13 @@ export function buildArtworkCandidate(
         s.layers.flatMap((l) => (l.kind === "image" ? [l.sourceId] : [])),
       ),
     );
-    const includedAssets = assets.filter((a) => imageIds.has(a.id));
+    // Preserve uploaded references and derivative parents as authoring assets, even when not displayed.
+    const includedAssets = assets.filter(
+      (a) =>
+        imageIds.has(a.id) ||
+        a.origin === "supplied" ||
+        assets.some((d) => imageIds.has(d.id) && d.parentSourceId === a.id),
+    );
     for (const id of imageIds)
       if (
         !source.sources.some((s) => s.id === id && s.kind === "image") &&
@@ -439,23 +445,26 @@ export function validateArtworkDeliverables(
         s.layers.some(
           (l) =>
             !l.hidden &&
-            l.keyframes.length > 1 &&
-            l.keyframes.some(
-              (k) =>
-                JSON.stringify({ ...k, at: 0 }) !==
-                JSON.stringify({ ...l.keyframes[0], at: 0 }),
-            ),
+            ((l.visibleRange &&
+              (l.visibleRange[0] > 0 || l.visibleRange[1] < 1)) ||
+              (l.keyframes.length > 1 &&
+                l.keyframes.some(
+                  (k) =>
+                    JSON.stringify({ ...k, at: 0 }) !==
+                    JSON.stringify({ ...l.keyframes[0], at: 0 }),
+                ))),
         ),
     )
   )
     throw new Error("Include the requested visible motion.");
   if (
-    assets.length &&
-    !layers.some(
-      (l) => l.kind === "image" && assets.some((a) => a.id === l.sourceId),
+    assets.some(
+      (a) =>
+        a.usage === "display" &&
+        !layers.some((l) => l.kind === "image" && l.sourceId === a.id),
     )
   )
     throw new Error(
-      "Use the supplied artwork in the proposed changes, not only as a style reference.",
+      "Include every illustration explicitly marked for display.",
     );
 }

@@ -40,6 +40,8 @@ export function staticScene(
             ? `<image href="${src}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"><title>${escape(layer.alt)}</title></image>`
             : `<text y="24">${escape(`Artwork unavailable: ${layer.alt}`)}</text>`;
       }
+      if (layer.maskPath)
+        content = `<defs><clipPath id="mask-${index}"><path d="${escape(layer.maskPath)}" transform="scale(${w} ${h})"/></clipPath></defs><g clip-path="url(#mask-${index})">${content}</g>`;
       return `<g transform="translate(${f.x * scene.width} ${f.y * scene.height}) scale(${f.scale}) rotate(${f.rotation ?? 0} ${w / 2} ${h / 2})" opacity="${f.opacity}"><svg width="${w * f.reveal}" height="${h}" overflow="hidden">${content}</svg></g>`;
     })
     .join("");

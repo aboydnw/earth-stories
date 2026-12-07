@@ -155,3 +155,54 @@ it("supports a separately selectable appearance change with no invented artwork"
   expect(candidate.project.artworkScenes).toEqual(source.artworkScenes);
   expect(candidate.project.presentation?.design?.surface).toBe("plain");
 });
+it("uses reference art for direction without forcing the original into a scene, while honoring explicit display", async () => {
+  const { validateArtworkDeliverables } = await import("./artwork-changes.js");
+  const source = makeArtworkProject(),
+    group = artworkChangeSchema.parse(proposed(source));
+  const brief = {
+    title: "Fjord",
+    audience: "",
+    takeaway: "",
+    narrative: "",
+    visualDirection: "Match the reference",
+    references: [],
+    requestedOutputs: ["illustration" as const],
+  };
+  const asset = {
+    id: "reference",
+    path: `assets/${"a".repeat(64)}.png`,
+    digest: "a".repeat(64),
+    sizeBytes: 100,
+    mediaType: "image/png" as const,
+    model: "",
+    prompt: "",
+    origin: "supplied" as const,
+    usage: "reference" as const,
+  };
+  expect(() =>
+    validateArtworkDeliverables([group], brief, [asset]),
+  ).not.toThrow();
+  expect(() =>
+    validateArtworkDeliverables([group], brief, [
+      { ...asset, usage: "display" },
+    ]),
+  ).toThrow(/explicitly marked/);
+  const result = buildArtworkCandidate(
+    source,
+    {
+      version: 1,
+      sourceDigest: digestBytes(JSON.stringify(source)),
+      groups: [group],
+      selectedIds: [group.id],
+    },
+    { mode: "add", chapterIds: ["opening"], replacementTargets: [] },
+    [asset],
+  );
+  expect(result.project.sources.some((s) => s.id === "reference")).toBe(true);
+  expect(result.assets.map((a) => a.id)).toContain("reference");
+  expect(
+    result.project.artworkScenes
+      .flatMap((s) => s.layers)
+      .some((l) => l.kind === "image" && l.sourceId === "reference"),
+  ).toBe(false);
+});

@@ -56,6 +56,7 @@ export function assembleEnhancement(
   validateSuppliedImages(
     plan,
     job.assets.map((a) => a.id),
+    job.assets.filter((a) => a.usage === "display").map((a) => a.id),
   );
   validateSuppliedSources(job.assets, source.sources);
   const project = structuredClone(source);

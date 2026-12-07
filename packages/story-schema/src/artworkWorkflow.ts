@@ -17,10 +17,20 @@ export const sceneIntentSchema = z
     motion: text,
   })
   .strict();
+export const derivativeRequestSchema = z
+  .object({
+    id: id.max(72),
+    sourceId: z.string().min(1),
+    name: z.string().min(1).max(200),
+    prompt: z.string().min(1).max(12000),
+  })
+  .strict();
+export type DerivativeRequest = z.infer<typeof derivativeRequestSchema>;
 export const storyTreatmentSchema = z
   .object({
     version: z.literal(1),
     direction: text,
+    derivatives: z.array(derivativeRequestSchema).max(6).optional(),
     palette: z.enum(["estuary", "clay", "alpine"]),
     newStory: z
       .object({

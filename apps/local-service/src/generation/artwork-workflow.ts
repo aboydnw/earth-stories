@@ -125,6 +125,10 @@ export async function runArtworkWorkflow(
     store: WorkflowStore;
     now: () => number;
     progress?: (summary: WorkflowSummary) => Promise<void>;
+    derivative?: (
+      request: import("@earth-stories/story-schema").DerivativeRequest,
+      signal: AbortSignal,
+    ) => Promise<GeneratedAsset>;
   },
   callerSignal: AbortSignal,
 ) {
@@ -137,6 +141,7 @@ export async function runArtworkWorkflow(
     ...input,
     context: {
       ...input.context,
+      imageEditing: Boolean(deps.session.imageEditing && deps.derivative),
       references: await workflowReferenceThumbnails(input.context.references),
     },
   };
@@ -147,7 +152,9 @@ export async function runArtworkWorkflow(
   const old = await deps.store.read(),
     session = deps.session,
     effectivePromptDigest = digestBytes(
-      promptDigest + JSON.stringify(input.brief),
+      promptDigest +
+        JSON.stringify(input.brief) +
+        String(input.context.imageEditing),
     );
   const reuse =
     old &&
@@ -263,8 +270,22 @@ export async function runArtworkWorkflow(
       );
       await persist();
     }
+    if (
+      !input.context.imageEditing &&
+      input.context.references.some((r) => r.artwork?.allowDerivatives)
+    )
+      input.context.warnings.push(
+        "Generative image editing is unavailable on this AI connection. This proposal uses reference-led styling, vectors and any supplied image layers; it does not contain newly edited raster artwork.",
+      );
     const t = c.treatment;
     assertTreatmentScope(t, input.context);
+    for (const request of t.derivatives ?? []) {
+      if (!deps.derivative || !deps.session.imageEditing)
+        throw Error("Image editing is unavailable.");
+      const asset = await deps.derivative(request, signal);
+      signal.throwIfAborted();
+      input.assets = [...input.assets.filter((a) => a.id !== asset.id), asset];
+    }
     base =
       input.context.project ??
       workflowBase(t, input.jobId, input.createdAt, input.assets);

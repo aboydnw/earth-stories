@@ -32,6 +32,7 @@ export function inspectArtworkContext(
   return {
     project,
     content: project ? projectContent(project) : [],
+    imageEditing: false,
     references,
     scope,
     placements: project ? listArtworkPlacements(project) : [],

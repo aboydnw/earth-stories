@@ -200,7 +200,7 @@ expect(restored.presentation).toEqual(source.presentation);
 
 **Interfaces:** A reference records `usage: 'reference' | 'display'` and `allowDerivatives`. A derivative records its parent source ID and transformation. An optional provider edit capability returns validated staged PNG assets; unavailable capability is explicit.
 
-- [ ] Test reference-only success without inserting the original; disallowed derivative rejection; unavailable image editing; independent raster-state visibility; original/derived provenance and cancelled/invalid asset cleanup.
+- [x] Test reference-only success without inserting the original; disallowed derivative rejection; unavailable image editing; independent raster-state visibility; original/derived provenance and cancelled/invalid asset cleanup.
 
 ```ts
 expect(() =>
@@ -209,9 +209,9 @@ expect(() =>
 await expect(prepareDerivative(disallowedReference, request)).rejects.toThrow();
 ```
 
-- [ ] Run the relevant tests and observe expected failures.
-- [ ] Remove forced original-display validation for reference-only artwork. Keep explicit display requests validated. Add provider capability handling, validated staged image derivatives, parent attribution and scene state/mask support. Never infer supported image editing from text generation support; show capability limitations clearly.
-- [ ] Run supplied-artwork, scene frame, provider and workflow tests. Commit `feat: support reference-led artwork and traceable raster derivatives`.
+- [x] Run the relevant tests and observe expected failures.
+- [x] Remove forced original-display validation for reference-only artwork. Keep explicit display requests validated. Add provider capability handling, validated staged image derivatives, parent attribution and scene state/mask support. Never infer supported image editing from text generation support; show capability limitations clearly.
+- [x] Run supplied-artwork, scene frame, provider and workflow tests. Commit `feat: support reference-led artwork and traceable raster derivatives`.
 
 ## Task 7: Integrated verification and delivery
 
@@ -232,3 +232,5 @@ Execution evidence: Tasks 1–2 passed 125 schema/store tests and repository typ
 Tasks 3–4 evidence: 410 publisher/viewer/schema tests passed; build and publication fixture build passed. Six focused editor tests, UI contracts and typecheck passed. Full browser inspection remains in Task 7.
 
 Task 5 evidence: 48 scoped proposal, workflow, recovery, review and editor tests passed; repository typecheck passed. Shared sections are editable artwork targets and appear in actual viewer capture.
+
+Task 6 evidence: 294 generation/schema/store/editor tests passed and typecheck passed. Image editing is an explicit optional provider capability; the current ChatGPT connection does not provide it. Reference-led vectors, uploaded raster layers, visibility ranges and masks work now. Unsupported derivative generation is explained rather than claimed.

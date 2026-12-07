@@ -40,6 +40,7 @@ const isoDateOrDateTimeSchema = z.union([
 ]);
 
 export const sourceProvenanceSchema = z.object({
+  parentSourceId: z.string().min(1).optional(),
   publisher: z.string().nullable().default(null),
   sourceUrl: httpUrlSchema.nullable().default(null),
   licenseName: z.string().nullable().default(null),
@@ -112,6 +113,8 @@ const sourceBaseSchema = z.object({
   attribution: z.string().nullable().default(null),
   sizeBytes: z.number().int().nonnegative().nullable().default(null),
   delivery: z.enum(["auto", "included", "connected"]).default("auto"),
+  referenceUsage: z.enum(["reference", "display"]).optional(),
+  allowDerivatives: z.boolean().optional(),
   provenance: sourceProvenanceSchema.default(createDefaultSourceProvenance),
   presentation: z
     .object({

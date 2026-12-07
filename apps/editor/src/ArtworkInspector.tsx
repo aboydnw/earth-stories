@@ -406,6 +406,51 @@ export function ArtworkInspector({
                 }
               />
             </FormField>
+            {layer ? (
+              <>
+                <FormField label="Visible from (0–1)">
+                  <DraftInput
+                    number
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={layer.visibleRange?.[0] ?? 0}
+                    onValue={(v) =>
+                      setLayer({
+                        ...layer,
+                        visibleRange: [Number(v), layer.visibleRange?.[1] ?? 1],
+                      })
+                    }
+                  />
+                </FormField>
+                <FormField label="Visible until (0–1)">
+                  <DraftInput
+                    number
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={layer.visibleRange?.[1] ?? 1}
+                    onValue={(v) =>
+                      setLayer({
+                        ...layer,
+                        visibleRange: [layer.visibleRange?.[0] ?? 0, Number(v)],
+                      })
+                    }
+                  />
+                </FormField>
+                <FormField label="Vector mask (optional)">
+                  <DraftInput
+                    value={layer.maskPath ?? ""}
+                    onValue={(v) => {
+                      const next = { ...layer };
+                      if (v.trim()) next.maskPath = v;
+                      else delete next.maskPath;
+                      setLayer(next);
+                    }}
+                  />
+                </FormField>
+              </>
+            ) : null}
             {layer?.kind === "text" ? (
               <FormField label="Label text">
                 <TextArea

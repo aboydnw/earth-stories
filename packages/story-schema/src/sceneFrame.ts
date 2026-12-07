@@ -34,13 +34,19 @@ export function sceneFrame(
     };
   };
   return scene.layers.map((layer) => {
+    const at = scene.motionStrength === 0 ? scene.staticProgress : t;
+    const visible =
+      !layer.visibleRange ||
+      (at >= layer.visibleRange[0] &&
+        (at < layer.visibleRange[1] ||
+          (at === 1 && layer.visibleRange[1] === 1)));
     if (!layer.keyframes.length)
       return {
         id: layer.id,
         x: layer.x,
         y: layer.y,
         scale: 1,
-        opacity: layer.opacity,
+        opacity: visible ? layer.opacity : 0,
         reveal: 1,
       };
     const live = sample(layer.keyframes, t),
@@ -60,7 +66,7 @@ export function sceneFrame(
       x: blend("x"),
       y: blend("y"),
       scale: blend("scale"),
-      opacity: blend("opacity") * layer.opacity,
+      opacity: visible ? blend("opacity") * layer.opacity : 0,
       reveal: blend("reveal"),
     };
   });
