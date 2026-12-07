@@ -1,3 +1,5 @@
+import { storyPresentationSchema } from "./composition.js";
+import { validatePresentation } from "./compositionEditing.js";
 import { contentBindingSchema } from "./contentBindings.js";
 import {
   fromComposedProject,
@@ -439,11 +441,14 @@ export const storyProjectV4Schema = z
     chapters: z.array(artworkChapterSchema).min(1),
     artworkScenes: z.array(artworkSceneSchema).default([]),
     contentBindings: z.array(contentBindingSchema).optional(),
+    presentation: storyPresentationSchema.optional(),
     visualSequences: z.array(artworkSequenceSchema).max(12).optional(),
     visualAccents: z.array(artworkAccentSchema).max(12).optional(),
   })
   .strict()
   .superRefine((project, ctx) => {
+    for (const message of validatePresentation(project))
+      ctx.addIssue({ code: "custom", path: ["presentation"], message });
     const scenes = new Map(project.artworkScenes.map((s) => [s.id, s]));
     if (scenes.size !== project.artworkScenes.length)
       ctx.addIssue({
@@ -464,7 +469,7 @@ export const storyProjectV4Schema = z
       }
       return renderArtworkScene(scene);
     };
-    const { artworkScenes, contentBindings, ...rest } = project;
+    const { artworkScenes, contentBindings, presentation, ...rest } = project;
     const legacy = {
       ...rest,
       schema: "earth-stories/project/v3",

@@ -28,3 +28,6 @@ export * from "./artworkRevisions.js";
 export * from "./artworkWorkflow.js";
 
 export * from "./compositionProject.js";
+
+export * from "./composition.js";
+export * from "./compositionEditing.js";

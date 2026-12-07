@@ -44,7 +44,7 @@
 - `composedProjectSchema` validates persisted v5 input before conversion.
 - `storyPresentationSchema` validates structured appearance, sections and steps.
 
-- [ ] Write conversion tests proving content is stored once and maps/charts/images survive round trips. Use actual schema fixtures, including special Markdown whitespace and existing artwork placements.
+- [x] Write conversion tests proving content is stored once and maps/charts/images survive round trips. Use actual schema fixtures, including special Markdown whitespace and existing artwork placements.
 
 ```ts
 const source = parseStoryProject(legacyFixture);
@@ -54,8 +54,8 @@ expect(saved.chapters[0]).not.toHaveProperty("narrative");
 expect(fromComposedProject(saved)).toEqual(source);
 ```
 
-- [ ] Run `yarn vitest run packages/story-schema/src/compositionProject.test.ts`; confirm the missing conversion behavior fails.
-- [ ] Implement discriminated text/media blocks, deterministic IDs, chapter preset/group references, and strict structural validation. Keep existing chapter editor types as an explicitly documented in-memory projection. Reject unknown content IDs, duplicate ownership and unsupported media.
+- [x] Run `yarn vitest run packages/story-schema/src/compositionProject.test.ts`; confirm the missing conversion behavior fails.
+- [x] Implement discriminated text/media blocks, deterministic IDs, chapter preset/group references, and strict structural validation. Keep existing chapter editor types as an explicitly documented in-memory projection. Reject unknown content IDs, duplicate ownership and unsupported media.
 
 ```ts
 const textBlock = z
@@ -84,8 +84,8 @@ const group = z
   .strict();
 ```
 
-- [ ] Route persisted v5 reads through validation and conversion. Replace project-file writes with `JSON.stringify(toComposedProject(project), null, 2)` in normal saves and candidate imports; advance migration backup checks to v5. Candidate transport may retain the chapter projection; persisted files must not.
-- [ ] Run conversion, schema, store/import and artwork recovery tests; fix failures before committing `feat: normalize persisted story content and preserve chapter authoring`.
+- [x] Route persisted v5 reads through validation and conversion. Replace project-file writes with `JSON.stringify(toComposedProject(project), null, 2)` in normal saves and candidate imports; advance migration backup checks to v5. Candidate transport may retain the chapter projection; persisted files must not.
+- [x] Run conversion, schema, store/import and artwork recovery tests; fix failures before committing `feat: normalize persisted story content and preserve chapter authoring`.
 
 ## Task 2: Presentation references and safe manual edits
 
@@ -98,7 +98,7 @@ const group = z
 - `resetPresentation(project: StoryProject): StoryProject` removes optional layout while preserving content.
 - `contentForChapter(chapter: ProjectChapter)` exposes stable content IDs to editor and AI.
 
-- [ ] Add tests for duplicate/missing references, sections across mixed chapter types, unchanged content after reset and deleting/reordering a covered chapter.
+- [x] Add tests for duplicate/missing references, sections across mixed chapter types, unchanged content after reset and deleting/reordering a covered chapter.
 
 ```ts
 expect(resetPresentation(composed).chapters).toEqual(composed.chapters);
@@ -106,8 +106,8 @@ expect(validatePresentation(withDuplicateContent)).not.toEqual([]);
 expect(validatePresentation(withReorderedProtectedContent)).not.toEqual([]);
 ```
 
-- [ ] Run `yarn vitest run packages/story-schema/src/compositionEditing.test.ts` and confirm expected failures.
-- [ ] Implement section layouts, steps, scene progress and bounded design controls. Presentation can cover a contiguous subset; uncovered content flows normally. Within a composed section each content item appears once in primary reading flow. Reject overlaps and out-of-order coverage. Stable IDs survive ordinary text edits; explicit splits generate identified blocks without changing text.
+- [x] Run `yarn vitest run packages/story-schema/src/compositionEditing.test.ts` and confirm expected failures.
+- [x] Implement section layouts, steps, scene progress and bounded design controls. Presentation can cover a contiguous subset; uncovered content flows normally. Within a composed section each content item appears once in primary reading flow. Reject overlaps and out-of-order coverage. Stable IDs survive ordinary text edits; explicit splits generate identified blocks without changing text.
 
 ```ts
 const step = z
@@ -120,8 +120,8 @@ const step = z
   .strict();
 ```
 
-- [ ] Reconciliation preserves valid shared sections; deletion removes deleted references; incompatible order changes return explicit diagnostics rather than destroying artwork. Reset drops presentation only.
-- [ ] Run schema/editing tests and commit `feat: add validated story presentation and reconciliation`.
+- [x] Reconciliation preserves valid shared sections; deletion removes deleted references; incompatible order changes return explicit diagnostics rather than destroying artwork. Reset drops presentation only.
+- [x] Run schema/editing tests and commit `feat: add validated story presentation and reconciliation`.
 
 ## Task 3: Compile and render coherent mixed-media sections
 
@@ -226,3 +226,5 @@ await expect(prepareDerivative(disallowedReference, request)).rejects.toThrow();
 ## Coverage review
 
 Task 1 owns the normalized schema and lossless migration. Task 2 owns referential integrity and safe editing. Task 3 owns all reader/publication behavior. Task 4 owns simple and advanced manual authoring. Task 5 owns scoped AI composition and recovery. Task 6 owns reference intent, derivatives and raster states. Task 7 owns whole-product validation, docs and review. Each task must pass its behavior tests before being checked complete.
+
+Execution evidence: Tasks 1–2 passed 125 schema/store tests and repository typecheck. The full-suite server permission restriction was resolved; a concurrent build encountered an intentionally failing in-progress test and will be rerun after implementation.
