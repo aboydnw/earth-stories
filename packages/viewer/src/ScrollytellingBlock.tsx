@@ -16,7 +16,9 @@ const sceneKey = (chapter: ScrollyChapter) =>
   [
     chapter.assetId,
     ...chapter.overlayAssetIds,
-    JSON.stringify(chapter.layerOverrides ?? {}),
+    ...[chapter.assetId, ...chapter.overlayAssetIds].map(
+      (id) => chapter.layerOverrides?.[id]?.visible !== false,
+    ),
   ].join("|");
 
 export function ScrollytellingBlock({

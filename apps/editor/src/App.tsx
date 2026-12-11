@@ -1,7 +1,10 @@
 import { tourStops } from "./guidedStops";
 import { GuidedStopsEditor } from "./GuidedStopsEditor";
 import { StoryPresentationEditor } from "./StoryPresentationEditor";
-import { reconcilePresentation } from "@earth-stories/story-schema";
+import {
+  mapLayerIds,
+  reconcilePresentation,
+} from "@earth-stories/story-schema";
 import { ArtworkRecovery } from "./ArtworkRecovery";
 import { ArtworkInspector } from "./ArtworkInspector";
 import {
@@ -423,15 +426,7 @@ export function App() {
       ...next,
       chapters: next.chapters.map((chapter) => {
         if (!chapter.layerOverrides) return chapter;
-        const ids =
-          "sourceId" in chapter
-            ? [
-                chapter.sourceId,
-                ...("overlaySourceIds" in chapter
-                  ? (chapter.overlaySourceIds ?? [])
-                  : []),
-              ]
-            : [];
+        const ids = mapLayerIds(chapter);
         return {
           ...chapter,
           layerOverrides: Object.fromEntries(
@@ -2078,7 +2073,6 @@ export function App() {
         <PublishMenu
           open={publishMenuOpen}
           onOpenChange={setPublishMenuOpen}
-          localReadiness={localReadiness!}
           serverReadiness={publicationReadiness.state}
           chapterCount={project.chapters.length}
           sourceCount={project.sources.length}
@@ -3026,25 +3020,30 @@ export function App() {
                   }
                   currentCamera={currentCanvasCamera}
                   onUpdateChapter={(nextChapter) => {
-                    changeProject((current) => ({
-                      ...current,
-                      chapters: current.chapters.map((chapter) => {
-                        if (chapter.id === nextChapter.id) return nextChapter;
-                        const previous = current.chapters.find(
-                          (c) => c.id === nextChapter.id,
-                        );
-                        const changesTourWidth =
-                          nextChapter.type === "scrolly" &&
-                          JSON.stringify(previous?.layout) !==
-                            JSON.stringify(nextChapter.layout);
-                        return changesTourWidth &&
-                          tourStops(current.chapters, nextChapter.id).some(
-                            (c) => c.id === chapter.id,
-                          )
-                          ? { ...chapter, layout: nextChapter.layout }
-                          : chapter;
-                      }),
-                    }));
+                    changeProject((current) => {
+                      const previous = current.chapters.find(
+                        (c) => c.id === nextChapter.id,
+                      );
+                      const changesTourWidth =
+                        nextChapter.type === "scrolly" &&
+                        previous?.layout?.width !== nextChapter.layout?.width;
+                      const tourIds = new Set(
+                        changesTourWidth
+                          ? tourStops(current.chapters, nextChapter.id).map(
+                              (c) => c.id,
+                            )
+                          : [],
+                      );
+                      return {
+                        ...current,
+                        chapters: current.chapters.map((chapter) => {
+                          if (chapter.id === nextChapter.id) return nextChapter;
+                          return tourIds.has(chapter.id)
+                            ? { ...chapter, layout: nextChapter.layout }
+                            : chapter;
+                        }),
+                      };
+                    });
                   }}
                   onEditSource={(sourceId) => {
                     setSelectedSourceId(sourceId);
@@ -3165,7 +3164,12 @@ export function App() {
         open={publishOpen}
         project={project}
         onClose={closePublicationWorkshop}
-        onBeforeExport={() => persist()}
+        onBeforeExport={async () => {
+          cameraFlush.current?.();
+          return saveState === "saved" && projectRef.current === project
+            ? project
+            : persist();
+        }}
         preflightState={publicationReadiness.state}
         onRefreshPreflight={() => void publicationReadiness.load(true)}
         localReadiness={localReadiness!}

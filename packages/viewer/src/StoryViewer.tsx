@@ -76,7 +76,10 @@ export function StoryViewer({
     };
   }, [embed]);
 
-  if ((theme ?? manifest.publication.theme) === "atlas") {
+  if (
+    (theme ?? manifest.publication.theme) === "atlas" &&
+    !manifest.presentation?.sections.length
+  ) {
     return (
       <AtlasStoryViewer
         manifest={manifest}

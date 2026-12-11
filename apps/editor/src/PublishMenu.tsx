@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { CaretDown, Export } from "@phosphor-icons/react";
-import type { AuthoringReadiness } from "@earth-stories/publisher/readiness";
 import { ActionButton } from "@earth-stories/ui";
 import type { PublicationReadinessState } from "./usePublicationReadiness";
 
@@ -13,7 +12,6 @@ export function PublishMenu({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  localReadiness: AuthoringReadiness;
   serverReadiness: PublicationReadinessState;
   chapterCount: number;
   sourceCount: number;
@@ -21,7 +19,6 @@ export function PublishMenu({
   disabled?: boolean;
   unsaved?: boolean;
   onLoadReadiness: () => void;
-  onPreview?: () => void;
   onPublish: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);

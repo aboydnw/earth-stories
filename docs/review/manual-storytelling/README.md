@@ -82,3 +82,21 @@ implementation (plus a type-only optional prop to accept current callers), and
 the same check failed with the same readiness pattern. This comparison isolates
 the map renderer; it is not a complete clean-main validation. The candidate
 source was restored afterward. No offline-delivery success claim is made.
+
+## PR review follow-up
+
+The nine review findings are addressed: composed Atlas sections are retained;
+overlay legends require explicit local opt-in; appearance-only stop changes
+reuse the map; overlay ordering preserves the primary source (including a null
+flyover primary); empty opacity input is ignored; unchanged exports skip saving
+after flushing the camera; tour-width calculations run once per update; layer
+membership is shared across validation and editing; unused Publish menu props
+and fixtures are removed.
+
+The follow-up full suite passed 242 files / 1,737 tests. Type checking, UI and
+independence checks, editor/reader production builds, Storybook, and the
+publication build passed. Changed
+files pass formatting; repository-wide formatting still reports the same four
+unchanged baseline files above. The browser screenshots and offline-runtime
+comparison above describe the original implementation validation, not a fresh
+browser or offline-runtime run for this review follow-up.

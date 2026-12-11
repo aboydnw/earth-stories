@@ -1,5 +1,6 @@
 import {
   COLORMAP_NAMES,
+  mapLayerIds,
   sourcePresentationSchema,
   type ProjectChapter,
   type ProjectSource,
@@ -30,10 +31,8 @@ export function MapLayerStyleEditor({
   onChange: (chapter: MapChapter) => void;
   onEditSource: (id: string) => void;
 }) {
-  const ids = [
-    ...(chapter.sourceId ? [chapter.sourceId] : []),
-    ...(chapter.overlaySourceIds ?? []),
-  ];
+  const ids = mapLayerIds(chapter);
+  const primaryCount = chapter.sourceId ? 1 : 0;
   const update = (id: string, patch: Partial<SourcePresentation>) =>
     onChange({
       ...chapter,
@@ -49,18 +48,19 @@ export function MapLayerStyleEditor({
       },
     });
   const move = (index: number, delta: number) => {
-    const next = [...ids];
+    const next = [...(chapter.overlaySourceIds ?? [])];
+    index -= primaryCount;
+    if (index < 0 || index + delta < 0 || index + delta >= next.length) return;
     [next[index], next[index + delta]] = [next[index + delta]!, next[index]!];
     onChange({
       ...chapter,
-      sourceId: next[0]!,
-      overlaySourceIds: next.slice(1),
+      overlaySourceIds: next,
     });
   };
   return (
     <InspectorSection
       title="Layers & style"
-      description="Appearance changes affect this map only. Layers are drawn from bottom to top."
+      description="Appearance changes affect this map only. The primary layer stays at the bottom; overlays can be reordered above it."
     >
       {ids.map((id, index) => {
         const source = sources.find((s) => s.id === id);
@@ -105,11 +105,13 @@ export function MapLayerStyleEditor({
                 max={1}
                 step={0.05}
                 value={style.opacity}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (!value.trim() || !Number.isFinite(Number(value))) return;
                   update(id, {
-                    opacity: Math.min(1, Math.max(0, Number(e.target.value))),
-                  })
-                }
+                    opacity: Math.min(1, Math.max(0, Number(value))),
+                  });
+                }}
               />
             </FormField>
             {vector && (
@@ -160,7 +162,12 @@ export function MapLayerStyleEditor({
             )}
             <CheckboxField
               label={`Show ${source.label} legend`}
-              checked={style.legendVisible}
+              checked={
+                style.legendVisible &&
+                (id === chapter.sourceId ||
+                  chapter.layerOverrides?.[id]?.presentation?.legendVisible ===
+                    true)
+              }
               onChange={(e) => update(id, { legendVisible: e.target.checked })}
             />
             <FormField label={`${source.label} legend title`}>
@@ -172,14 +179,14 @@ export function MapLayerStyleEditor({
             <div className="map-layer-style__actions">
               <button
                 type="button"
-                disabled={index === 0}
+                disabled={index <= primaryCount}
                 onClick={() => move(index, -1)}
               >
                 Move {source.label} down
               </button>
               <button
                 type="button"
-                disabled={index === ids.length - 1}
+                disabled={index < primaryCount || index === ids.length - 1}
                 onClick={() => move(index, 1)}
               >
                 Move {source.label} up

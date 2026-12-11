@@ -342,3 +342,11 @@ capture evidence stay in disclosures, outside routine editing controls.
 ## Optional story appearance
 
 Keep Add chapter and ordinary content editing as the primary workflow. Appearance and Advanced presentation are progressive controls; users need not learn the persisted schema. Shared scene controls belong to the reader domain, while form controls reuse product UI contracts. Fonts use local stacks; surfaces are bounded renderer treatments. Reference-only artwork is never an implicit hero image. See [story composition](../story-composition.md).
+
+### Map layer ordering and legend compatibility
+
+The primary map source remains the bottom layer and retains its bounds and
+source-specific controls. Reorder controls move overlays relative to each other;
+a basemap-only flyover keeps its primary source empty. Overlay legends are off
+unless explicitly enabled in that chapter, preserving existing reader output.
+Local appearance changes between guided stops retain the shared map instance.

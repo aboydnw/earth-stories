@@ -21,3 +21,18 @@ export function usesManualStorytelling(project: {
     )
   );
 }
+
+/** Layer membership in authoring and publication contracts; never promotes overlays. */
+export function mapLayerIds(chapter: {
+  type?: string;
+  sourceId?: string | null;
+  overlaySourceIds?: readonly string[];
+  assetId?: string | null;
+  overlayAssetIds?: readonly string[];
+}): string[] {
+  const primary = chapter.sourceId ?? chapter.assetId;
+  return [
+    ...(primary ? [primary] : []),
+    ...(chapter.overlaySourceIds ?? chapter.overlayAssetIds ?? []),
+  ];
+}

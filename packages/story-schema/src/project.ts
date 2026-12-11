@@ -1,3 +1,4 @@
+import { mapLayerIds } from "./manualStorytelling.js";
 import { storyPresentationSchema } from "./composition.js";
 import { validatePresentation } from "./compositionEditing.js";
 import { contentBindingSchema } from "./contentBindings.js";
@@ -524,16 +525,7 @@ export const storyProjectV4Schema = z
   .strict()
   .superRefine((project, ctx) => {
     project.chapters.forEach((chapter, index) => {
-      const ids = new Set(
-        "sourceId" in chapter
-          ? [
-              chapter.sourceId,
-              ...("overlaySourceIds" in chapter
-                ? (chapter.overlaySourceIds ?? [])
-                : []),
-            ]
-          : [],
-      );
+      const ids = new Set(mapLayerIds(chapter));
       for (const id of Object.keys(chapter.layerOverrides ?? {})) {
         if (
           !(

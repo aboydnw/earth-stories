@@ -1,3 +1,4 @@
+import { mapLayerIds } from "./manualStorytelling.js";
 import { usesManualStorytelling } from "./manualStorytelling.js";
 import { publicationPresentationSchema } from "./publicationComposition.js";
 import {
@@ -503,14 +504,7 @@ export const publicationManifestV4Schema = z
         message: "Manual storytelling fields require publication v5",
       });
     manifest.chapters.forEach((chapter, index) => {
-      const ids = new Set(
-        "assetId" in chapter
-          ? [
-              chapter.assetId,
-              ...("overlayAssetIds" in chapter ? chapter.overlayAssetIds : []),
-            ]
-          : [],
-      );
+      const ids = new Set(mapLayerIds(chapter));
       for (const id of Object.keys(chapter.layerOverrides ?? {}))
         if (
           !(

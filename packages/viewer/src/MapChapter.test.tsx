@@ -553,3 +553,50 @@ describe("MapChapter", () => {
     ).toBe("true");
   });
 });
+
+it("keeps legacy overlay legends hidden until explicitly enabled locally", () => {
+  const primary = {
+    ...asset,
+    presentation: {
+      ...asset.presentation,
+      legendVisible: true,
+      legendTitle: "Primary legend",
+    },
+  };
+  const overlay = {
+    ...primary,
+    id: "overlay",
+    presentation: { ...primary.presentation, legendTitle: "Overlay legend" },
+  };
+  const props = {
+    chapter: { ...chapter, overlayAssetIds: [overlay.id] },
+    asset: primary,
+    overlayAssets: [overlay],
+    basemapStyle: "/style.json",
+  };
+  const view = render(<MapChapter {...props} />);
+  expect(screen.getByText("Primary legend")).toBeTruthy();
+  expect(screen.queryByText("Overlay legend")).toBeNull();
+  view.rerender(
+    <MapChapter
+      {...props}
+      chapter={{
+        ...props.chapter,
+        layerOverrides: { overlay: { presentation: { legendVisible: true } } },
+      }}
+    />,
+  );
+  expect(screen.getByText("Overlay legend")).toBeTruthy();
+  view.rerender(
+    <MapChapter
+      {...props}
+      chapter={{
+        ...props.chapter,
+        layerOverrides: {
+          overlay: { visible: false, presentation: { legendVisible: true } },
+        },
+      }}
+    />,
+  );
+  expect(screen.queryByText("Overlay legend")).toBeNull();
+});

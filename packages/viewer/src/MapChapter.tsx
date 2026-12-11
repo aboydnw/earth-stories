@@ -649,6 +649,14 @@ export function MapChapter({
     [chapter.camera],
   );
   const mapAssets = asset ? [asset, ...overlayAssets] : overlayAssets;
+  // Overlay legends are opt-in, preserving publications authored before local styles.
+  const legendAssets = mapAssets.filter(
+    (item) =>
+      item.presentation.legendVisible &&
+      (item.id === sourceAsset?.id ||
+        chapter.layerOverrides?.[item.id]?.presentation?.legendVisible ===
+          true),
+  );
   const globeSuppressed =
     Boolean(chapter.camera.globe) && !mapAssets.every(supportsGlobeProjection);
   const globeEnabled = Boolean(chapter.camera.globe) && !globeSuppressed;
@@ -894,34 +902,32 @@ export function MapChapter({
             .join(" · ")}
         </div>
       ) : null}
-      {mapAssets.filter((item) => item.presentation.legendVisible).length ? (
+      {legendAssets.length ? (
         <aside className="story-map__legend" aria-label="Map legend">
-          {mapAssets
-            .filter((item) => item.presentation.legendVisible)
-            .map((asset) => (
-              <div key={asset.id}>
-                <strong>{asset.presentation.legendTitle || asset.label}</strong>
-                {Object.keys(asset.presentation.categoryColors).length ? (
-                  Object.entries(asset.presentation.categoryColors).map(
-                    ([value, color]) => (
-                      <span className="story-map__legend-item" key={value}>
-                        <i style={{ background: hexOpacity(color, 0.9) }} />
-                        {value}
-                      </span>
-                    ),
-                  )
-                ) : (
-                  <span className="story-map__legend-item">
-                    <i
-                      style={{
-                        background: hexOpacity(asset.presentation.color, 0.9),
-                      }}
-                    />
-                    Data
-                  </span>
-                )}
-              </div>
-            ))}
+          {legendAssets.map((asset) => (
+            <div key={asset.id}>
+              <strong>{asset.presentation.legendTitle || asset.label}</strong>
+              {Object.keys(asset.presentation.categoryColors).length ? (
+                Object.entries(asset.presentation.categoryColors).map(
+                  ([value, color]) => (
+                    <span className="story-map__legend-item" key={value}>
+                      <i style={{ background: hexOpacity(color, 0.9) }} />
+                      {value}
+                    </span>
+                  ),
+                )
+              ) : (
+                <span className="story-map__legend-item">
+                  <i
+                    style={{
+                      background: hexOpacity(asset.presentation.color, 0.9),
+                    }}
+                  />
+                  Data
+                </span>
+              )}
+            </div>
+          ))}
         </aside>
       ) : null}
       {(zarrStepCount > 1 ||

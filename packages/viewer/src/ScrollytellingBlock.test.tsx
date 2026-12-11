@@ -7,7 +7,18 @@ import {
 } from "@earth-stories/story-schema";
 import { ScrollytellingBlock } from "./ScrollytellingBlock.js";
 vi.mock("./MapChapter.js", () => ({
-  MapChapter: () => <div data-testid="shared-map" />,
+  MapChapter: ({
+    chapter,
+  }: {
+    chapter: { id: string; transition?: string; layerOverrides?: unknown };
+  }) => (
+    <div
+      data-testid="shared-map"
+      data-chapter={chapter.id}
+      data-transition={chapter.transition}
+      data-overrides={JSON.stringify(chapter.layerOverrides)}
+    />
+  ),
 }));
 afterEach(() => {
   cleanup();
@@ -182,4 +193,67 @@ it("resumes observing guided steps when resizing out of the static layout", () =
   expect(observe).toHaveBeenCalledWith(
     container.querySelector("[data-scrolly-step]"),
   );
+});
+
+it("updates stop appearance and camera props without remounting the shared scene", () => {
+  let intersect: IntersectionObserverCallback;
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        intersect = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const chapters = ["first", "second"].map((id, index) => {
+    const chapter = publicationChapterSchema.parse({
+      id,
+      type: "scrolly",
+      title: id,
+      narrative: id,
+      assetId: "map",
+      overlayAssetIds: [],
+      transition: "fly-to",
+      overlayPosition: "left",
+      camera: { center: [index, 0], zoom: 2, bearing: 0, pitch: 0 },
+      layerOverrides: {
+        map: { presentation: { color: index ? "#123456" : "#654321" } },
+      },
+    });
+    if (chapter.type !== "scrolly") throw Error("Invalid fixture");
+    return chapter;
+  });
+  const { container } = render(
+    <ScrollytellingBlock
+      chapters={chapters}
+      startIndex={0}
+      assets={new Map()}
+      basemapStyle="/style.json"
+      runtimePolicy={{
+        offline: false,
+        runtimeAssets: [],
+        projectionDefinitions: [],
+        dependencies: [],
+      }}
+    />,
+  );
+  const original = screen.getByTestId("shared-map");
+  act(() =>
+    intersect!(
+      [
+        {
+          isIntersecting: true,
+          intersectionRatio: 1,
+          target: container.querySelector('[data-scrolly-step="1"]')!,
+        } as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver,
+    ),
+  );
+  expect(screen.getByTestId("shared-map")).toBe(original);
+  expect(original.dataset.chapter).toBe("second");
+  expect(original.dataset.transition).toBe("fly-to");
+  expect(original.dataset.overrides).toContain("#123456");
 });
