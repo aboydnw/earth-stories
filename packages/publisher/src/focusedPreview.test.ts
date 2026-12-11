@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultSourceProvenance,
   projectSourceSchema,
+  storyProjectV3Schema,
   storyProjectSchema,
 } from "@earth-stories/story-schema";
 import { compileFocusedChapter } from "./focusedPreview.js";
@@ -12,9 +13,9 @@ import { compileFocusedChapter } from "./focusedPreview.js";
 const fixturePath = join(process.cwd(), "fixtures/field-notes/story.json");
 
 async function fixture() {
-  return resolveProjectArtwork(
-    storyProjectSchema.parse(
-      JSON.parse(await readFile(fixturePath, "utf8")) as unknown,
+  return storyProjectV3Schema.parse(
+    resolveProjectArtwork(
+      storyProjectSchema.parse(JSON.parse(await readFile(fixturePath, "utf8"))),
     ),
   );
 }

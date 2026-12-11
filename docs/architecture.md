@@ -29,8 +29,9 @@ that package; Storybook documents its supported states. This is a copied and
 adapted continuation of the CNG design system, not an upstream dependency.
 
 The reader shares the Development Seed defaults but keeps publication themes
-separate from product chrome. The CNG-derived reader theme is the default; the
-earlier editorial treatment is optional.
+separate from product chrome. Fresh blank stories use Article. The CNG-derived,
+editorial and Atlas themes remain available, and existing projects retain their
+authored theme.
 
 ## Local authoring runtime
 
@@ -117,6 +118,21 @@ PDAL writes COPC; and the standard-library GPX path writes trajectory sidecars.
 Exact bootstrap versions, checksums, platform lockfiles, tool credits, download
 disclosure, progress events, retry, and visible failure states are part of the
 runtime contract rather than installation polish.
+
+## Manual storytelling contracts
+
+Manual reader fields use normalized project v6 and publication v5: Article, chapter
+width intent, map captions and local layer overrides. The service retains the
+existing v4 authoring projection; legacy normalized projects remain v5 and legacy
+publications remain v3/v4 until new fields are authored. Old inputs migrate without
+selecting Article or changing stable IDs. Fresh blank creation selects Article;
+copied examples preserve their theme. Older binaries reject the new persisted
+version markers rather than silently dropping newly authored fields.
+
+Local layer appearance resolves against shared source defaults without changing
+asset IDs, provenance or delivery. Compilation carries the chapter overrides;
+the shared map renderer applies them for ordinary maps, tours, flyovers and
+captures. Reset removes an override and restores shared-default inheritance.
 
 ## Story composition
 

@@ -272,7 +272,7 @@ it("enhances mixed real local media, applies a derivative-backed presentation, r
     ).toMatch(/^supplied-/);
     expect(
       JSON.parse(await readFile(join(dir, "story.json"), "utf8")).schema,
-    ).toBe("earth-stories/project/v5");
+    ).toBe("earth-stories/project/v6");
     const next = structuredClone(reopened);
     next.chapters[0]!.narrative += "\n\nA later manual edit.";
     const edited = reconcilePresentation(reopened, next);

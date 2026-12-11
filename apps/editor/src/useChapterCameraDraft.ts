@@ -131,7 +131,19 @@ export function useChapterCameraDraft({
     [cancelPending],
   );
 
+  const flush = useCallback(() => {
+    if (timerRef.current) {
+      const before = interactionStartRef.current;
+      cancelPending();
+      if (before) setUndoCamera(before);
+      onCommitRef.current(liveCameraRef.current);
+      setStatus("updated");
+    }
+    return liveCameraRef.current;
+  }, [cancelPending]);
+
   return {
+    flush,
     camera: liveCamera,
     status,
     canUndo: undoCamera !== null,

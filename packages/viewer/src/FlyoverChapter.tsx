@@ -73,6 +73,9 @@ export function FlyoverChapter({
         }),
       }}
     >
+      <a className="story-interaction-skip" href={`#flight-end-${chapter.id}`}>
+        Skip flyover
+      </a>
       <div className="story-flyover__sticky">
         <MapChapter
           chapter={mapChapter}
@@ -81,6 +84,7 @@ export function FlyoverChapter({
           basemapStyle={basemapStyle}
           runtimePolicy={runtimePolicy}
           interactive={interactive}
+          scrollZoom={interactive}
           followCamera
           snapshotMode={snapshotMode}
           onCameraChange={onCameraChange}
@@ -97,6 +101,11 @@ export function FlyoverChapter({
           <span style={{ width: `${progress * 100}%` }} />
         </div>
       </div>
+      <span
+        className="story-interaction-end"
+        id={`flight-end-${chapter.id}`}
+        tabIndex={-1}
+      />
     </div>
   );
 }

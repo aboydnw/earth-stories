@@ -80,3 +80,26 @@ describe("ChapterAddMenu", () => {
     expect(addData).toHaveBeenCalledWith("scrolly");
   });
 });
+
+it("keeps experimental illustration creation out of the ordinary menu", () => {
+  render(
+    <ChapterAddMenu
+      open
+      canAddMap
+      canAddImage
+      canAddChart
+      onToggle={() => {}}
+      onAddIllustrated={() => {}}
+      onAddProse={() => {}}
+      onAddScrolly={() => {}}
+      onAddMap={() => {}}
+      onAddImage={() => {}}
+      onAddVideo={() => {}}
+      onAddChart={() => {}}
+      onAddFlyover={() => {}}
+    />,
+  );
+  expect(
+    screen.queryByRole("menuitem", { name: /Illustrated scene/ }),
+  ).toBeNull();
+});

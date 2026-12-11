@@ -33,6 +33,7 @@ describe("ProjectStore", () => {
     const store = await createStore();
     const created = await store.create({ title: "River Atlas" });
     expect(created.id).toBe("river-atlas");
+    expect(created.publication.theme).toBe("article");
     expect(await store.list()).toEqual([
       expect.objectContaining({ id: "river-atlas", chapterCount: 1 }),
     ]);
@@ -53,7 +54,7 @@ describe("ProjectStore", () => {
     const stored = JSON.parse(
       await readFile(join(store.root, created.id, "story.json"), "utf8"),
     );
-    expect(stored.schema).toBe("earth-stories/project/v5");
+    expect(stored.schema).toBe("earth-stories/project/v6");
     expect(stored.chapters[0]).not.toHaveProperty("narrative");
     expect(parseStoryProject(stored)).toEqual(saved);
   });
@@ -83,7 +84,11 @@ describe("ProjectStore", () => {
 
   it("creates one editable local copy for each example template", async () => {
     const store = await createStore();
-    const template = await store.create({ title: "Example River" });
+    const initial = await store.create({ title: "Example River" });
+    const template = await store.save(initial.id, {
+      ...initial,
+      publication: { ...initial.publication, theme: "editorial" },
+    });
     const copy = await store.createFromTemplate({
       ...template,
       id: "example-master",
@@ -101,6 +106,7 @@ describe("ProjectStore", () => {
         title: "A changed catalog title",
       },
     });
+    expect(copy.publication.theme).toBe("editorial");
     expect(copy.id).toBe("example-master");
     expect(copy.metadata.description).toBe("A curated starting point");
     expect(reopened).toEqual(copy);
@@ -422,4 +428,30 @@ it("preserves the original legacy file beyond rolling backup retention", async (
       join(store.projectPath(project.id), ".earth-stories", "backups"),
     ),
   ).toHaveLength(20);
+});
+
+it("preserves normalized v5 bytes before adopting manual reader fields", async () => {
+  const store = await createStore();
+  const created = await store.create({ title: "Existing composition" });
+  const legacy = await store.save(created.id, {
+    ...created,
+    publication: { ...created.publication, theme: "editorial" },
+  });
+  const path = join(store.projectPath(created.id), "story.json");
+  const original = await readFile(path, "utf8");
+  expect(JSON.parse(original).schema).toBe("earth-stories/project/v5");
+  await store.save(created.id, {
+    ...legacy,
+    publication: { ...legacy.publication, theme: "article" },
+  });
+  expect(JSON.parse(await readFile(path, "utf8")).schema).toBe(
+    "earth-stories/project/v6",
+  );
+  expect(
+    await readFile(
+      join(store.projectPath(created.id), ".earth-stories/pre-v6-story.json"),
+      "utf8",
+    ),
+  ).toBe(original);
+  expect((await store.read(created.id)).publication.theme).toBe("article");
 });

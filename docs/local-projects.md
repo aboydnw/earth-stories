@@ -161,7 +161,8 @@ uploads from active writers before deleting data.
 
 ## Editable artwork and older projects
 
-The current saved format is `earth-stories/project/v5`. Content is stored once;
+Normalized stories use `earth-stories/project/v5`; stories with Article, authored
+widths, map captions, below-map stops or local layer overrides use v6. Content is stored once;
 chapter groups retain familiar authoring and optional shared presentation refers
 to content IDs. The service/editor expose a lossless v4 chapter-authoring projection.
 Artwork remains in a project-level `artworkScenes` registry. See
@@ -170,7 +171,9 @@ Artwork remains in a project-level `artworkScenes` registry. See
 Versions 1–4 are read compatibly without rewriting the file. The first save keeps
 the original bytes in `.earth-stories/pre-v5-story.json`, outside rolling backup
 retention, and writes v5 atomically. Any existing pre-v4 backup remains untouched.
-Older applications cannot edit v5 projects; use a separate copy of the preserved
+Adopting manual reader fields writes v6 and preserves the preceding bytes in
+`.earth-stories/pre-v6-story.json`. Versions 5 and 6 both open through the same
+lossless authoring adapter. Older applications cannot edit v6 projects; use a separate copy of the preserved
 old file when returning to an older application.
 
 A reused scene is shared. Choose **Edit shared scene** to change every named use,

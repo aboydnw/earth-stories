@@ -202,7 +202,8 @@ export class ProjectStore {
 
     const now = new Date().toISOString();
     const project = storyProjectSchema.parse({
-      schema: "earth-stories/project/v1",
+      schema: "earth-stories/project/v4",
+      publication: { theme: "article", profile: "connected" },
       id,
       metadata: {
         title,
@@ -657,8 +658,14 @@ export class ProjectStore {
             "Project history directory cannot be a symbolic link.",
           );
         const previous = await readFile(storyPath, "utf8");
-        if (JSON.parse(previous).schema !== "earth-stories/project/v5") {
-          const preserved = join(privateDirectory, "pre-v5-story.json");
+        const nextSchema = toComposedProject(project).schema;
+        if (JSON.parse(previous).schema !== nextSchema) {
+          const preserved = join(
+            privateDirectory,
+            nextSchema === "earth-stories/project/v6"
+              ? "pre-v6-story.json"
+              : "pre-v5-story.json",
+          );
           const existing = await lstat(preserved).catch(
             (error: NodeJS.ErrnoException) => {
               if (error.code === "ENOENT") return null;

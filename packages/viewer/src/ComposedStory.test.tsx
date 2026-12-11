@@ -121,3 +121,19 @@ it.each(["leading", "trailing", "margin"] as const)(
     ).toBe(placement === "trailing" ? "evidence-intro" : "opening:text");
   },
 );
+
+it("preserves authored sections when the theme is Atlas", () => {
+  const manifest = fixture();
+  manifest.publication.theme = "atlas";
+  const { container } = render(
+    <StoryViewer manifest={manifest} snapshotMode />,
+  );
+  expect(
+    container.querySelector('[data-composition-mode="static"]'),
+  ).toBeTruthy();
+  expect(screen.getAllByText("The glacier retreated.")).toHaveLength(1);
+  expect(screen.getAllByText("Here is the evidence.")).toHaveLength(1);
+  expect(
+    screen.getAllByRole("img", { name: "Supplied fjord" }).length,
+  ).toBeGreaterThan(0);
+});

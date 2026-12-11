@@ -187,30 +187,39 @@ export const defaultReaderPalette: Required<ReaderPalette> = {
   accent: "#cf3f02",
   accentText: "#bf3a00",
 };
-export type ReaderTheme = "cng" | "atlas" | "editorial";
+export type ReaderTheme = "cng" | "atlas" | "editorial" | "article";
 /** Reader-owned defaults shared by archive output, authoring controls and preflight. */
 export function resolveReaderPalette(
   palette: ReaderPalette = {},
   theme: ReaderTheme = "cng",
 ): Required<ReaderPalette> {
   const themeColors =
-    theme === "atlas"
+    theme === "article"
       ? {
-          background: "#f5efdf",
-          surface: "#faf5e9",
-          text: "#203a49",
-          mutedText: "#53616a",
-          accent: "#a4362a",
-          accentText: "#942e24",
+          background: "#fcfbf8",
+          surface: "#ffffff",
+          text: "#242724",
+          mutedText: "#454b46",
+          accent: "#24655b",
+          accentText: "#24655b",
         }
-      : theme === "editorial"
+      : theme === "atlas"
         ? {
-            background: "#f6f1e8",
-            surface: "#f6f1e8",
-            text: "#332b27",
-            mutedText: "#695d54",
+            background: "#f5efdf",
+            surface: "#faf5e9",
+            text: "#203a49",
+            mutedText: "#53616a",
+            accent: "#a4362a",
+            accentText: "#942e24",
           }
-        : {};
+        : theme === "editorial"
+          ? {
+              background: "#f6f1e8",
+              surface: "#f6f1e8",
+              text: "#332b27",
+              mutedText: "#695d54",
+            }
+          : {};
   return { ...defaultReaderPalette, ...themeColors, ...palette };
 }
 export function paletteContrastWarnings(

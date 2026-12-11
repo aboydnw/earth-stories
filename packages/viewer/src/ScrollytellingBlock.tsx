@@ -1,3 +1,4 @@
+import { StoryMapHydrationBoundary } from "./StoryMapHydrationBoundary.js";
 import { ChapterVisualContent } from "./ChapterVisualAccent.js";
 import type { PublicationVisualAccent as VisualAccent } from "@earth-stories/story-schema";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -12,7 +13,13 @@ import type { PublicationRuntimePolicy } from "./publicationRuntime.js";
 type ScrollyChapter = Extract<PublicationChapter, { type: "scrolly" }>;
 
 const sceneKey = (chapter: ScrollyChapter) =>
-  [chapter.assetId, ...chapter.overlayAssetIds].join("|");
+  [
+    chapter.assetId,
+    ...chapter.overlayAssetIds,
+    ...[chapter.assetId, ...chapter.overlayAssetIds].map(
+      (id) => chapter.layerOverrides?.[id]?.visible !== false,
+    ),
+  ].join("|");
 
 export function ScrollytellingBlock({
   chapters,
@@ -22,6 +29,7 @@ export function ScrollytellingBlock({
   runtimePolicy,
   snapshotMode = false,
   visualAccents = [],
+  article = false,
 }: {
   chapters: ScrollyChapter[];
   visualAccents?: VisualAccent[];
@@ -30,7 +38,30 @@ export function ScrollytellingBlock({
   basemapStyle: string;
   runtimePolicy: PublicationRuntimePolicy;
   snapshotMode?: boolean;
+  article?: boolean;
 }) {
+  const [staticLayout, setStaticLayout] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia?.(
+        "(max-width: 840px), (prefers-reduced-motion: reduce)",
+      ).matches === true,
+  );
+  useEffect(() => {
+    const media = window.matchMedia?.(
+      "(max-width: 840px), (prefers-reduced-motion: reduce)",
+    );
+    if (!media) return;
+    const update = () => setStaticLayout(media.matches);
+    media.addEventListener?.("change", update);
+    update();
+    return () => media.removeEventListener?.("change", update);
+  }, []);
+  const separateStops =
+    article &&
+    (staticLayout ||
+      snapshotMode ||
+      chapters.every((c) => c.overlayPosition === "below"));
   const hasAccents = chapters.some((chapter) =>
     visualAccents.some((accent) => accent.chapterId === chapter.id),
   );
@@ -79,13 +110,78 @@ export function ScrollytellingBlock({
     );
     steps.forEach((step) => observer.observe(step));
     return () => observer.disconnect();
-  }, [chapters]);
+  }, [chapters, separateStops]);
 
+  if (separateStops)
+    return (
+      <section
+        className="story-scrolly-static"
+        aria-label="Guided map story"
+        data-layout-width={chapters[0]?.layout?.width}
+      >
+        <a
+          className="story-interaction-skip"
+          href={`#tour-end-${chapters[0]!.id}`}
+        >
+          Skip guided map
+        </a>
+        {chapters.map((chapter) => (
+          <section
+            className="story-scrolly-static__step story-chapter--scrolly"
+            id={chapter.id}
+            data-chapter-id={chapter.id}
+            key={chapter.id}
+          >
+            <StoryMapHydrationBoundary
+              eager={snapshotMode}
+              fallback={
+                <div className="story-map story-map--loading">
+                  Preparing map…
+                </div>
+              }
+            >
+              <MapChapter
+                chapter={{ ...chapter, transition: "instant" }}
+                asset={assets.get(chapter.assetId) ?? null}
+                overlayAssets={chapter.overlayAssetIds.flatMap((id) =>
+                  assets.has(id) ? [assets.get(id)!] : [],
+                )}
+                basemapStyle={basemapStyle}
+                runtimePolicy={runtimePolicy}
+                controlled
+                snapshotMode={snapshotMode}
+              />
+            </StoryMapHydrationBoundary>
+            {chapter.caption && (
+              <p className="story-visual-caption">{chapter.caption}</p>
+            )}
+            <div className="story-copy">
+              <ChapterVisualContent
+                assets={assets}
+                accent={visualAccents.find((a) => a.chapterId === chapter.id)}
+                snapshotMode={snapshotMode}
+              >
+                <h2>{chapter.title}</h2>
+                <ReactMarkdown>{chapter.narrative}</ReactMarkdown>
+              </ChapterVisualContent>
+            </div>
+          </section>
+        ))}
+        <span id={`tour-end-${chapters[0]!.id}`} tabIndex={-1} />
+      </section>
+    );
   return (
     <section
       className={`story-scrolly${hasAccents ? " story-scrolly--with-accents" : ""}`}
       aria-label="Guided map story"
+      data-layout-width={chapters[0]?.layout?.width}
     >
+      <a
+        className="story-interaction-skip"
+        href={`#tour-end-${chapters[0]!.id}`}
+      >
+        Skip guided map
+      </a>
       <div className="story-scrolly__map">
         <Suspense
           fallback={
@@ -153,6 +249,9 @@ export function ScrollytellingBlock({
           </div>
         </Suspense>
       </div>
+      {activeChapter.caption && (
+        <p className="story-visual-caption">{activeChapter.caption}</p>
+      )}
       <div className="story-scrolly__steps" ref={stepsRef}>
         {chapters.map((chapter, index) => (
           <section
@@ -184,6 +283,7 @@ export function ScrollytellingBlock({
           </section>
         ))}
       </div>
+      <span id={`tour-end-${chapters[0]!.id}`} tabIndex={-1} />
     </section>
   );
 }

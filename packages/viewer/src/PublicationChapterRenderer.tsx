@@ -1,3 +1,4 @@
+import { resolveMapAsset } from "./resolveMapAppearance.js";
 import { ChapterVisualContent } from "./ChapterVisualAccent.js";
 import type { PublicationVisualAccent as VisualAccent } from "@earth-stories/story-schema";
 import { IllustratedChapter } from "./IllustratedChapter.js";
@@ -133,7 +134,9 @@ export function PublicationChapterRenderer({
           return overlay ? [overlay] : [];
         })
       : [];
-  const visualizationAssets = [...(asset ? [asset] : []), ...overlayAssets];
+  const visualizationAssets = [...(asset ? [asset] : []), ...overlayAssets].map(
+    (item) => resolveMapAsset(item, chapter.layerOverrides, true)!,
+  );
   const focused =
     composition === "focused-preview" || composition === "authoring-map";
   const mapChapter = chapter.type === "map" || chapter.type === "scrolly";
@@ -143,6 +146,9 @@ export function PublicationChapterRenderer({
       className={`story-chapter story-chapter--${chapter.type}${focused ? " story-chapter--focused" : ""}${visualAccent ? " story-chapter--has-accent" : ""}`}
       id={mediaOnly ? undefined : chapter.id}
       data-chapter-id={chapter.id}
+      data-layout-width={
+        composition === "atlas" ? undefined : chapter.layout?.width
+      }
     >
       {!focused && !mediaOnly ? (
         <p className="story-folio">{String(index + 1).padStart(2, "0")}</p>
@@ -191,6 +197,7 @@ export function PublicationChapterRenderer({
               basemapStyle={basemapStyle}
               runtimePolicy={runtimePolicy}
               interactive={focused ? interactiveMap : true}
+              scrollZoom={composition === "authoring-map"}
               followCamera={focused || composition === "atlas"}
               autoFit={commitAutoFit || usesLegacyAutomaticFit(chapter.camera)}
               commitAutoFit={commitAutoFit}
@@ -291,6 +298,12 @@ export function PublicationChapterRenderer({
           <ChartChapter chapter={chapter} asset={asset} />
         </Suspense>
       ) : null}
+      {(chapter.type === "map" ||
+        chapter.type === "scrolly" ||
+        chapter.type === "flyover") &&
+        chapter.caption && (
+          <p className="story-visual-caption">{chapter.caption}</p>
+        )}
       {visualizationAssets.length ? (
         <VisualizationProvenance assets={visualizationAssets} />
       ) : null}

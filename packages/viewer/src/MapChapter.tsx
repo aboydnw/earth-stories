@@ -1,3 +1,4 @@
+import { resolveMapAsset } from "./resolveMapAppearance.js";
 import {
   lazy,
   Suspense,
@@ -63,6 +64,7 @@ export interface MapChapterProps {
   runtimePolicy?: PublicationRuntimePolicy;
   controlled?: boolean;
   interactive?: boolean;
+  scrollZoom?: boolean;
   followCamera?: boolean;
   autoFit?: boolean;
   commitAutoFit?: boolean;
@@ -448,12 +450,13 @@ function AssetLayer({
 
 export function MapChapter({
   chapter,
-  asset,
-  overlayAssets = [],
+  asset: sourceAsset,
+  overlayAssets: sourceOverlays = [],
   basemapStyle,
   runtimePolicy = DEFAULT_RUNTIME_POLICY,
   controlled = false,
   interactive,
+  scrollZoom = false,
   followCamera,
   autoFit = false,
   commitAutoFit = false,
@@ -465,9 +468,45 @@ export function MapChapter({
   onFitCameraChange,
   onReady,
 }: MapChapterProps) {
+  const asset = useMemo(
+    () => resolveMapAsset(sourceAsset, chapter.layerOverrides),
+    [sourceAsset, chapter.layerOverrides],
+  );
+  const overlayAssets = useMemo(
+    () =>
+      sourceOverlays.flatMap((source) => {
+        const resolved = resolveMapAsset(source, chapter.layerOverrides);
+        return resolved ? [resolved] : [];
+      }),
+    [sourceOverlays, chapter.layerOverrides],
+  );
   const motion = useContext(AtlasMotionContext);
   const [ready, setReady] = useState(false);
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
+  useEffect(() => {
+    if (!mapInstance || typeof ResizeObserver === "undefined") return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        // Container changes (expanded/compact editor) do not emit window resize.
+        // Resizing the canvas must not become an authored camera gesture.
+        const wasProgrammatic = programmaticCamera.current;
+        programmaticCamera.current = true;
+        try {
+          mapInstance.resize();
+        } finally {
+          programmaticCamera.current = wasProgrammatic;
+        }
+      });
+    });
+    observer.observe(mapInstance.getContainer());
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [mapInstance]);
+
   const [primaryBounds, setPrimaryBounds] = useState<
     [number, number, number, number] | null
   >(null);
@@ -610,6 +649,14 @@ export function MapChapter({
     [chapter.camera],
   );
   const mapAssets = asset ? [asset, ...overlayAssets] : overlayAssets;
+  // Overlay legends are opt-in, preserving publications authored before local styles.
+  const legendAssets = mapAssets.filter(
+    (item) =>
+      item.presentation.legendVisible &&
+      (item.id === sourceAsset?.id ||
+        chapter.layerOverrides?.[item.id]?.presentation?.legendVisible ===
+          true),
+  );
   const globeSuppressed =
     Boolean(chapter.camera.globe) && !mapAssets.every(supportsGlobeProjection);
   const globeEnabled = Boolean(chapter.camera.globe) && !globeSuppressed;
@@ -738,6 +785,8 @@ export function MapChapter({
         initialViewState={initialViewState}
         mapStyle={basemapStyle}
         interactive={interaction.interactive}
+        scrollZoom={scrollZoom}
+        cooperativeGestures={!scrollZoom && interaction.interactive}
         projection={globeEnabled ? { type: "globe" } : undefined}
         terrain={
           terrainLocator
@@ -853,28 +902,32 @@ export function MapChapter({
             .join(" · ")}
         </div>
       ) : null}
-      {asset?.presentation.legendVisible ? (
+      {legendAssets.length ? (
         <aside className="story-map__legend" aria-label="Map legend">
-          <strong>{asset.presentation.legendTitle || asset.label}</strong>
-          {Object.keys(asset.presentation.categoryColors).length ? (
-            Object.entries(asset.presentation.categoryColors).map(
-              ([value, color]) => (
-                <span className="story-map__legend-item" key={value}>
-                  <i style={{ background: hexOpacity(color, 0.9) }} />
-                  {value}
+          {legendAssets.map((asset) => (
+            <div key={asset.id}>
+              <strong>{asset.presentation.legendTitle || asset.label}</strong>
+              {Object.keys(asset.presentation.categoryColors).length ? (
+                Object.entries(asset.presentation.categoryColors).map(
+                  ([value, color]) => (
+                    <span className="story-map__legend-item" key={value}>
+                      <i style={{ background: hexOpacity(color, 0.9) }} />
+                      {value}
+                    </span>
+                  ),
+                )
+              ) : (
+                <span className="story-map__legend-item">
+                  <i
+                    style={{
+                      background: hexOpacity(asset.presentation.color, 0.9),
+                    }}
+                  />
+                  Data
                 </span>
-              ),
-            )
-          ) : (
-            <span className="story-map__legend-item">
-              <i
-                style={{
-                  background: hexOpacity(asset.presentation.color, 0.9),
-                }}
-              />
-              Data
-            </span>
-          )}
+              )}
+            </div>
+          ))}
         </aside>
       ) : null}
       {(zarrStepCount > 1 ||

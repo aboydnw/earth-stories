@@ -1,0 +1,84 @@
+import { useState } from "react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import {
+  sourcePresentationSchema,
+  type ProjectChapter,
+  type ProjectSource,
+} from "@earth-stories/story-schema";
+import { MapLayerStyleEditor } from "./MapLayerStyleEditor";
+import { ChapterLayoutEditor } from "./ChapterLayoutEditor";
+import { GuidedStopsEditor } from "./GuidedStopsEditor";
+const source: ProjectSource = {
+  id: "places",
+  kind: "local-geojson",
+  label: "Survey places",
+  path: "data/places.geojson",
+  attribution: null,
+  sizeBytes: null,
+  delivery: "auto",
+  provenance: {
+    publisher: null,
+    sourceUrl: null,
+    licenseName: null,
+    licenseUrl: null,
+    dataUpdatedAt: null,
+    accessedAt: null,
+    staleAfterDays: null,
+    temporalCoverage: null,
+    spatialCoverage: null,
+    transformations: [],
+  },
+  presentation: sourcePresentationSchema.parse({}),
+};
+const chapter: Extract<ProjectChapter, { type: "map" }> = {
+  id: "map",
+  type: "map",
+  title: "Survey map",
+  narrative: "",
+  sourceId: "places",
+  camera: { center: [0, 0], zoom: 3, bearing: 0, pitch: 0 },
+};
+function Controls({ missing = false }: { missing?: boolean }) {
+  const [value, setValue] = useState<ProjectChapter>(chapter);
+  return (
+    <div style={{ maxWidth: 360, padding: 20 }}>
+      <ChapterLayoutEditor chapter={value} onChange={setValue} />
+      {value.type === "map" && (
+        <MapLayerStyleEditor
+          chapter={value}
+          sources={missing ? [] : [source]}
+          sourceUsage={{ places: 2 }}
+          onChange={setValue}
+          onEditSource={() => {}}
+        />
+      )}
+    </div>
+  );
+}
+const meta = {
+  title: "Editor/Manual storytelling",
+  component: Controls,
+} satisfies Meta<typeof Controls>;
+export default meta;
+export const LocalLayers: StoryObj<typeof meta> = {};
+export const MissingSource: StoryObj<typeof meta> = { args: { missing: true } };
+export const TourStops: StoryObj<typeof meta> = {
+  render: () => {
+    const [chapters, setChapters] = useState<ProjectChapter[]>([
+      { ...chapter, id: "one", type: "scrolly", title: "First stop" },
+      { ...chapter, id: "two", type: "scrolly", title: "Second stop" },
+    ]);
+    const [selected, setSelected] = useState("one");
+    return (
+      <div style={{ maxWidth: 360, padding: 20 }}>
+        <GuidedStopsEditor
+          chapters={chapters}
+          selectedId={selected}
+          camera={chapter.camera}
+          onChange={setChapters}
+          onSelect={setSelected}
+        />
+      </div>
+    );
+  },
+};

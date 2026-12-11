@@ -135,7 +135,6 @@ function PublishMenuExample() {
       <PublishMenu
         open={open}
         onOpenChange={setOpen}
-        localReadiness={guidanceReadiness}
         serverReadiness={{
           status: "stale",
           result: null,
@@ -146,7 +145,6 @@ function PublishMenuExample() {
         sourceCount={23}
         previewReviewed={false}
         onLoadReadiness={() => undefined}
-        onPreview={() => undefined}
         onPublish={() => undefined}
       />
     </div>

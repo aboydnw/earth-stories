@@ -39,7 +39,7 @@ describe("EditorShell", () => {
     ]);
   });
 
-  it("mounts only the active panel in compact mode", () => {
+  it("exposes only the active panel in compact mode", () => {
     vi.stubGlobal("matchMedia", matchMedia(true));
 
     render(
@@ -52,11 +52,37 @@ describe("EditorShell", () => {
       />,
     );
 
-    expect(screen.queryByText("Chapter rail")).toBeNull();
+    expect(screen.getByText("Chapter rail").closest("section")?.hidden).toBe(
+      true,
+    );
     expect(screen.getByText("Map canvas")).toBeTruthy();
-    expect(screen.queryByText("Chapter fields")).toBeNull();
+    expect(screen.getByText("Chapter fields").closest("section")?.hidden).toBe(
+      true,
+    );
     const panel = screen.getByRole("tabpanel");
     expect(panel.getAttribute("id")).toBe("editor-region-canvas");
     expect(panel.getAttribute("tabindex")).toBe("0");
   });
+});
+
+it("expands the map without remounting it and returns focus on Escape", async () => {
+  vi.stubGlobal("matchMedia", matchMedia(false));
+  const { default: userEvent } = await import("@testing-library/user-event");
+  render(
+    <EditorShell
+      canExpandMap
+      region="canvas"
+      onRegionChange={() => {}}
+      chapters={<span>Rail</span>}
+      canvas={<input aria-label="Map state" defaultValue="kept" />}
+      inspector={<span>Fields</span>}
+    />,
+  );
+  const map = screen.getByLabelText("Map state");
+  const trigger = screen.getByRole("button", { name: "Expand map" });
+  await userEvent.click(trigger);
+  expect(screen.getByLabelText("Map state")).toBe(map);
+  await userEvent.keyboard("{Escape}");
+  expect(document.activeElement).toBe(trigger);
+  expect(screen.getByLabelText("Map state")).toBe(map);
 });

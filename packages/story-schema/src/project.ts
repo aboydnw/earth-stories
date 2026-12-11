@@ -1,3 +1,4 @@
+import { mapLayerIds } from "./manualStorytelling.js";
 import { storyPresentationSchema } from "./composition.js";
 import { validatePresentation } from "./compositionEditing.js";
 import { contentBindingSchema } from "./contentBindings.js";
@@ -107,6 +108,89 @@ export const flyoverKeyframeSchema = cameraSchema.extend({
   caption: z.string().default(""),
 });
 
+export const sourcePresentationSchema = z.object({
+  opacity: z.number().min(0).max(1).default(0.85),
+  color: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .default("#cf3f02"),
+  strokeColor: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .default("#443f3f"),
+  radius: z.number().min(1).max(40).default(6),
+  sourceLayer: z.string().nullable().default(null),
+  rasterBand: z.number().int().positive().default(1),
+  rescale: z.tuple([z.number(), z.number()]).nullable().default(null),
+  colormap: z.enum(COLORMAP_NAMES).default("viridis"),
+  colormapReversed: z.boolean().default(false),
+  legendTitle: z.string().default(""),
+  legendVisible: z.boolean().default(true),
+  symbolProperty: z.string().nullable().default(null),
+  categoryColors: z
+    .record(z.string(), z.string().regex(/^#[0-9a-f]{6}$/i))
+    .default({}),
+  filterProperty: z.string().nullable().default(null),
+  filterValue: z.string().nullable().default(null),
+});
+export const chapterLayoutSchema = z
+  .object({ width: z.enum(["inline", "wide", "full"]) })
+  .strict();
+// Overrides must omit unspecified fields: partial() alone retains Zod defaults
+// and would accidentally replace inherited source settings when editing one color.
+export const presentationOverridesSchema = z
+  .object({
+    opacity: sourcePresentationSchema.shape.opacity.removeDefault().optional(),
+    color: sourcePresentationSchema.shape.color.removeDefault().optional(),
+    strokeColor: sourcePresentationSchema.shape.strokeColor
+      .removeDefault()
+      .optional(),
+    radius: sourcePresentationSchema.shape.radius.removeDefault().optional(),
+    sourceLayer: sourcePresentationSchema.shape.sourceLayer
+      .removeDefault()
+      .optional(),
+    rasterBand: sourcePresentationSchema.shape.rasterBand
+      .removeDefault()
+      .optional(),
+    rescale: sourcePresentationSchema.shape.rescale.removeDefault().optional(),
+    colormap: sourcePresentationSchema.shape.colormap
+      .removeDefault()
+      .optional(),
+    colormapReversed: sourcePresentationSchema.shape.colormapReversed
+      .removeDefault()
+      .optional(),
+    legendTitle: sourcePresentationSchema.shape.legendTitle
+      .removeDefault()
+      .optional(),
+    legendVisible: sourcePresentationSchema.shape.legendVisible
+      .removeDefault()
+      .optional(),
+    symbolProperty: sourcePresentationSchema.shape.symbolProperty
+      .removeDefault()
+      .optional(),
+    categoryColors: sourcePresentationSchema.shape.categoryColors
+      .removeDefault()
+      .optional(),
+    filterProperty: sourcePresentationSchema.shape.filterProperty
+      .removeDefault()
+      .optional(),
+    filterValue: sourcePresentationSchema.shape.filterValue
+      .removeDefault()
+      .optional(),
+  })
+  .strict();
+export const layerOverridesSchema = z.record(
+  z.string().min(1),
+  z
+    .object({
+      visible: z.boolean().optional(),
+      presentation: presentationOverridesSchema.optional(),
+    })
+    .strict(),
+);
+export type SourcePresentation = z.infer<typeof sourcePresentationSchema>;
+export type LayerOverrides = z.infer<typeof layerOverridesSchema>;
+
 const sourceBaseSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
@@ -116,33 +200,7 @@ const sourceBaseSchema = z.object({
   referenceUsage: z.enum(["reference", "display"]).optional(),
   allowDerivatives: z.boolean().optional(),
   provenance: sourceProvenanceSchema.default(createDefaultSourceProvenance),
-  presentation: z
-    .object({
-      opacity: z.number().min(0).max(1).default(0.85),
-      color: z
-        .string()
-        .regex(/^#[0-9a-f]{6}$/i)
-        .default("#cf3f02"),
-      strokeColor: z
-        .string()
-        .regex(/^#[0-9a-f]{6}$/i)
-        .default("#443f3f"),
-      radius: z.number().min(1).max(40).default(6),
-      sourceLayer: z.string().nullable().default(null),
-      rasterBand: z.number().int().positive().default(1),
-      rescale: z.tuple([z.number(), z.number()]).nullable().default(null),
-      colormap: z.enum(COLORMAP_NAMES).default("viridis"),
-      colormapReversed: z.boolean().default(false),
-      legendTitle: z.string().default(""),
-      legendVisible: z.boolean().default(true),
-      symbolProperty: z.string().nullable().default(null),
-      categoryColors: z
-        .record(z.string(), z.string().regex(/^#[0-9a-f]{6}$/i))
-        .default({}),
-      filterProperty: z.string().nullable().default(null),
-      filterValue: z.string().nullable().default(null),
-    })
-    .optional(),
+  presentation: sourcePresentationSchema.optional(),
 });
 
 export const projectSourceSchema = z.discriminatedUnion("kind", [
@@ -266,12 +324,15 @@ const chapterBaseSchema = z.object({
   id: z.string().min(1),
   title: z.string(),
   narrative: z.string(),
+  layout: chapterLayoutSchema.optional(),
+  layerOverrides: layerOverridesSchema.optional(),
 });
 
 export const legacyProjectChapterSchema = z.discriminatedUnion("type", [
   chapterBaseSchema.extend({ type: z.literal("prose") }),
   chapterBaseSchema.extend({
     type: z.literal("map"),
+    caption: z.string().optional(),
     camera: cameraSchema,
     sourceId: z.string().min(1),
     overlaySourceIds: z.array(z.string().min(1)).optional(),
@@ -280,11 +341,12 @@ export const legacyProjectChapterSchema = z.discriminatedUnion("type", [
   }),
   chapterBaseSchema.extend({
     type: z.literal("scrolly"),
+    caption: z.string().optional(),
     camera: cameraSchema,
     sourceId: z.string().min(1),
     overlaySourceIds: z.array(z.string().min(1)).optional(),
     transition: z.enum(["fly-to", "instant"]).optional(),
-    overlayPosition: z.enum(["left", "right"]).optional(),
+    overlayPosition: z.enum(["left", "right", "below"]).optional(),
     temporalPosition: z.number().min(0).max(1).optional(),
   }),
   chapterBaseSchema.extend({
@@ -316,6 +378,7 @@ export const legacyProjectChapterSchema = z.discriminatedUnion("type", [
   }),
   chapterBaseSchema.extend({
     type: z.literal("flyover"),
+    caption: z.string().optional(),
     sourceId: z.string().min(1).nullable().default(null),
     overlaySourceIds: z.array(z.string().min(1)).default([]),
     keyframes: z.array(flyoverKeyframeSchema).min(2),
@@ -441,6 +504,17 @@ export const storyProjectV4Schema = z
   .object({
     ...storyProjectV3Schema.shape,
     schema: z.literal("earth-stories/project/v4"),
+    publication: storyProjectV3Schema.shape.publication
+      .removeDefault()
+      .extend({
+        theme: z.enum(["cng", "editorial", "atlas", "article"]).default("cng"),
+      })
+      .default({
+        profile: "connected",
+        theme: "cng",
+        offlineBasemap: { mode: "neutral" },
+      }),
+
     chapters: z.array(artworkChapterSchema).min(1),
     artworkScenes: z.array(artworkSceneSchema).default([]),
     contentBindings: z.array(contentBindingSchema).optional(),
@@ -450,6 +524,24 @@ export const storyProjectV4Schema = z
   })
   .strict()
   .superRefine((project, ctx) => {
+    project.chapters.forEach((chapter, index) => {
+      const ids = new Set(mapLayerIds(chapter));
+      for (const id of Object.keys(chapter.layerOverrides ?? {})) {
+        if (
+          !(
+            chapter.type === "map" ||
+            chapter.type === "scrolly" ||
+            chapter.type === "flyover"
+          ) ||
+          !ids.has(id)
+        )
+          ctx.addIssue({
+            code: "custom",
+            path: ["chapters", index, "layerOverrides", id],
+            message: "Layer overrides must reference a layer used by this map",
+          });
+      }
+    });
     for (const message of validatePresentation(project))
       ctx.addIssue({ code: "custom", path: ["presentation"], message });
     const scenes = new Map(project.artworkScenes.map((s) => [s.id, s]));
@@ -476,6 +568,7 @@ export const storyProjectV4Schema = z
     const legacy = {
       ...rest,
       schema: "earth-stories/project/v3",
+      publication: { ...project.publication, theme: "cng" },
       chapters: project.chapters.map((c) => {
         if (c.type !== "illustrated") return c;
         const { sceneId, ...p } = c;
@@ -522,7 +615,11 @@ function migrateStoryProjectV1(value: unknown): unknown {
 export const storyProjectSchema = z.preprocess((value, ctx) => {
   if (!value || typeof value !== "object") return value;
   let migrated: unknown = value;
-  if ((value as { schema?: unknown }).schema === "earth-stories/project/v5")
+  if (
+    ["earth-stories/project/v5", "earth-stories/project/v6"].includes(
+      String((value as { schema?: unknown }).schema),
+    )
+  )
     return fromComposedProject(value as ComposedProject);
   if ((migrated as { schema?: unknown }).schema === "earth-stories/project/v1")
     migrated = migrateStoryProjectV1(migrated);
@@ -574,6 +671,7 @@ export function parseStoryProject(value: unknown): StoryProject {
       return storyProjectSchema.parse(value);
     case "earth-stories/project/v4":
       return storyProjectV4Schema.parse(value);
+    case "earth-stories/project/v6":
     case "earth-stories/project/v5":
       return fromComposedProject(value as ComposedProject);
     default:

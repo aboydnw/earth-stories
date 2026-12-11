@@ -1,3 +1,4 @@
+import { usesManualStorytelling } from "@earth-stories/story-schema";
 import { publicationSources } from "./publicationSources.js";
 import { compilePresentation } from "./composition.js";
 import { resolveProjectArtwork } from "./artworkResolution.js";
@@ -373,6 +374,13 @@ function compileChapter(chapter: ProjectChapter): PublicationChapter {
     id: chapter.id,
     title: chapter.title,
     narrative: chapter.narrative,
+    ...("caption" in chapter && chapter.caption !== undefined
+      ? { caption: chapter.caption }
+      : {}),
+    ...(chapter.layout ? { layout: chapter.layout } : {}),
+    ...(chapter.layerOverrides
+      ? { layerOverrides: chapter.layerOverrides }
+      : {}),
   };
 
   switch (chapter.type) {
@@ -550,9 +558,11 @@ export function compileProject(
     throw new Error("The neutral offline basemap has undeclared resources");
 
   return publicationManifestSchema.parse({
-    schema: authored.presentation
-      ? "earth-stories/publication/v4"
-      : "earth-stories/publication/v3",
+    schema: usesManualStorytelling(authored)
+      ? "earth-stories/publication/v5"
+      : authored.presentation
+        ? "earth-stories/publication/v4"
+        : "earth-stories/publication/v3",
     presentation: compilePresentation(authored, compileScene),
     build: {
       id: buildId,

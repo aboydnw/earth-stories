@@ -1,3 +1,4 @@
+import { usesManualStorytelling } from "./manualStorytelling.js";
 import { z } from "zod";
 import type { ContentBinding } from "./contentBindings.js";
 import {
@@ -25,7 +26,7 @@ export type ComposedProject = Omit<
   StoryProject,
   "schema" | "chapters" | "contentBindings"
 > & {
-  schema: "earth-stories/project/v5";
+  schema: "earth-stories/project/v5" | "earth-stories/project/v6";
   content: ContentBlock[];
   chapters: ChapterGroup[];
 };
@@ -88,7 +89,7 @@ export const composedProjectSchema: z.ZodType<ComposedProject> = z.lazy(() => {
   return z
     .object({
       ...fields,
-      schema: z.literal("earth-stories/project/v5"),
+      schema: z.enum(["earth-stories/project/v5", "earth-stories/project/v6"]),
       chapters: z
         .array(
           z
@@ -181,7 +182,9 @@ export function toComposedProject(input: StoryProject): ComposedProject {
     );
   return composedProjectSchema.parse({
     ...project,
-    schema: "earth-stories/project/v5",
+    schema: usesManualStorytelling(project)
+      ? "earth-stories/project/v6"
+      : "earth-stories/project/v5",
     content: project.chapters.flatMap(blocksFor),
     chapters: project.chapters.map((c) => ({
       id: c.id,

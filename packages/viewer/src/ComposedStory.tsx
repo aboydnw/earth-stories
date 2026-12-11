@@ -177,6 +177,7 @@ export function ComposedStory({
         <div key={`guided-${block.id}`}>
           <Suspense fallback={<p>Preparing guided map…</p>}>
             <ScrollytellingBlock
+              article={manifest.publication.theme === "article"}
               chapters={guided}
               startIndex={startIndex}
               assets={assets}

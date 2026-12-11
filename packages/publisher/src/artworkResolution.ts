@@ -4,8 +4,13 @@ import {
   type StoryProjectV3,
 } from "@earth-stories/story-schema";
 
+export type ResolvedStoryProject = Omit<StoryProjectV3, "publication"> &
+  Pick<StoryProject, "publication">;
+
 /** Resolve authoring identity only at the reader boundary; never persist this view. */
-export function resolveProjectArtwork(project: StoryProject): StoryProjectV3 {
+export function resolveProjectArtwork(
+  project: StoryProject,
+): ResolvedStoryProject {
   const {
     artworkScenes,
     visualSequences,

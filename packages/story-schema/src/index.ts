@@ -34,3 +34,5 @@ export * from "./compositionChanges.js";
 export * from "./compositionEditing.js";
 
 export * from "./publicationComposition.js";
+
+export * from "./manualStorytelling.js";

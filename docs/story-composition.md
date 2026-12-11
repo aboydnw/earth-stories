@@ -31,7 +31,8 @@ flowchart TD
   Sources --> Scenes
 ```
 
-The saved project is `earth-stories/project/v5`. Chapter IDs and content IDs remain
+The saved project is `earth-stories/project/v5`, or v6 when it uses the new manual
+reader fields (Article, widths, captions, below-map stops or local layer styling). Chapter IDs and content IDs remain
 stable. Chapter groups specify reading order; optional presentation sections refer
 to that content without holding copies. The editor/service still use a lossless v4
 chapter-shaped authoring projection. `contentBindings` in that projection stores
@@ -39,7 +40,8 @@ only IDs and text boundaries; it is not a second persisted narrative.
 
 Old projects are converted on read and written in v5 on save. The original file is
 retained as `.earth-stories/pre-v5-story.json` outside rolling backup retention.
-Existing pre-v4 backups remain untouched. Older applications cannot edit v5 files.
+Adopting manual reader fields instead writes v6 and preserves the previous file
+as `.earth-stories/pre-v6-story.json`. Existing pre-v4 backups remain untouched. Older applications cannot edit v5 files.
 
 ## Enhance with AI
 
