@@ -93,7 +93,7 @@ Files: new fixtures/manual-article and fixtures/manual-map-led story files using
 - [x] Run all baseline checks, test:publishing:no-git and test:offline-runtime. Fix regressions and record exact results.
 - [x] Exercise browser editor and compiled readers at 390/768/1024/1440px, zoom 200%, reduced motion and keyboard. Capture Article, guided and legacy comparison screenshots. Record unavailable real-device/desktop checks accurately.
 - [x] Self-review diff for spec coverage, secrets, unintentional defaults, provenance loss and unrelated changes. Mark task checkboxes with actual completion only.
-- [ ] Commit, push codex/manual-storytelling and create one ready-for-review PR with validation evidence and screenshots. Attach PR to this chat. Do not merge or deploy.
+- [x] Commit, push codex/manual-storytelling and create one ready-for-review PR with validation evidence and screenshots. Attach PR to this chat. Do not merge or deploy.
 
 ## Integration adjustment
 
@@ -103,3 +103,5 @@ presentation reconciliation are preserved. See the specification addendum.
 The initial redesign checkpoint is followed by an integration merge and final
 validation; all phases remain in one PR. New fixtures exercise real sources and
 new migration tests cover v6 persistence, pre-v6 preservation and publication v5.
+
+Delivery: [PR #56](https://github.com/aboydnw/earth-stories/pull/56), ready for review. No merge or deployment. Validation limitations are recorded in the PR and review evidence.
