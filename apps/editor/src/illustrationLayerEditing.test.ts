@@ -26,11 +26,11 @@ it("moves the entire animation track without losing its source or changing its m
   const moved = positionLayer(layer, "x", 0.25);
   expect(moved.keyframes.map((k) => k.x)).toEqual([0.35, 0.4]);
   expect(moved.kind === "image" && moved.sourceId).toBe("clouds");
-  expect(positionLayer(layer, "x", Infinity)).toEqual(layer);
+  expect(() => positionLayer(layer, "x", Infinity)).toThrow();
 });
 it("resizes proportionally and refuses an out-of-bounds dimension", () => {
   expect(resizeLayer(layer, 0.4)).toMatchObject({ width: 0.4, height: 0.3 });
-  expect(resizeLayer(layer, 0)).toEqual(layer);
+  expect(() => resizeLayer(layer, 0)).toThrow();
 });
 it("produces restrained movement and a stable still without changing the base artwork", () => {
   const next = motionLayer(layer, "rise");

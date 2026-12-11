@@ -3,6 +3,8 @@ import {
   createDefaultSourceProvenance,
   parseStoryProject,
   projectChapterSchema,
+  artworkChapterSchema,
+  createArtworkScene,
   projectSourceSchema,
 } from "@earth-stories/story-schema";
 import type { ServiceClient } from "./client.js";
@@ -75,8 +77,32 @@ export function buildTools(client: ServiceClient): Tool[] {
         chapter: z.record(z.string(), z.unknown()),
       },
       run: async (args) => {
-        const chapter = projectChapterSchema.parse(args.chapter);
-        const project = await client.readProject(String(args.projectId));
+        const supplied = args.chapter;
+        const input =
+          supplied && typeof supplied === "object" && "sceneId" in supplied
+            ? artworkChapterSchema.parse(supplied)
+            : projectChapterSchema.parse(supplied);
+        const project = structuredClone(
+          await client.readProject(String(args.projectId)),
+        );
+        const chapter =
+          input.type === "illustrated" && "scene" in input
+            ? (() => {
+                const { scene, ...placement } = input;
+                const sceneId = crypto.randomUUID();
+                project.artworkScenes.push(
+                  createArtworkScene(
+                    scene,
+                    sceneId,
+                    (input.alt.trim() || input.title.trim() || "Artwork").slice(
+                      0,
+                      200,
+                    ),
+                  ),
+                );
+                return { ...placement, sceneId };
+              })()
+            : input;
         const saved = await client.saveProject({
           ...project,
           chapters: [...project.chapters, chapter],

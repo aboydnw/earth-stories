@@ -3633,3 +3633,16 @@ nav {
 .editor-topbar {
   column-gap: 8px;
 }
+@media (max-width: 480px) {
+  .editor-topbar {
+    grid-template-columns: minmax(36px, 1fr) auto auto auto;
+    column-gap: 4px;
+  }
+  .editor-topbar .editor-brand {
+    padding-inline: 6px;
+  }
+  .editor-topbar > button:not(.editor-brand),
+  .editor-topbar .publish-menu > button {
+    padding-inline: 8px;
+  }
+}

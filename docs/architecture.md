@@ -121,13 +121,19 @@ runtime contract rather than installation polish.
 
 ## Manual storytelling contracts
 
-Project and publication v4 add the explicit Article reader, chapter width intent,
-and map-local layer overrides. v1–v3 inputs migrate through the canonical parsers
-without selecting Article or changing stable IDs. Fresh blank creation selects
-Article explicitly; copied examples preserve their theme. Older binaries reject
-the v4 version marker rather than silently dropping newly authored fields.
+Manual reader fields use normalized project v6 and publication v5: Article, chapter
+width intent, map captions and local layer overrides. The service retains the
+existing v4 authoring projection; legacy normalized projects remain v5 and legacy
+publications remain v3/v4 until new fields are authored. Old inputs migrate without
+selecting Article or changing stable IDs. Fresh blank creation selects Article;
+copied examples preserve their theme. Older binaries reject the new persisted
+version markers rather than silently dropping newly authored fields.
 
 Local layer appearance resolves against shared source defaults without changing
 asset IDs, provenance or delivery. Compilation carries the chapter overrides;
 the shared map renderer applies them for ordinary maps, tours, flyovers and
 captures. Reset removes an override and restores shared-default inheritance.
+
+## Story composition
+
+Editable persistence is normalized project v5; the mature editor/service use a lossless chapter-authoring adapter. Optional presentation references stable content IDs, while the compiler resolves shared scenes and text ranges into publication v4. Preview and publication use the same renderer. See [story composition](story-composition.md) for contracts, recovery and capability limits.

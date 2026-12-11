@@ -45,6 +45,25 @@ Save, preview, preparation, publishing, restart, and reopen form the documented
 pilot evaluation loop. Sources: [local projects](local-projects.md),
 [publishing](publication.md), [examples](examples.md), and [pilot guide](pilot-macos.md).
 
+## Coherent presentation with simple authoring
+
+The chapter-first workflow remains the entry point. Optional appearance and shared
+visual controls let multiple chapters read as one continuous presentation, manually
+or through reviewed AI proposals. See [story composition](story-composition.md),
+including the current image-editing provider limitation. This does not change the
+pilot audience, deployment model or desktop release gates.
+
+## Manual storytelling
+
+Fresh blank stories use the Article reader; examples and existing projects keep
+their chosen theme. Save, Preview and Publish sit together in the editor header.
+Preview saves pending edits before opening the full reader. Maps have an expanded
+editing view, chapter-local Layers & style, and explicit shared-source editing.
+Guided stops support capture and recapture without silently replacing saved views.
+New experimental AI and illustration actions are under Story settings → Labs;
+existing artwork stays editable in context. See the [design patterns](design/patterns.md#manual-storytelling-and-article-reader)
+and [review evidence](review/manual-storytelling/README.md).
+
 ## Implemented baseline
 
 - Prose, maps, scrollytelling, images, video, rich charts, and flyovers use one

@@ -108,7 +108,7 @@ export function deriveAuthoringReadiness(
         message: `“${chapter.title || "Untitled chapter"}” is missing required ${chapter.type} settings.`,
         resolution: "Complete the required chapter fields before previewing.",
       });
-    for (const resourceId of referencedSourceIds(chapter)) {
+    for (const resourceId of referencedSourceIds(chapter, project)) {
       if (sourceIds.has(resourceId)) continue;
       findings.push({
         id: `chapter-source-${chapter.id}-${resourceId}`,
@@ -277,7 +277,8 @@ export function deriveAuthoringReadiness(
       chapter.type === "scrolly" ||
       chapter.type === "image" ||
       chapter.type === "chart" ||
-      (chapter.type === "flyover" && referencedSourceIds(chapter).length > 0),
+      (chapter.type === "flyover" &&
+        referencedSourceIds(chapter, project).length > 0),
   );
   const dataBlocked = findings.some(
     ({ area, severity }) => area === "data" && severity === "error",

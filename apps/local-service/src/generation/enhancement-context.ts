@@ -14,6 +14,7 @@ import { prepareReferences } from "./reference-inputs.js";
 export type SourceFile = { path: string; size: number; modified: number };
 export type EnhancementSnapshot = {
   project: StoryProject;
+  artworkScope?: import("@earth-stories/story-schema").ArtworkScope;
   files: SourceFile[];
   references: PreparedReference[];
   warnings: string[];

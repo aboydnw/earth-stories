@@ -54,6 +54,9 @@
       "zoom": "200% without page overflow",
       "guidedEditor": "capture adds one stop without overwriting the original",
       "narrowEditor": "390px without page overflow"
+    },
+    {
+      "legacy": "Field Journal, Atlas and illustrated reader render at 1440px and 390px without Article styling or overflow"
     }
   ],
   "errors": []

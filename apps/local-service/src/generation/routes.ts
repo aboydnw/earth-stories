@@ -25,7 +25,7 @@ async function body(req: IncomingMessage, limit = 140 * 1024 * 1024) {
       throw new Error("Generation request exceeds its size limit.");
     chunks.push(Buffer.from(chunk));
   }
-  return JSON.parse(Buffer.concat(chunks).toString());
+  return size ? JSON.parse(Buffer.concat(chunks).toString()) : {};
 }
 export async function generationRoute(
   req: IncomingMessage,
@@ -84,6 +84,7 @@ export async function generationRoute(
       json(res, 200, {
         configured: jobs.provider.configured,
         running: jobs.activity() > 0,
+        visualReview: await jobs.capability(),
       });
       return true;
     }
@@ -114,6 +115,35 @@ export async function generationRoute(
       );
       return true;
     }
+    // Explicit diagnostic baseline only; ordinary new generation never downgrades.
+    if (
+      url.pathname === "/api/generation/evaluation/jobs" &&
+      req.method === "POST"
+    ) {
+      const input = z
+        .object({
+          mode: z.literal("legacy-single-call"),
+          brief: z.unknown(),
+          projectId: z.string().max(64).optional(),
+          sourceUpdated: z.string().datetime().optional(),
+        })
+        .strict()
+        .parse(await body(req));
+      json(
+        res,
+        202,
+        publicJob(
+          await jobs.start(
+            input.brief,
+            input.projectId,
+            {},
+            input.sourceUpdated,
+            input.mode,
+          ),
+        ),
+      );
+      return true;
+    }
     if (url.pathname === "/api/generation/jobs" && req.method === "POST") {
       json(res, 202, publicJob(await jobs.start(await body(req))));
       return true;
@@ -138,13 +168,75 @@ export async function generationRoute(
       json(res, 200, publicJob(await jobs.cancel(id)));
     else if (action === "retry" && req.method === "POST")
       json(res, 202, publicJob(await jobs.retry(id)));
-    else if (action === "accept" && req.method === "POST")
-      json(res, 200, await jobs.accept(id));
+    else if (action === "selection" && req.method === "POST") {
+      const input = z
+        .object({
+          expectedDigest: z.string().regex(/^[a-f0-9]{64}$/),
+          selectedIds: z
+            .array(z.string().min(1).max(80))
+            .max(12)
+            .refine(
+              (ids) => new Set(ids).size === ids.length,
+              "Selection IDs must be distinct.",
+            ),
+        })
+        .strict()
+        .parse(await body(req, 65536));
+      json(res, 200, publicJob(await jobs.selectChanges(id, input)));
+    } else if (action === "accept" && req.method === "POST") {
+      const input = z
+        .object({
+          acknowledgeVisualFindings: z.boolean().optional(),
+          expectedDigest: z
+            .string()
+            .regex(/^[a-f0-9]{64}$/)
+            .optional(),
+        })
+        .strict()
+        .parse(await body(req, 65536));
+      json(
+        res,
+        200,
+        input.expectedDigest
+          ? await jobs.accept(id, {
+              expectedDigest: input.expectedDigest,
+              ...(input.acknowledgeVisualFindings !== undefined
+                ? { acknowledgeVisualFindings: input.acknowledgeVisualFindings }
+                : {}),
+            })
+          : await jobs.accept(id),
+      );
+    } else if (action === "source" && req.method === "GET")
+      json(res, 200, await jobs.reviewSource(id));
     else if (action === "preview" && req.method === "GET")
       json(res, 200, await jobs.preview(id));
-    else if (action?.startsWith("assets/") && req.method === "GET") {
+    else if (action?.startsWith("previews/") && req.method === "GET") {
+      const bytes = await jobs.reviewArtifact(
+        id,
+        action.slice(9).replace(/\.png$/, ""),
+      );
+      res.writeHead(200, {
+        "content-type": "image/png",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      });
+      res.end(bytes);
+    } else if (action?.startsWith("assets/") && req.method === "GET") {
       const job = await jobs.get(id);
-      if (!job.candidate?.assets.some((a) => a.path === action))
+      if (
+        !job.candidate?.assets.some((a) => a.path === action) &&
+        !job.artworkChanges?.groups.some((g) =>
+          g.scenes.some((s) =>
+            s.layers.some(
+              (l) =>
+                l.kind === "image" &&
+                job.assets.some(
+                  (a) => a.id === l.sourceId && a.path === action,
+                ),
+            ),
+          ),
+        )
+      )
         throw new Error("Asset is not part of this candidate.");
       const bytes = await jobs.asset(id, action);
       res.writeHead(200, {

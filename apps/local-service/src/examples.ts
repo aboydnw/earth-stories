@@ -183,6 +183,7 @@ function exampleConnection(id: string): ExampleConnection {
 
 const antakya: StoryProject = {
   schema: "earth-stories/project/v4",
+  artworkScenes: [],
   id: "example-antakya",
   metadata: {
     title: "Antakya from above",
@@ -272,6 +273,7 @@ const antakya: StoryProject = {
 
 const boundaries: StoryProject = {
   schema: "earth-stories/project/v4",
+  artworkScenes: [],
   id: "example-boundaries",
   metadata: {
     title: "Lines on a shared planet",
@@ -433,6 +435,7 @@ const boundaries: StoryProject = {
 
 const pointCloud: StoryProject = {
   schema: "earth-stories/project/v4",
+  artworkScenes: [],
   id: "example-point-cloud",
   metadata: {
     title: "Anatomy of a point cloud",
@@ -597,6 +600,7 @@ const pointCloud: StoryProject = {
 
 const temporalFields: StoryProject = {
   schema: "earth-stories/project/v4",
+  artworkScenes: [],
   id: "example-temporal-fields",
   metadata: {
     title: "Fields through time",
@@ -745,6 +749,7 @@ const temporalFields: StoryProject = {
 
 const richMedia: StoryProject = {
   schema: "earth-stories/project/v4",
+  artworkScenes: [],
   id: "example-rich-media",
   metadata: {
     title: "A story beyond the map",
@@ -870,6 +875,7 @@ const stormAppearance = {
 
 const stormTrack: StoryProject = {
   schema: "earth-stories/project/v4",
+  artworkScenes: [],
   id: "example-storm-track",
   metadata: {
     title: "Tracking a hurricane",

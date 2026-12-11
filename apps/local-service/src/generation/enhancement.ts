@@ -6,6 +6,8 @@ import {
 import { compileProject } from "@earth-stories/publisher/compile";
 import {
   storyProjectSchema,
+  createArtworkScene,
+  type SceneDefinition,
   type GenerationCandidate,
   type GenerationJob,
   type StoryProject,
@@ -54,9 +56,27 @@ export function assembleEnhancement(
   validateSuppliedImages(
     plan,
     job.assets.map((a) => a.id),
+    job.assets.filter((a) => a.usage === "display").map((a) => a.id),
   );
   validateSuppliedSources(job.assets, source.sources);
   const project = structuredClone(source);
+  const prefix = `generated-${digestBytes(JSON.stringify(plan)).slice(0, 16)}`;
+  const addScene = (
+    scene: SceneDefinition,
+    kind: string,
+    index: number,
+    name: string,
+  ) => {
+    const id = `${prefix}-${kind}-${index}`;
+    if (project.artworkScenes.some((s) => s.id === id))
+      throw new Error("This artwork is already present.");
+    project.artworkScenes.push(
+      createArtworkScene(scene, id, (name.trim() || "Artwork").slice(0, 200), {
+        kind: "generated",
+      }),
+    );
+    return id;
+  };
   project.sources.push(
     ...job.assets
       .filter((a) => !source.sources.some((s) => s.id === a.id))
@@ -66,13 +86,19 @@ export function assembleEnhancement(
   if (plan.visualSequences?.length)
     project.visualSequences = [
       ...(source.visualSequences ?? []),
-      ...plan.visualSequences,
+      ...plan.visualSequences.map(({ scene, ...p }, i) => ({
+        ...p,
+        sceneId: addScene(scene, "sequence", i, p.alt),
+      })),
     ];
   for (const accent of plan.visualAccents ?? []) additions.add(accent.id);
   if (plan.visualAccents?.length)
     project.visualAccents = [
       ...(source.visualAccents ?? []),
-      ...plan.visualAccents,
+      ...plan.visualAccents.map(({ scene, ...p }, i) => ({
+        ...p,
+        sceneId: addScene(scene, "accent", i, p.alt),
+      })),
     ];
   const edited = new Set<string>();
   let changed = 0;
@@ -97,14 +123,24 @@ export function assembleEnhancement(
     chapter.narrative = pieces.join(edit.after);
     edited.add(chapter.id);
   }
+  const chapters = plan.chapters.map((c, i) => {
+    if (c.type !== "illustrated" || !c.scene)
+      throw new Error("Expected illustration chapter");
+    const { scene, ...placement } = c;
+    return {
+      ...placement,
+      type: "illustrated" as const,
+      sceneId: addScene(scene, "chapter", i, c.alt || c.title),
+    };
+  });
   const inserted = (anchor: string | null) =>
-    plan.chapters
+    chapters
       .filter((c) => c.afterChapterId === anchor)
       .map(({ afterChapterId: _anchor, ...c }) => c);
   project.chapters = [
     ...inserted(null),
     ...project.chapters.flatMap((c) => [c, ...inserted(c.id)]),
-  ] as StoryProject["chapters"];
+  ];
   const parsed = storyProjectSchema.parse(project);
   compileProject(parsed);
   const data = {

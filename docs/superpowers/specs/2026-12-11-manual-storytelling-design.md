@@ -56,3 +56,15 @@ Real-data plain fixture: title, two passages, photo, two-layer map and chart. Ma
 ## Risks resolved by implementation evidence
 
 Current cameras debounce 700ms: flush must occur before snapshotting a save. Source styling currently lives on shared assets: use immutable per-chapter resolution rather than source mutation. Guided scene cache keys currently include only asset IDs: style changes must participate or resolve per active stop. Source schemas and generation contracts have version literals: audit all producers, not just browser types. App.tsx is large: extract bounded controls/helpers rather than add another editing engine.
+
+## Integration with newly merged composition and artwork work
+
+During implementation, PRs #54 and #55 merged into main. Their artwork registry,
+normalized content persistence, optional presentation and contextual artwork
+editing are retained. Manual reader fields use normalized project v6 and
+publication v5; the editor/service retain the established v4 authoring projection.
+Older stories without these fields retain v5 persistence and v3/v4 publications.
+A pre-v6 backup preserves the previous bytes when a story adopts new fields.
+Shared presentation continues to own section arrangement; chapter visual widths
+are bounded within their containing presentation rather than escaping it.
+Labs creates independent artwork scenes through the merged registry contract.

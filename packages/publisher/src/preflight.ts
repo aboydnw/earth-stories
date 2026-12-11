@@ -130,7 +130,7 @@ export async function preflightPublication(
     const dependency = inventory.find(
       (candidate) => candidate.id === `source:${source.id}:data`,
     );
-    if (dependency?.delivery === "unsupported") continue;
+    if (!dependency || dependency.delivery === "unsupported") continue;
     if (dependency?.delivery === "connected") {
       let safe = false;
       try {
@@ -320,9 +320,12 @@ export async function preflightPublication(
       resolution:
         "Review the dependency report. Earth Stories does not claim offline support yet.",
     });
-  if (project.publication.palette)
+  if (project.publication.palette || project.presentation?.design?.palette)
     for (const [index, message] of paletteContrastWarnings(
-      project.publication.palette,
+      {
+        ...project.publication.palette,
+        ...project.presentation?.design?.palette,
+      },
       project.publication.theme,
     ).entries())
       issues.push({

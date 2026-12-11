@@ -19,9 +19,10 @@ export function assembleCandidate(job: GenerationJob): GenerationCandidate {
   validateSuppliedImages(
     plan,
     job.assets.map((a) => a.id),
+    job.assets.filter((a) => a.usage === "display").map((a) => a.id),
   );
   const project = storyProjectSchema.parse({
-    schema: "earth-stories/project/v4",
+    schema: "earth-stories/project/v3",
     id: `story-${job.id}`,
     metadata: {
       title: plan.title,

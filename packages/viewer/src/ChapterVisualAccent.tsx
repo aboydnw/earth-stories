@@ -100,6 +100,7 @@ export function ChapterVisualAccent({
   return (
     <figure className="story-accent-art">
       <SceneCanvas
+        target={{ kind: "accent", id: accent.id }}
         assets={assets}
         scene={accent.scene}
         progress={progress}

@@ -8,6 +8,7 @@ import {
   sourceProvenanceSchema,
   projectSourceSchema,
   storyProjectSchema,
+  storyProjectV3Schema,
 } from "./project.js";
 import { publicationAssetSchema } from "./publication.js";
 
@@ -261,14 +262,15 @@ describe("storyProjectSchema", () => {
 });
 
 it("round trips a v3 illustrated scene and palette without changing stable IDs", async () => {
-  const base = parseStoryProject(
-    JSON.parse(
+  const base = storyProjectV3Schema.parse({
+    ...JSON.parse(
       await readFile(
         join(process.cwd(), "fixtures/field-notes/story.json"),
         "utf8",
       ),
     ),
-  );
+    schema: "earth-stories/project/v3",
+  });
   const scene = projectChapterSchema.parse({
     id: "scene",
     type: "illustrated",
@@ -302,9 +304,12 @@ it("round trips a v3 illustrated scene and palette without changing stable IDs",
     chapters: [scene],
     publication: { ...base.publication, palette: { text: "#112233" } },
   };
-  expect(parseStoryProject(JSON.parse(JSON.stringify(project)))).toEqual(
-    project,
+  const migrated = parseStoryProject(project);
+  expect(parseStoryProject(JSON.parse(JSON.stringify(migrated)))).toEqual(
+    migrated,
   );
+  if (scene.type !== "illustrated") throw new Error("fixture");
+  expect(migrated.artworkScenes[0]).toMatchObject(scene.scene);
   const v2 = { ...base, schema: "earth-stories/project/v2" };
-  expect(parseStoryProject(v2)).toEqual(base);
+  expect(parseStoryProject(v2)).toEqual(parseStoryProject(base));
 });

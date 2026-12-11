@@ -1,3 +1,5 @@
+import { usesManualStorytelling } from "./manualStorytelling.js";
+import { publicationPresentationSchema } from "./publicationComposition.js";
 import {
   publicationVisualAccentsSchema,
   validateVisualAccents,
@@ -476,15 +478,30 @@ export const publicationManifestV3Schema = publicationManifestV2BaseSchema
           });
   });
 
+/** V4 adds resolved presentation while retaining all earlier publication policy. */
 export const publicationManifestV4Schema = z
   .object({
     ...publicationManifestV3Schema.shape,
-    schema: z.literal("earth-stories/publication/v4"),
+    schema: z.enum([
+      "earth-stories/publication/v3",
+      "earth-stories/publication/v4",
+      "earth-stories/publication/v5",
+    ]),
     publication: publicationManifestV3Schema.shape.publication.extend({
       theme: z.enum(["cng", "editorial", "atlas", "article"]),
     }),
+    presentation: publicationPresentationSchema.optional(),
   })
   .superRefine((manifest, ctx) => {
+    if (
+      usesManualStorytelling(manifest) &&
+      manifest.schema !== "earth-stories/publication/v5"
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["schema"],
+        message: "Manual storytelling fields require publication v5",
+      });
     manifest.chapters.forEach((chapter, index) => {
       const ids = new Set(
         "assetId" in chapter
@@ -509,18 +526,136 @@ export const publicationManifestV4Schema = z
             message: "Layer overrides must reference a layer used by this map",
           });
     });
-    const legacy = publicationManifestV3Schema.safeParse({
-      ...manifest,
+    const { presentation, ...legacy } = manifest;
+    const old = publicationManifestV3Schema.safeParse({
+      ...legacy,
       schema: "earth-stories/publication/v3",
       publication: { ...manifest.publication, theme: "cng" },
     });
-    if (!legacy.success)
-      for (const issue of legacy.error.issues)
+    if (!old.success)
+      for (const issue of old.error.issues) ctx.addIssue({ ...issue });
+    const p = manifest.presentation;
+    if (!p) return;
+    if (manifest.schema === "earth-stories/publication/v3")
+      ctx.addIssue({
+        code: "custom",
+        message: "Composed presentation requires publication v4",
+      });
+    const chapters = new Map(manifest.chapters.map((c) => [c.id, c]));
+    const blocks = new Map(p.content.map((c) => [c.id, c]));
+    const scenes = new Map(p.scenes.map((s) => [s.id, s]));
+    if (blocks.size !== p.content.length || scenes.size !== p.scenes.length)
+      ctx.addIssue({
+        code: "custom",
+        message: "Presentation identities must be unique",
+      });
+    let offset = 0;
+    for (const chapter of manifest.chapters) {
+      const chapterBlocks = p.content.filter((b) => b.chapterId === chapter.id);
+      let end = 0;
+      const texts = chapterBlocks.filter((b) => b.kind === "text");
+      for (const b of texts) {
+        if (b.start !== end)
+          ctx.addIssue({
+            code: "custom",
+            message:
+              "Presentation text ranges must cover original text exactly once",
+          });
+        end = b.end;
+      }
+      if (
+        !texts.length ||
+        end !== chapter.narrative.length ||
+        chapterBlocks.filter((b) => b.kind === "media").length !==
+          (chapter.type === "prose" ? 0 : 1) ||
+        chapterBlocks.some(
+          (b, i) => b.kind === "media" && i !== chapterBlocks.length - 1,
+        )
+      )
         ctx.addIssue({
           code: "custom",
-          path: issue.path,
-          message: issue.message,
+          message:
+            "Presentation must preserve every chapter's complete text and media",
         });
+      const actual = p.content.slice(offset, offset + chapterBlocks.length);
+      if (actual.some((b) => b.chapterId !== chapter.id))
+        ctx.addIssue({
+          code: "custom",
+          message: "Presentation content must preserve chapter order",
+        });
+      offset += chapterBlocks.length;
+    }
+    if (new Set(p.sections.map((s) => s.id)).size !== p.sections.length)
+      ctx.addIssue({
+        code: "custom",
+        message: "Presentation section IDs must be unique",
+      });
+    const sectionContent = new Set(
+      p.sections.flatMap((s) => s.steps.flatMap((step) => step.contentIds)),
+    );
+    const coveredChapters = new Set(
+      p.content.filter((b) => sectionContent.has(b.id)).map((b) => b.chapterId),
+    );
+    for (const sequence of manifest.visualSequences ?? [])
+      if (sequence.steps.some((step) => coveredChapters.has(step.chapterId)))
+        ctx.addIssue({
+          code: "custom",
+          message: `Shared presentation overlaps existing visual sequence "${sequence.id}". Explicit replacement is required.`,
+        });
+    const used = new Set<string>();
+    let previous = -1;
+    for (const section of p.sections) {
+      let sectionPrevious = -1;
+      if (new Set(section.steps.map((s) => s.id)).size !== section.steps.length)
+        ctx.addIssue({
+          code: "custom",
+          message: "Presentation step IDs must be unique",
+        });
+      if (section.sceneId && !scenes.has(section.sceneId))
+        ctx.addIssue({ code: "custom", message: "Missing presentation scene" });
+      for (const step of section.steps)
+        for (const id of step.contentIds) {
+          const index = p.content.findIndex((c) => c.id === id);
+          if (index < 0 || used.has(id) || index <= previous)
+            ctx.addIssue({
+              code: "custom",
+              message: "Presentation content must exist once in reading order",
+            });
+          if (sectionPrevious >= 0 && index !== sectionPrevious + 1)
+            ctx.addIssue({
+              code: "custom",
+              message: "Shared presentation must cover consecutive content",
+            });
+          sectionPrevious = index;
+          previous = index;
+          used.add(id);
+        }
+    }
+    for (const block of p.content) {
+      const chapter = chapters.get(block.chapterId);
+      if (
+        !chapter ||
+        (block.kind === "text" &&
+          (block.end < block.start || block.end > chapter.narrative.length)) ||
+        (block.kind === "media" && chapter.type === "prose")
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: "Invalid presentation content reference",
+        });
+    }
+    for (const { scene } of p.scenes)
+      for (const layer of scene.layers)
+        if (
+          layer.kind === "image" &&
+          !manifest.assets.some(
+            (a) => a.id === layer.assetId && a.kind === "image",
+          )
+        )
+          ctx.addIssue({
+            code: "custom",
+            message: "Presentation image asset is missing",
+          });
   });
 
 function migratePublicationManifestV1(value: unknown): unknown {
@@ -587,13 +722,6 @@ export const publicationManifestSchema = z.preprocess((value) => {
     const parsed = publicationManifestV2Schema.safeParse(migrated);
     if (!parsed.success) return migrated;
     migrated = { ...parsed.data, schema: "earth-stories/publication/v3" };
-  }
-  if (
-    (migrated as { schema?: unknown }).schema === "earth-stories/publication/v3"
-  ) {
-    const parsed = publicationManifestV3Schema.safeParse(migrated);
-    if (!parsed.success) return migrated;
-    migrated = { ...parsed.data, schema: "earth-stories/publication/v4" };
   }
   return migrated;
 }, publicationManifestV4Schema);

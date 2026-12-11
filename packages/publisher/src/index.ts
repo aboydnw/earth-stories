@@ -12,3 +12,5 @@ export * from "./verify.js";
 export * from "./discover.js";
 export { isPrivateNetworkHost, validateRemoteUrl } from "./remote-url.js";
 export { authorizedFetch } from "./remote-fetch.js";
+
+export * from "./artworkResolution.js";

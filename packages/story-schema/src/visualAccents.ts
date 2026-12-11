@@ -64,9 +64,9 @@ export function validateVisualAccents(
   return errors;
 }
 /** Only chapter deletion removes companion art; overlaps remain validation errors. */
-export function reconcileVisualAccents(
+export function reconcileVisualAccents<T extends { chapterId: string }>(
   chapters: { id: string }[],
-  accents: VisualAccent[],
-): VisualAccent[] {
+  accents: T[],
+): T[] {
   return accents.filter((a) => chapters.some((c) => c.id === a.chapterId));
 }

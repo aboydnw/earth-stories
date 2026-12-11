@@ -13,6 +13,7 @@ const created = "2026-11-16T00:00:00.000Z";
 function story(id: string, title: string, description: string): StoryProject {
   return {
     schema: "earth-stories/project/v4",
+    artworkScenes: [],
     id: `example-${id}`,
     metadata: {
       title,

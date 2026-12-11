@@ -17,3 +17,22 @@ export * from "./sceneViewport.js";
 
 export * from "./visualAccents.js";
 export * from "./visualTreatmentEligibility.js";
+
+export * from "./artwork.js";
+export * from "./artworkMigration.js";
+export * from "./artworkEditing.js";
+
+export * from "./artworkChanges.js";
+export * from "./artworkRevisions.js";
+
+export * from "./artworkWorkflow.js";
+
+export * from "./compositionProject.js";
+
+export * from "./composition.js";
+export * from "./compositionChanges.js";
+export * from "./compositionEditing.js";
+
+export * from "./publicationComposition.js";
+
+export * from "./manualStorytelling.js";

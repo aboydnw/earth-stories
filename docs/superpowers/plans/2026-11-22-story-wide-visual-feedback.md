@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan inline, task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
+**Coverage policy update (2026-12-05):** The three-treatment quota below is historical and superseded by [scoped artwork changes](2026-12-04-02-artwork-changes.md). Whole story now considers the full narrative without requiring a placement mix or new chapters.
+
 **Status:** Implemented as one ready-for-review PR; validation results and limitations are recorded below. The author confirmed that artwork should integrate around existing sections as well as appear in illustrated transitions.
 
 **Goal:** Make generation progress unmistakable and produce a coherent visual treatment across a story, rather than a single illustrated opening.

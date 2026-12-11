@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { rm } from "node:fs/promises";
+import { parseStoryProject } from "@earth-stories/story-schema";
 import { ProjectStore } from "./store.js";
 
 const roots: string[] = [];
@@ -50,11 +51,12 @@ describe("ProjectStore", () => {
       join(store.root, created.id, ".earth-stories", "backups"),
     );
     expect(backups).toHaveLength(1);
-    expect(
-      JSON.parse(
-        await readFile(join(store.root, created.id, "story.json"), "utf8"),
-      ),
-    ).toEqual(saved);
+    const stored = JSON.parse(
+      await readFile(join(store.root, created.id, "story.json"), "utf8"),
+    );
+    expect(stored.schema).toBe("earth-stories/project/v6");
+    expect(stored.chapters[0]).not.toHaveProperty("narrative");
+    expect(parseStoryProject(stored)).toEqual(saved);
   });
 
   it("allocates unique project IDs", async () => {
@@ -395,4 +397,61 @@ it("rejects conflicting or invalid supplied assets without changing the story", 
     "existing authored asset",
   );
   expect(await store.read(source.id)).toEqual(source);
+});
+
+it("preserves the original legacy file beyond rolling backup retention", async () => {
+  const store = await createStore();
+  const { legacyArtworkProject } =
+    await import("../../story-schema/src/test-fixtures/artwork.js");
+  const project = await store.create({ title: "Legacy artwork" });
+  const legacy = { ...legacyArtworkProject(), id: project.id };
+  const original = JSON.stringify(legacy, null, 2);
+  await writeFile(join(store.projectPath(project.id), "story.json"), original);
+  let migrated = await store.read(project.id);
+  for (let i = 0; i < 22; i++)
+    migrated = await store.save(project.id, {
+      ...migrated,
+      metadata: { ...migrated.metadata, title: `Edit ${i}` },
+    });
+  expect(
+    await readFile(
+      join(
+        store.projectPath(project.id),
+        ".earth-stories",
+        "pre-v5-story.json",
+      ),
+      "utf8",
+    ),
+  ).toBe(original);
+  expect(
+    await readdir(
+      join(store.projectPath(project.id), ".earth-stories", "backups"),
+    ),
+  ).toHaveLength(20);
+});
+
+it("preserves normalized v5 bytes before adopting manual reader fields", async () => {
+  const store = await createStore();
+  const created = await store.create({ title: "Existing composition" });
+  const legacy = await store.save(created.id, {
+    ...created,
+    publication: { ...created.publication, theme: "editorial" },
+  });
+  const path = join(store.projectPath(created.id), "story.json");
+  const original = await readFile(path, "utf8");
+  expect(JSON.parse(original).schema).toBe("earth-stories/project/v5");
+  await store.save(created.id, {
+    ...legacy,
+    publication: { ...legacy.publication, theme: "article" },
+  });
+  expect(JSON.parse(await readFile(path, "utf8")).schema).toBe(
+    "earth-stories/project/v6",
+  );
+  expect(
+    await readFile(
+      join(store.projectPath(created.id), ".earth-stories/pre-v6-story.json"),
+      "utf8",
+    ),
+  ).toBe(original);
+  expect((await store.read(created.id)).publication.theme).toBe("article");
 });

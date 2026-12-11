@@ -3,21 +3,17 @@ import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { EarthStoriesProvider } from "@earth-stories/ui";
 import {
-  visualAccentSchema,
+  artworkAccentSchema,
   reconcileVisualAccents,
 } from "@earth-stories/story-schema";
 import { VisualAccentInspector } from "./VisualAccentInspector";
 afterEach(cleanup);
-const accent = visualAccentSchema.parse({
+const accent = artworkAccentSchema.parse({
   id: "cloud",
   chapterId: "map",
   placement: "margin",
   alt: "Clouds",
-  scene: {
-    width: 1000,
-    height: 500,
-    layers: [{ id: "cloud", kind: "path", pathData: "M 0 0 L 1 0 L .5 1 Z" }],
-  },
+  sceneId: "cloud-scene",
 });
 it("edits placement without saving an empty description and removes only the accent", () => {
   const change = vi.fn(),
@@ -38,7 +34,7 @@ it("edits placement without saving an empty description and removes only the acc
   fireEvent.change(screen.getByLabelText("Artwork placement"), {
     target: { value: "trailing" },
   });
-  expect(visualAccentSchema.parse(change.mock.calls[0]![0])).toMatchObject({
+  expect(artworkAccentSchema.parse(change.mock.calls[0]![0])).toMatchObject({
     placement: "trailing",
     alt: "Clouds",
     chapterId: "map",

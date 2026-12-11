@@ -1,3 +1,18 @@
+import { storyPresentationSchema } from "./composition.js";
+import { validatePresentation } from "./compositionEditing.js";
+import { contentBindingSchema } from "./contentBindings.js";
+import {
+  fromComposedProject,
+  type ComposedProject,
+} from "./compositionProject.js";
+import {
+  artworkSceneSchema,
+  artworkSceneIdSchema,
+  artworkSequenceSchema,
+  artworkAccentSchema,
+  renderArtworkScene,
+} from "./artwork.js";
+import { migrateArtworkV3 } from "./artworkMigration.js";
 import { visualAccentsSchema, validateVisualAccents } from "./visualAccents.js";
 import {
   visualSequencesSchema,
@@ -25,6 +40,7 @@ const isoDateOrDateTimeSchema = z.union([
 ]);
 
 export const sourceProvenanceSchema = z.object({
+  parentSourceId: z.string().min(1).optional(),
   publisher: z.string().nullable().default(null),
   sourceUrl: httpUrlSchema.nullable().default(null),
   licenseName: z.string().nullable().default(null),
@@ -180,6 +196,8 @@ const sourceBaseSchema = z.object({
   attribution: z.string().nullable().default(null),
   sizeBytes: z.number().int().nonnegative().nullable().default(null),
   delivery: z.enum(["auto", "included", "connected"]).default("auto"),
+  referenceUsage: z.enum(["reference", "display"]).optional(),
+  allowDerivatives: z.boolean().optional(),
   provenance: sourceProvenanceSchema.default(createDefaultSourceProvenance),
   presentation: sourcePresentationSchema.optional(),
 });
@@ -469,6 +487,18 @@ export const storyProjectV3Schema = storyProjectV2Schema
       ctx.addIssue({ code: "custom", path: ["visualSequences"], message });
   });
 
+export const artworkIllustratedChapterSchema = chapterBaseSchema
+  .extend({
+    type: z.literal("illustrated"),
+    alt: z.string(),
+    caption: z.string().default(""),
+    sceneId: artworkSceneIdSchema,
+  })
+  .strict();
+export const artworkChapterSchema = z.discriminatedUnion("type", [
+  ...legacyProjectChapterSchema.options,
+  artworkIllustratedChapterSchema,
+]);
 export const storyProjectV4Schema = z
   .object({
     ...storyProjectV3Schema.shape,
@@ -483,20 +513,16 @@ export const storyProjectV4Schema = z
         theme: "cng",
         offlineBasemap: { mode: "neutral" },
       }),
+
+    chapters: z.array(artworkChapterSchema).min(1),
+    artworkScenes: z.array(artworkSceneSchema).default([]),
+    contentBindings: z.array(contentBindingSchema).optional(),
+    presentation: storyPresentationSchema.optional(),
+    visualSequences: z.array(artworkSequenceSchema).max(12).optional(),
+    visualAccents: z.array(artworkAccentSchema).max(12).optional(),
   })
+  .strict()
   .superRefine((project, ctx) => {
-    const legacy = storyProjectV3Schema.safeParse({
-      ...project,
-      schema: "earth-stories/project/v3",
-      publication: { ...project.publication, theme: "cng" },
-    });
-    if (!legacy.success)
-      for (const issue of legacy.error.issues)
-        ctx.addIssue({
-          code: "custom",
-          path: issue.path,
-          message: issue.message,
-        });
     project.chapters.forEach((chapter, index) => {
       const ids = new Set(
         "sourceId" in chapter
@@ -524,6 +550,59 @@ export const storyProjectV4Schema = z
           });
       }
     });
+    for (const message of validatePresentation(project))
+      ctx.addIssue({ code: "custom", path: ["presentation"], message });
+    const scenes = new Map(project.artworkScenes.map((s) => [s.id, s]));
+    if (scenes.size !== project.artworkScenes.length)
+      ctx.addIssue({
+        code: "custom",
+        path: ["artworkScenes"],
+        message: "Scene IDs must be unique",
+      });
+    let missing = false;
+    const resolve = (id: string) => {
+      const scene = scenes.get(id);
+      if (!scene) {
+        missing = true;
+        ctx.addIssue({
+          code: "custom",
+          message: `Unknown artwork scene: ${id}`,
+        });
+        return undefined;
+      }
+      return renderArtworkScene(scene);
+    };
+    const { artworkScenes, contentBindings, presentation, ...rest } = project;
+    const legacy = {
+      ...rest,
+      schema: "earth-stories/project/v3",
+      publication: { ...project.publication, theme: "cng" },
+      chapters: project.chapters.map((c) => {
+        if (c.type !== "illustrated") return c;
+        const { sceneId, ...p } = c;
+        return { ...p, scene: resolve(sceneId) };
+      }),
+      ...(project.visualSequences
+        ? {
+            visualSequences: project.visualSequences.map(
+              ({ sceneId, ...p }) => ({ ...p, scene: resolve(sceneId) }),
+            ),
+          }
+        : {}),
+      ...(project.visualAccents
+        ? {
+            visualAccents: project.visualAccents.map(({ sceneId, ...p }) => ({
+              ...p,
+              scene: resolve(sceneId),
+            })),
+          }
+        : {}),
+    };
+    if (!missing) {
+      const result = storyProjectV3Schema.safeParse(legacy);
+      if (!result.success)
+        for (const issue of result.error.issues) ctx.addIssue({ ...issue });
+    }
   });
 
 function migrateStoryProjectV1(value: unknown): unknown {
@@ -540,10 +619,16 @@ function migrateStoryProjectV1(value: unknown): unknown {
   };
 }
 
-/** Canonical persisted project. Older contracts are migrated without losing IDs. */
-export const storyProjectSchema = z.preprocess((value) => {
+/** Validated chapter-authoring projection. Disk persistence uses normalized v5. */
+export const storyProjectSchema = z.preprocess((value, ctx) => {
   if (!value || typeof value !== "object") return value;
   let migrated: unknown = value;
+  if (
+    ["earth-stories/project/v5", "earth-stories/project/v6"].includes(
+      String((value as { schema?: unknown }).schema),
+    )
+  )
+    return fromComposedProject(value as ComposedProject);
   if ((migrated as { schema?: unknown }).schema === "earth-stories/project/v1")
     migrated = migrateStoryProjectV1(migrated);
   if (
@@ -557,8 +642,11 @@ export const storyProjectSchema = z.preprocess((value) => {
     (migrated as { schema?: unknown }).schema === "earth-stories/project/v3"
   ) {
     const parsed = storyProjectV3Schema.safeParse(migrated);
-    if (!parsed.success) return migrated;
-    migrated = { ...parsed.data, schema: "earth-stories/project/v4" };
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) ctx.addIssue({ ...issue });
+      return z.NEVER;
+    }
+    migrated = migrateArtworkV3(parsed.data);
   }
   return migrated;
 }, storyProjectV4Schema);
@@ -591,6 +679,9 @@ export function parseStoryProject(value: unknown): StoryProject {
       return storyProjectSchema.parse(value);
     case "earth-stories/project/v4":
       return storyProjectV4Schema.parse(value);
+    case "earth-stories/project/v6":
+    case "earth-stories/project/v5":
+      return fromComposedProject(value as ComposedProject);
     default:
       throw new UnsupportedProjectSchemaError(schema);
   }
@@ -600,7 +691,8 @@ export type Camera = z.infer<typeof cameraSchema>;
 export type FlyoverKeyframe = z.infer<typeof flyoverKeyframeSchema>;
 export type ProjectSource = z.infer<typeof projectSourceSchema>;
 export type ProjectDataAsset = z.infer<typeof projectDataAssetSchema>;
-export type ProjectChapter = z.infer<typeof projectChapterSchema>;
+export type ProjectChapterV3 = z.infer<typeof projectChapterSchema>;
+export type ProjectChapter = z.infer<typeof artworkChapterSchema>;
 
 /**
  * Whether a source carries what a timeseries chart needs: a time dimension,
@@ -630,4 +722,5 @@ export function supportsChart(source: ProjectSource): boolean {
   );
 }
 export type StoryProjectV1 = z.infer<typeof storyProjectV1Schema>;
+export type StoryProjectV3 = z.infer<typeof storyProjectV3Schema>;
 export type StoryProject = z.infer<typeof storyProjectV4Schema>;

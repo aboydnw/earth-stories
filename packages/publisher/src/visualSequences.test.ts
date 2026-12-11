@@ -1,3 +1,4 @@
+import { resolveProjectArtwork } from "./artworkResolution.js";
 import { readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
 import {
@@ -32,8 +33,10 @@ const sequence = visualSequenceSchema.parse({
   ],
 });
 it("preserves sequences through deterministic compilation and accessible archival stills", async () => {
-  const base = parseStoryProject(
-    JSON.parse(await readFile("fixtures/field-notes/story.json", "utf8")),
+  const base = resolveProjectArtwork(
+    parseStoryProject(
+      JSON.parse(await readFile("fixtures/field-notes/story.json", "utf8")),
+    ),
   );
   const project = {
     ...base,
@@ -70,7 +73,7 @@ it("preserves sequences through deterministic compilation and accessible archiva
   );
   expect(sceneFrame(sequence.scene, 0.5)[0]!.rotation).toBe(90);
   const html = await buildArchivalHtml({
-    project,
+    project: parseStoryProject(project),
     manifest,
     projectDirectory: "/tmp",
   });
@@ -95,8 +98,10 @@ it("preserves sequences through deterministic compilation and accessible archiva
 });
 
 it("includes companion artwork in the static archival edition", async () => {
-  const base = parseStoryProject(
-    JSON.parse(await readFile("fixtures/field-notes/story.json", "utf8")),
+  const base = resolveProjectArtwork(
+    parseStoryProject(
+      JSON.parse(await readFile("fixtures/field-notes/story.json", "utf8")),
+    ),
   );
   const { visualAccentSchema } = await import("@earth-stories/story-schema");
   const project = {
@@ -112,7 +117,7 @@ it("includes companion artwork in the static archival edition", async () => {
     ],
   };
   const html = await buildArchivalHtml({
-    project,
+    project: parseStoryProject(project),
     manifest: compileProject(project),
     projectDirectory: "/tmp",
   });

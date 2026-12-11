@@ -1,3 +1,4 @@
+import { parseStoryProject } from "../packages/story-schema/src/project.js";
 /** Browser acceptance uses only disposable copies of repository fixtures. */
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, cp, readFile, writeFile, rm } from "node:fs/promises";
@@ -224,6 +225,21 @@ try {
   await cdp.send("Runtime.enable");
   await cdp.send("Network.enable");
 
+  let completedSaves = 0;
+  const savingRequests = new Set<string>();
+  cdp.events.push((message) => {
+    if (
+      message.method === "Network.requestWillBeSent" &&
+      message.params.request.method === "PUT" &&
+      /\/api\/projects\/[^/]+$/.test(message.params.request.url)
+    )
+      savingRequests.add(message.params.requestId);
+    if (
+      message.method === "Network.loadingFinished" &&
+      savingRequests.delete(message.params.requestId)
+    )
+      completedSaves++;
+  });
   const errors: string[] = [];
   cdp.events.push((message) => {
     if (message.method === "Runtime.exceptionThrown")
@@ -365,6 +381,15 @@ try {
     evaluate(
       `(()=>{const b=Array.from(document.querySelectorAll('button,summary')).find(b=>b.textContent.trim()===${JSON.stringify(text)});if(!b)throw Error('Missing control '+${JSON.stringify(text)});b.click()})()`,
     );
+  const save = async () => {
+    const before = completedSaves;
+    await click("Save");
+    for (let i = 0; i < 150 && completedSaves === before; i++) await delay(100);
+    assert(completedSaves > before, "Save request did not finish");
+    await until(
+      `Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Save'&&b.disabled)`,
+    );
+  };
   await screenshot("editor-1440");
   // Expand preserves the live canvas. Immediate Save flushes a real drag.
   await evaluate(
@@ -381,12 +406,15 @@ try {
   );
   await click("Expand map");
   await delay(500);
-  assert(
-    await evaluate(
-      `document.querySelector('.chapter-canvas canvas').getBoundingClientRect().width > ${originalMapWidth} + 100`,
-    ),
-    "Expanded map must grow",
+  await screenshot("expanded-map-1440");
+  const expandedGeometry = await evaluate(
+    `(()=>{const selectors=['.chapter-editor-shell','.chapter-editor-shell__panel--canvas','.chapter-canvas','.story-chapter--focused','.story-map','.chapter-canvas canvas'];return Object.fromEntries(selectors.map(selector=>{const e=document.querySelector(selector),r=e.getBoundingClientRect();return [selector,{width:r.width,height:r.height,grid:getComputedStyle(e).gridTemplateColumns,display:getComputedStyle(e).display}]}))})()`,
   );
+  assert(
+    expandedGeometry[".chapter-canvas canvas"].width > originalMapWidth + 100,
+    `Expanded map must grow: ${JSON.stringify({ originalMapWidth, expandedGeometry })}`,
+  );
+
   assert(
     await evaluate(
       `window.__manualCanvas === document.querySelector('.chapter-canvas canvas')`,
@@ -403,13 +431,16 @@ try {
     x: bounds.x,
     y: bounds.y,
   });
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseMoved",
-    button: "left",
-    buttons: 1,
-    x: bounds.x + 90,
-    y: bounds.y + 25,
-  });
+  for (let step = 1; step <= 4; step++) {
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      button: "left",
+      buttons: 1,
+      x: bounds.x + (90 * step) / 4,
+      y: bounds.y + (25 * step) / 4,
+    });
+    await delay(20);
+  }
   await cdp.send("Input.dispatchMouseEvent", {
     type: "mouseReleased",
     button: "left",
@@ -417,12 +448,11 @@ try {
     x: bounds.x + 90,
     y: bounds.y + 25,
   });
-  await click("Save");
-  await until(
-    `Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Save'&&b.disabled)`,
-  );
-  const moved = JSON.parse(
-    await readFile(join(root, "projects/manual-article/story.json"), "utf8"),
+  await save();
+  const moved = parseStoryProject(
+    JSON.parse(
+      await readFile(join(root, "projects/manual-article/story.json"), "utf8"),
+    ),
   );
   assert.notDeepEqual(
     moved.chapters.find((c: any) => c.id === "places").camera.center,
@@ -447,12 +477,11 @@ try {
   await evaluate(
     `document.querySelector('.map-layer-style input[type=checkbox]').click()`,
   );
-  await click("Save");
-  await until(
-    `Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Save'&&b.disabled)`,
-  );
-  const styled = JSON.parse(
-    await readFile(join(root, "projects/manual-article/story.json"), "utf8"),
+  await save();
+  const styled = parseStoryProject(
+    JSON.parse(
+      await readFile(join(root, "projects/manual-article/story.json"), "utf8"),
+    ),
   );
   assert.equal(
     styled.chapters.find((c: any) => c.id === "places").layerOverrides[
@@ -479,8 +508,10 @@ try {
   );
   await click("Preview");
   await until('!!document.querySelector(".reader-preview-link a")');
-  const saved = JSON.parse(
-    await readFile(join(root, "projects/manual-article/story.json"), "utf8"),
+  const saved = parseStoryProject(
+    JSON.parse(
+      await readFile(join(root, "projects/manual-article/story.json"), "utf8"),
+    ),
   );
   assert.equal(saved.metadata.title, "A saved manual story");
   await navigate(`${service.origin}/stories/manual-article/preview`);
@@ -518,12 +549,11 @@ try {
   );
   await until('!!document.querySelector(".guided-stops")');
   await click("Capture new stop");
-  await click("Save");
-  await until(
-    `Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Save'&&b.disabled)`,
-  );
-  const tour = JSON.parse(
-    await readFile(join(root, "projects/manual-map-led/story.json"), "utf8"),
+  await save();
+  const tour = parseStoryProject(
+    JSON.parse(
+      await readFile(join(root, "projects/manual-map-led/story.json"), "utf8"),
+    ),
   );
   assert.equal(
     tour.chapters.filter((c: any) => c.type === "scrolly").length,
@@ -545,6 +575,12 @@ try {
   await navigate(`${service.origin}/stories/manual-article`);
   assert(
     await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"),
+  );
+  assert(
+    await evaluate(
+      `(()=>{const controls=Array.from(document.querySelectorAll('.editor-topbar > button,.editor-topbar .publish-menu > button')).map(e=>e.getBoundingClientRect()).sort((a,b)=>a.left-b.left);return controls.every((r,i)=>!i||controls[i-1].right<=r.left+1)})()`,
+    ),
+    "Mobile header controls overlap",
   );
   await screenshot("editor-390");
   results.push({

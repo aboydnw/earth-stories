@@ -28,7 +28,7 @@ describe("manual storytelling contracts", () => {
     expect(
       project.chapters.find((c) => c.id === map.id)?.layerOverrides,
     ).toEqual(map.layerOverrides);
-    expect(output.schema).toBe("earth-stories/publication/v4");
+    expect(output.schema).toBe("earth-stories/publication/v5");
     expect(compileProject(project).build.id).toBe(output.build.id);
   });
   it("preserves legacy appearance and IDs during migration", () => {
@@ -66,4 +66,26 @@ it("validates compiled override references too", () => {
   const chapter = output.chapters.find((c) => c.type === "map")!;
   chapter.layerOverrides = { missing: { visible: false } };
   expect(() => parsePublicationManifest(output)).toThrow(/layer/i);
+});
+
+it("preserves manual fields in normalized persistence and requires a new reader version", async () => {
+  const { toComposedProject, fromComposedProject } =
+    await import("@earth-stories/story-schema");
+  const input = parseStoryProject(fixture());
+  input.publication.theme = "article";
+  const map = input.chapters.find((c) => c.type === "map")!;
+  map.layout = { width: "full" };
+  map.layerOverrides = { [map.sourceId]: { presentation: { opacity: 0.4 } } };
+  const stored = toComposedProject(input);
+  expect(stored.schema).toBe("earth-stories/project/v6");
+  const restored = fromComposedProject(stored);
+  expect(restored.chapters).toEqual(input.chapters);
+  const publication = compileProject(restored);
+  expect(publication.schema).toBe("earth-stories/publication/v5");
+  expect(() =>
+    parsePublicationManifest({
+      ...publication,
+      schema: "earth-stories/publication/v4",
+    }),
+  ).toThrow(/require publication v5/);
 });

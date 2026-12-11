@@ -19,7 +19,7 @@ const dataUrl = (type: string, text: string) =>
 function fixture(sequence: VisualSequence, title: string) {
   const accentScene = { ...sequence.scene, width: 1200, height: 900 };
   const project = storyProjectSchema.parse({
-    schema: "earth-stories/project/v4",
+    schema: "earth-stories/project/v3",
     id: "whole-story-fixture",
     metadata: {
       title,

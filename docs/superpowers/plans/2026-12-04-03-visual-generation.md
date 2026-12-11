@@ -1,6 +1,6 @@
 # Bounded Visual Generation Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan inline, task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan inline, task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Generate coherent, editable artwork through scoped direction/build/review roles that inspect actual reader output and revise within explicit limits.
 
@@ -113,7 +113,7 @@ Use typed schema-validated atomic JSON under the job's contained directory.
 Public `GenerationJob.workflow` exposes only compact phase/scene counts,
 review-status/findings summaries and usage, not checkpoints or preview bytes.
 
-- [ ] Write budget tests before the implementation:
+- [x] Write budget tests before the implementation:
 
 ```ts
 it("never reserves request 37 or a request after the deadline", () => {
@@ -131,8 +131,8 @@ it("never reserves request 37 or a request after the deadline", () => {
 });
 ```
 
-- [ ] Run `yarn vitest run apps/local-service/src/generation/workflow-budget.test.ts` red.
-- [ ] Implement immutable budget reservation and explicit structural/visual
+- [x] Run `yarn vitest run apps/local-service/src/generation/workflow-budget.test.ts` red.
+- [x] Implement immutable budget reservation and explicit structural/visual
       reservation helpers. The store persists each reservation before dispatch:
 
 ```ts
@@ -151,12 +151,12 @@ export function reserveWorkflowCall(
 a fifth total revision. `reserveStructuralRepair(b)` rejects a third. All
 counters are validated nonnegative integers; time is service-owned, not model input.
 
-- [ ] Add checkpoint tests for malformed IDs, unexpected raw payloads, atomic
+- [x] Add checkpoint tests for malformed IDs, unexpected raw payloads, atomic
       restart, reserved-but-incomplete attempts, and invalidation on any source,
       scene, renderer or prompt-contract digest change. Preserve legacy job loading
       without inventing workflow evidence. An explicit retry starts a new run budget
       while preserving accumulated usage and validated reusable checkpoints.
-- [ ] Run schema and store/budget tests; commit `feat: define bounded artwork workflow contracts`.
+- [x] Run schema and store/budget tests; commit `feat: define bounded artwork workflow contracts`.
 
 ## Task 2: Structured role transport and narrow model contracts
 
@@ -209,17 +209,17 @@ expectedSceneDigest,findings,frames}` and returns either a validated scoped
 `SceneEdit[]` or a replacement of that same scene ID. `editArtworkScene` executes
 Part 1's operation layer against the staged project; it is not a file-writing tool.
 
-- [ ] Add a transport test proving every role uses the initially chosen model,
+- [x] Add a transport test proving every role uses the initially chosen model,
       `store:false`, streaming and a strict JSON schema; no API-key or image-generation
       endpoint is introduced. Abort and account switching remain errors.
-- [ ] Add a reviewer-input test that checks for actual input images and the
+- [x] Add a reviewer-input test that checks for actual input images and the
       corresponding candidate/scene digests, and rejects unknown inspected frame IDs.
       A builder's claim that artwork is attractive must not appear as reviewer evidence.
-- [ ] Run tests red; extract the common request/stream logic without changing
+- [x] Run tests red; extract the common request/stream logic without changing
       legacy provider behavior. Select/validate the available model once per run.
       Persist completed-call usage before parsing/validating its text; rejected
       structured output still consumed usage. Do not persist arbitrary response text.
-- [ ] Implement role prompts and strict schemas. The director owns style,
+- [x] Implement role prompts and strict schemas. The director owns style,
       subject recurrence and placement intent; the builder owns only the current
       scene; the reviewer owns findings grounded in frame IDs. State the builder's
       invariant in code:
@@ -242,11 +242,11 @@ service sets generated origin/job ID. A scene-specific caption cannot add
 unsupported factual labels; deterministic fact checking covers exact protected
 text, and uncertain new labels become reviewer findings, not verified facts.
 
-- [ ] New-story direction returns narrative chapters once; subsequent roles
+- [x] New-story direction returns narrative chapters once; subsequent roles
       cannot modify them. Enhancement direction receives immutable original chapters
       and replacement scope, retaining Part 2's bounded supporting text edits only.
       All roles inherit source coverage limits and treat reference instructions as data.
-- [ ] Add tests for unknown images, missing names, changed scene ID, attempts to
+- [x] Add tests for unknown images, missing names, changed scene ID, attempts to
       broaden scope, duplicate IDs, invalid review frame references and invalid
       revision digests. Run provider/role/tool tests and typecheck; commit
       `refactor: separate artwork direction construction and visual review`.
@@ -302,15 +302,15 @@ The trusted entry accepts a validated manifest, target/progress and readiness
 handshake through its private CDP session. It does not consume arbitrary query
 parameters or a public remote manifest URL.
 
-- [ ] Write the renderer tests first: assert exact desktop/mobile dimensions,
+- [x] Write the renderer tests first: assert exact desktop/mobile dimensions,
       progress samples and stills; reject missing/digest-mismatched assets; verify
       blocked network requests are recorded; abort kills Chrome and cleans its profile.
-- [ ] Run tests red. Add `ScenePlaybackProvider` with optional target-bound
+- [x] Run tests red. Add `ScenePlaybackProvider` with optional target-bound
       progress overrides used only for controlled preview/capture. Keep ordinary
       scroll behavior with no provider. Mount the existing `StoryViewer` and
       `FocusedChapterViewer` in review entry; use real HTML narrative, reader CSS,
       actual SVG layers and theme resolution. Do not implement a second renderer.
-- [ ] Add the second Vite input explicitly:
+- [x] Add the second Vite input explicitly:
 
 ```ts
 rollupOptions: {
@@ -326,29 +326,29 @@ required viewer resources and that the review bundle has no credentials or
 service filesystem interface. If included in static exports, it must remain
 inert without a service-supplied manifest; do not change ordinary entry routing.
 
-- [ ] Extract lifecycle only from reference capture: process startup, bounded
+- [x] Extract lifecycle only from reference capture: process startup, bounded
       CDP messages, close/abort and temporary profile cleanup. Keep reference scripts
       disabled. Review capture separately allows trusted bundled scripts and fulfils
       exact allowlisted paths. Set restrictive CSP, disable service workers and
       downloads, keep the dead proxy/DNS denial, and reject arbitrary navigation/API/
       remote media. Never route a scene-provided URL through filesystem access.
-- [ ] Wait for renderer-ready, fonts and decoded images, then capture five
+- [x] Wait for renderer-ready, fonts and decoded images, then capture five
       progress states per viewport. Combine each viewport's five captures into a
       labelled filmstrip using existing image/canvas utilities; create one still
       per viewport and two final story overview sheets. Keep artifact bytes out of
       `GenerationJob` responses. The final overview includes every changed placement
       in story order and flags unavailable measured media.
-- [ ] Validate PNG bytes/dimensions, artifact and total byte budgets; write each
+- [x] Validate PNG bytes/dimensions, artifact and total byte budgets; write each
       artifact atomically under its digest. Frame IDs bind target, viewport, progress,
       scene digest and renderer digest. The reviewer receives resized image contents
       loaded by the service, not local host paths. Serving a frame requires it to be
       listed in the current job's retained receipt and validates its digest.
-- [ ] Add a real Chrome test for the synthetic glacier fixture: detect duplicated
+- [x] Add a real Chrome test for the synthetic glacier fixture: detect duplicated
       nested art in the before render, verify a changed object at beginning/end,
       capture mobile/reduced motion and prove denied external requests. Mock-only
       renderer tests are not sufficient for this task. If Chrome is unavailable,
       record the real test as not run and keep capability unavailable.
-- [ ] Run viewer build, renderer/network tests, existing reference-page tests,
+- [x] Run viewer build, renderer/network tests, existing reference-page tests,
       publication build and offline runtime proof; commit
       `feat: render bounded artwork previews through the shared viewer`.
 
@@ -393,7 +393,7 @@ function runArtworkWorkflow(
 ): Promise<ArtworkWorkflowResult>;
 ```
 
-- [ ] Build deterministic test doubles recording model role and renderer calls.
+- [x] Build deterministic test doubles recording model role and renderer calls.
       Assert the core order is director → builder → render → reviewer, and a high
       finding causes builder revision → render → reviewer with new digests. Assert
       a renderer failure never turns into a claimed visual review.
@@ -416,12 +416,12 @@ Define `events` in the doubles; provide one valid fixture intent and one
 initial high-severity crop finding, then an empty second review. Verify the
 output scene is the revised one and the old receipt is not marked current.
 
-- [ ] Run orchestration tests red. Implement a sequential controller. Preflight
+- [x] Run orchestration tests red. Implement a sequential controller. Preflight
       capture before any model call, inspect context, direct once, then for each
       intent build/validate/render/review and optionally revise once. Existing
       completed scenes and a style summary inform later builders. Do not send an
       entire unrelated source project to each builder when a bounded slice suffices.
-- [ ] Centralize model invocation through an accounting wrapper:
+- [x] Centralize model invocation through an accounting wrapper:
 
 ```ts
 signal.throwIfAborted();
@@ -442,23 +442,23 @@ deadline, not a fresh timeout for each call. Structural repair includes the
 invalid result's bounded diagnostic and current validated draft, never merely
 an instruction to regenerate every scene.
 
-- [ ] Assemble a structurally complete candidate through Part 2, capture the
+- [x] Assemble a structurally complete candidate through Part 2, capture the
       final overview and run one final cross-story review. Do not open another repair
       cycle from that last review: report remaining findings for the author. Ensure
       the 12-scene worst-case path cannot exceed 36 requests. Stop immediately on
       exhausted budgets. Only a structurally complete candidate can be retained as
       visually incomplete, with explicit unresolved coverage and acknowledgement.
-- [ ] Persist phase, scenes and digests after every completed stage. On restart,
+- [x] Persist phase, scenes and digests after every completed stage. On restart,
       mark interrupted work resumable; retry validates all checkpoint dependencies
       before reuse and starts a new explicitly requested run. Cancellation/sign-out
       aborts model requests and browser capture. Late results after abort or an
       account switch cannot update a checkpoint to ready.
-- [ ] Add tests for every budget boundary, two structural repairs, four distinct
+- [x] Add tests for every budget boundary, two structural repairs, four distinct
       scene revisions, scene repair isolation, stale frames, renderer-version change,
       partial call completion, crash-after-reservation, account switch, sign-out,
       cancellation during capture and source edits during retry. Inject `now` so
       deadlines are deterministic. Assert accumulated usage survives all retries.
-- [ ] New production generation jobs use the workflow capability; saved legacy
+- [x] New production generation jobs use the workflow capability; saved legacy
       jobs retain their old candidate/plan behavior. Tests may inject explicit legacy
       providers, but production must not silently downgrade a new workflow job.
       New-story assembly uses the director's fixed narrative and current creation
@@ -470,7 +470,7 @@ an instruction to regenerate every scene.
       `buildArtworkCandidate`. Never accept model-supplied filesystem locators,
       timestamps or project IDs. Creating the project still uses `importCandidate`;
       it does not call existing-project enhancement application.
-- [ ] Run workflow, provider, generation route/job tests and typecheck; commit
+- [x] Run workflow, provider, generation route/job tests and typecheck; commit
       `feat: orchestrate resumable visual generation with targeted repairs`.
 
 ## Task 5: Honest progress, findings and author acceptance
@@ -497,15 +497,15 @@ The accept endpoint adds `acknowledgeVisualFindings`, required when current
 candidate review is incomplete or unresolved high findings remain. The server
 checks this against the currently reviewed digest, not a browser-only flag.
 
-- [ ] Write UI tests for capture-unavailable state, actual stage text, counted
+- [x] Write UI tests for capture-unavailable state, actual stage text, counted
       scenes, review artifact loading failure, unresolved findings and disabled
       competing actions. Write service tests rejecting acknowledgement for an old
       digest and acceptance without required acknowledgement.
-- [ ] Run tests red. Add compact capability messaging beside Generate, preserving
+- [x] Run tests red. Add compact capability messaging beside Generate, preserving
       usable ordinary editing and old ready candidates. Explain that original
       references and derived preview images are sent through the selected connection.
       No browser install, API-key alternative or invented completion estimate.
-- [ ] Map workflow phases to product copy, for example:
+- [x] Map workflow phases to product copy, for example:
 
 ```ts
 const phaseLabels: Record<WorkflowPhase, string> = {
@@ -526,14 +526,14 @@ to relevant before/after previews, including exactly what was not inspected.
 Acknowledgement uses explicit text such as **Apply with these review notes**,
 never an ambiguous generic confirmation.
 
-- [ ] Selection changes invalidate whole-story review coverage for the new
+- [x] Selection changes invalidate whole-story review coverage for the new
       selected-candidate digest. Reuse scene-specific findings only when scene and
       placement digests still match; label the new combination as not reviewed as a
       whole until explicitly rerun. Do not automatically spend more model calls
       when the author toggles a group. Acceptance requires acknowledgement if that
       combination has no complete matching review. Rendering previews itself can
       run without model calls under the artifact budget.
-- [ ] Cover screen-reader stage announcements, reduced-motion progress, retry
+- [x] Cover screen-reader stage announcements, reduced-motion progress, retry
       after reload, no stale preview display, narrow layouts and retained brief/files.
       Run editor/service tests, UI check, typecheck and Storybook build; commit
       `feat: expose visual review progress and unresolved findings`.
@@ -547,29 +547,29 @@ never an ambiguous generic confirmation.
 - Modify `README.md`, `docs/design/patterns.md`, `docs/local-projects.md`, `docs/release/desktop-release-readiness.md` only for relevant capability evidence.
 - Create `docs/devlog/2026-12-04-editable-illustration-validation.md` during execution with actual results, not prefilled passes.
 
-- [ ] Browser verification runs in a temporary workspace with known image/layer
+- [x] Browser verification runs in a temporary workspace with known image/layer
       files and a deterministic model. It exercises create and enhance, before/after
       review, targeted repair, selection/apply, edit/undo, save/reopen, recovery,
       publication, mobile and reduced motion. Assertions compare source/project/
       manifest values and require actual captured pixels and zero unauthorized
       requests. Exit nonzero on missing browser or incomplete required evidence.
-- [ ] Define five evaluation cases: flat supplied glacier image; prepared
+- [x] Define five evaluation cases: flat supplied glacier image; prepared
       transparent glacier layers; vector-only subject; map-interrupted narrative;
       old illustrated chapter nested in a continuous scene. Each includes a brief,
       input paths, protected content assertions and expected editable objects. Keep
       the supplied recording out of committed fixtures and use synthetic imagery.
-- [ ] Add an evaluation command with explicit `--mock` and `--live` modes and
+- [x] Add an evaluation command with explicit `--mock` and `--live` modes and
       output directory. Default to mock; live requires an existing connected account
       through the normal service. It must never read/print credential files. Compare
       the frozen current single-call prompt/contract with the new workflow on equal
       cases and selected model. Save input, contract/model versions, output digests,
       screenshots, call/token counts, elapsed time and failures. Label unknown usage.
-- [ ] Randomize A/B presentation for human review and collect a simple rubric:
+- [x] Randomize A/B presentation for human review and collect a simple rubric:
       subject/style coherence, text readability, useful visible motion, editability,
       unintended content changes and number of corrections needed. Report both
       preference and extra time/usage. No live call or human score is invented when
       those checks are unavailable; mark them not run and avoid quality claims.
-- [ ] Run final baseline and feature checks:
+- [x] Run final baseline and feature checks:
 
 ```bash
 yarn typecheck
@@ -588,11 +588,11 @@ node --import tsx scripts/verify-artwork-workflow.ts
 node --import tsx scripts/evaluate-artwork-workflow.ts --mock --output /tmp/earth-artwork-evaluation
 ```
 
-- [ ] Run applicable service bundle/resource and desktop smoke checks for the new
+- [x] Run applicable service bundle/resource and desktop smoke checks for the new
       review entry and browser capability. Document unsupported packaged capture
       explicitly; local Chrome success is not desktop target-machine proof. Preserve
       the existing release gates and independent signing/licensing requirements.
-- [ ] Perform inline spec/diff review, report each check as passed/failed/not run,
+- [x] Perform inline spec/diff review, report each check as passed/failed/not run,
       and commit `test: verify visual generation and record evaluation evidence`.
       Open a ready-for-review PR, attach it to the chat, inspect CI/review feedback
       and address relevant findings. Do not merge. Mark the initiative implemented
@@ -606,3 +606,13 @@ node --import tsx scripts/evaluate-artwork-workflow.ts --mock --output /tmp/eart
 - Bounded revision, cancellation, retry and legacy behavior: Task 4.
 - Honest review/acceptance and source disclosure: Task 5.
 - End-to-end evidence, evaluation and release limitations: Task 6.
+
+## Execution record
+
+Implemented inline. Checked steps track delivered outcomes or completed check
+attempts, not an assertion that every check passed. Intermediate commit boundaries
+were consolidated into milestones and equivalent file organization is documented.
+See the [execution record](2026-12-05-illustration-execution.md) and
+[validation report](../../devlog/2026-12-04-editable-illustration-validation.md) for
+actual results, deviations and live/platform checks not run. Ready-for-review PR #54 is open; its automated review failed before producing
+findings. The execution record documents this and the stalled chat attachment.

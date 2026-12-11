@@ -76,6 +76,9 @@ it("preserves the project and existing chapter order while inserting a visual", 
   expect({
     ...result,
     chapters: result.chapters.filter((c) => c.id !== "visual"),
+    artworkScenes: result.artworkScenes.filter((s) =>
+      source.artworkScenes.some((original) => original.id === s.id),
+    ),
   }).toEqual(source);
 });
 it("rejects collisions, unknown anchors, nonvisual additions and ambiguous edits", () => {

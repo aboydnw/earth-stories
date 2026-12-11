@@ -2,11 +2,13 @@ import {
   sceneFrame,
   VISUAL_PROGRESS_EPSILON,
   type ProjectChapter,
+  type StoryProject,
+  type ArtworkScene,
   type VisualSequence,
 } from "@earth-stories/story-schema";
 /** Keep editing independent of artwork: split continuity at inserted/moved/media chapters. */
 export function reconcileVisualSequences(
-  chapters: ProjectChapter[],
+  chapters: Pick<ProjectChapter, "id" | "type">[],
   sequences: VisualSequence[],
 ): VisualSequence[] {
   const usedIds = new Set(sequences.map((s) => s.id));
@@ -90,4 +92,35 @@ export function reconcileVisualSequences(
       };
     });
   });
+}
+
+/** Splitting a placement never changes geometry shared with another placement. */
+export function reconcileArtworkSequences(project: StoryProject): StoryProject {
+  if (!project.visualSequences?.length) return project;
+  const scenes = new Map(project.artworkScenes.map((s) => [s.id, s]));
+  const inline = project.visualSequences.map(({ sceneId, ...p }) => {
+    const scene = scenes.get(sceneId);
+    if (!scene) throw new Error(`Unknown scene: ${sceneId}`);
+    return { ...p, scene };
+  });
+  const reconciled = reconcileVisualSequences(project.chapters, inline);
+  const artworkScenes = [...project.artworkScenes];
+  const used = new Set(artworkScenes.map((s) => s.id));
+  const visualSequences = reconciled.map(({ scene, ...p }) => {
+    const original = project.visualSequences!.find((s) => s.id === p.id);
+    if (original) return original;
+    const originalScene = scene as ArtworkScene;
+    let sceneId = `${originalScene.id.slice(0, 400)}-split-${p.id}`,
+      suffix = 0;
+    while (used.has(sceneId))
+      sceneId = `${originalScene.id.slice(0, 390)}-split-${p.id}-${++suffix}`;
+    used.add(sceneId);
+    artworkScenes.push({
+      ...originalScene,
+      id: sceneId,
+      name: `${originalScene.name.slice(0, 188)} (section)`,
+    });
+    return { ...p, sceneId };
+  });
+  return { ...project, artworkScenes, visualSequences };
 }

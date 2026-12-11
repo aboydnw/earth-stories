@@ -1,8 +1,12 @@
+import { usesManualStorytelling } from "@earth-stories/story-schema";
+import { publicationSources } from "./publicationSources.js";
+import { compilePresentation } from "./composition.js";
+import { resolveProjectArtwork } from "./artworkResolution.js";
 import type {
   PublicationAsset,
   PublicationChapter,
   PublicationManifest,
-  ProjectChapter,
+  ProjectChapterV3 as ProjectChapter,
   ProjectSource,
   StoryProject,
 } from "@earth-stories/story-schema";
@@ -502,14 +506,15 @@ export function compileProject(
   input: unknown,
   options: CompileProjectOptions = {},
 ): PublicationManifest {
-  const project = parseStoryProject(input);
-  const [issue] = projectCompileIssues(project);
+  const authored = parseStoryProject(input);
+  const project = resolveProjectArtwork(authored);
+  const [issue] = projectCompileIssues(authored);
   if (issue) throw new Error(issue.message);
-  const projectDigest = digestProject(project);
-  const assets = project.sources.map((source) =>
+  const projectDigest = digestProject(authored);
+  const assets = publicationSources(authored).map((source) =>
     compileAsset(source, project.publication.profile),
   );
-  const inventory = inventoryPublicationDependencies(project, options).map(
+  const inventory = inventoryPublicationDependencies(authored, options).map(
     (dependency) => {
       if (
         dependency.delivery !== "included" ||
@@ -553,7 +558,12 @@ export function compileProject(
     throw new Error("The neutral offline basemap has undeclared resources");
 
   return publicationManifestSchema.parse({
-    schema: "earth-stories/publication/v4",
+    schema: usesManualStorytelling(authored)
+      ? "earth-stories/publication/v5"
+      : authored.presentation
+        ? "earth-stories/publication/v4"
+        : "earth-stories/publication/v3",
+    presentation: compilePresentation(authored, compileScene),
     build: {
       id: buildId,
       projectId: project.id,

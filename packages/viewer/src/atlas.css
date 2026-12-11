@@ -7,7 +7,7 @@
   --story-border: #c5bdab;
   --story-accent: #a4362a;
   --story-accent-text: #942e24;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--atlas-reader-font, Georgia, "Times New Roman", serif);
   padding: clamp(16px, 2.5cqi, 36px) clamp(16px, 4cqi, 72px) 20px;
   background-image: repeating-linear-gradient(
     0deg,
@@ -155,7 +155,7 @@
   grid-template-columns: minmax(260px, 0.84fr) minmax(0, 1.5fr);
   grid-template-rows: auto 1fr;
   gap: 0 clamp(28px, 4cqi, 72px);
-  padding: 42px 0 22px;
+  padding: var(--atlas-reader-gap, 42px) 0 22px;
   border: 0;
   min-height: 550px;
 }
@@ -178,7 +178,7 @@
   opacity: calc(0.75 + var(--atlas-scene-progress, 1) * 0.25);
 }
 .story-publication--atlas .story-copy h2 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--atlas-reader-font, Georgia, "Times New Roman", serif);
   font-weight: 400;
   font-size: clamp(34px, 4cqi, 62px);
   line-height: 1.02;
@@ -284,7 +284,7 @@
   .story-chapter--prose
   .story-copy {
   grid-column: 1 / -1;
-  max-width: 70ch;
+  max-width: var(--atlas-reader-width, 70ch);
 }
 .story-publication--atlas:not(.story-publication--focused)
   .story-chapter--prose {
@@ -965,4 +965,18 @@
   .atlas-ice__water {
     animation: none;
   }
+}
+
+/* Optional authored appearance retains the Atlas navigation and stage. */
+.story-publication--atlas[data-story-panel] .story-copy {
+  max-width: var(--atlas-reader-width);
+  box-sizing: border-box;
+}
+.story-publication--atlas[data-story-panel="solid"] .story-copy,
+.story-publication--atlas[data-story-panel="soft"] .story-copy {
+  padding: 1.5rem;
+  background: var(--story-paper);
+}
+.story-publication--atlas[data-story-panel="soft"] .story-copy {
+  background: color-mix(in srgb, var(--story-paper) 94%, transparent);
 }

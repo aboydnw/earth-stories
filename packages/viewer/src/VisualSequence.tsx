@@ -1,3 +1,4 @@
+import { useArtworkInteraction } from "./ArtworkInteraction.js";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import ReactMarkdown from "react-markdown";
 import type {
@@ -23,6 +24,7 @@ export function VisualSequence({
   snapshotMode?: boolean;
   focusedChapterId?: string;
 }) {
+  const interaction = useArtworkInteraction();
   const root = useRef<HTMLElement>(null);
   const [progress, setProgress] = useState(sequence.scene.staticProgress);
   const [reduced, setReduced] = useState(false);
@@ -138,6 +140,7 @@ export function VisualSequence({
             className="story-visual__still"
           >
             <SceneCanvas
+              target={{ kind: "sequence", id: sequence.id }}
               assets={assets}
               scene={sequence.scene}
               progress={
@@ -162,6 +165,7 @@ export function VisualSequence({
         <>
           <div className="story-visual__stage">
             <SceneCanvas
+              target={{ kind: "sequence", id: sequence.id }}
               assets={assets}
               scene={sequence.scene}
               immersive
@@ -190,7 +194,7 @@ export function VisualSequence({
           </div>
         </>
       )}
-      {focusedChapterId && !snapshotMode && !reduced ? (
+      {focusedChapterId && !snapshotMode && !reduced && !interaction ? (
         <label className="story-illustration__scrubber">
           Scene preview
           <input

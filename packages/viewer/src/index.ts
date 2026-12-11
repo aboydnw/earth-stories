@@ -7,3 +7,8 @@ export { StoryContinuations } from "./StoryContinuations.js";
 export { interpolateFlyover } from "./flyover.js";
 export { usesLegacyAutomaticFit } from "./PublicationChapterRenderer.js";
 export * from "./provenance.js";
+
+export * from "./ArtworkInteraction.js";
+export { SceneCanvas } from "./SceneCanvas.js";
+
+export * from "./ScenePlayback.js";

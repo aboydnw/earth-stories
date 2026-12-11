@@ -101,6 +101,8 @@ export function SuppliedArtworkFields({
           mediaType: "image/png",
           data: image.data,
           artworkRole: role,
+          usage: "reference",
+          allowDerivatives: true,
         });
       }
       // Preparation is asynchronous; retain edits made to other references while it ran.
@@ -142,10 +144,9 @@ export function SuppliedArtworkFields({
     <section aria-label="Supplied illustration">
       <h2>Your illustration</h2>
       <p>
-        Give the story a visual starting point. The agent will use this artwork
-        across scenes, transitions and companion illustrations, with motion and
-        supporting vectors that fit your story. You’ll review the whole result
-        before applying it.
+        Give the story a visual starting point for colors, texture and
+        composition. The original does not have to appear in the story. You’ll
+        review the whole result before applying it.
       </p>
       <FormField
         label="Original illustration"
@@ -163,8 +164,10 @@ export function SuppliedArtworkFields({
       {original ? (
         <>
           <p>
-            A single illustration supports gentle framing and whole-image
-            motion. Objects within it cannot move independently.
+            The current AI connection can compose scenes and vectors. Generative
+            image editing is unavailable on this connection; allowing
+            derivatives does not enable it. Prepared layers can move
+            independently.
           </p>
           <FormField
             label="Prepared layers (optional)"
@@ -214,6 +217,43 @@ export function SuppliedArtworkFields({
               }
             />
           </FormField>
+          <label>
+            <input
+              type="checkbox"
+              disabled={disabled}
+              checked={image.usage === "display"}
+              onChange={(e) =>
+                onChange(
+                  references.map((r) =>
+                    r === image
+                      ? {
+                          ...image,
+                          usage: e.target.checked ? "display" : "reference",
+                        }
+                      : r,
+                  ),
+                )
+              }
+            />
+            Include this image in the story
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              disabled={disabled}
+              checked={image.allowDerivatives ?? false}
+              onChange={(e) =>
+                onChange(
+                  references.map((r) =>
+                    r === image
+                      ? { ...image, allowDerivatives: e.target.checked }
+                      : r,
+                  ),
+                )
+              }
+            />
+            Allow adapted artwork from this reference
+          </label>
           <ActionButton
             variant="ghost"
             disabled={disabled}

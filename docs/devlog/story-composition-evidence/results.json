@@ -1,0 +1,26 @@
+[
+  {
+    "name": "desktop",
+    "width": 1440,
+    "height": 900,
+    "mode": "motion",
+    "contentCoverage": true,
+    "horizontalOverflow": false
+  },
+  {
+    "name": "phone",
+    "width": 390,
+    "height": 844,
+    "mode": "static",
+    "contentCoverage": true,
+    "horizontalOverflow": false
+  },
+  {
+    "name": "reduced",
+    "width": 1440,
+    "height": 900,
+    "mode": "static",
+    "contentCoverage": true,
+    "horizontalOverflow": false
+  }
+]

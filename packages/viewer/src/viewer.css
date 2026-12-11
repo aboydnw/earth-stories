@@ -1282,6 +1282,8 @@
   display: flex;
   padding: 0;
   max-width: none;
+  width: 100%;
+  margin: 0;
 }
 .story-publication--article .story-chapter--focused .story-copy {
   box-sizing: border-box;
