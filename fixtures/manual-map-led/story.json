@@ -1,0 +1,292 @@
+{
+  "schema": "earth-stories/project/v4",
+  "id": "manual-map-led",
+  "metadata": {
+    "title": "Across the forest landscape",
+    "description": "A manual storytelling acceptance fixture.",
+    "author": "Earth Stories",
+    "created": "2026-12-11T00:00:00.000Z",
+    "updated": "2026-12-11T00:00:00.000Z"
+  },
+  "publication": {
+    "theme": "article",
+    "profile": "connected"
+  },
+  "basemap": {
+    "id": "carto-positron",
+    "label": "CARTO Positron",
+    "styleUrl": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+    "attribution": "\u00a9 OpenStreetMap contributors \u00a9 CARTO"
+  },
+  "sources": [
+    {
+      "id": "roadless-national",
+      "kind": "local-geojson",
+      "label": "Inventoried roadless areas (2001 rule), simplified",
+      "path": "assets/roadless-us-simplified.geojson",
+      "attribution": "USDA Forest Service, Inventoried Roadless Areas 2001 Rule",
+      "sizeBytes": 5641316,
+      "delivery": "included",
+      "provenance": {
+        "publisher": "USDA Forest Service Enterprise Data Warehouse",
+        "sourceUrl": "https://data.fs.usda.gov/geodata/edw/datasets.php",
+        "licenseName": "Public Domain (U.S. Government work)",
+        "licenseUrl": null,
+        "dataUpdatedAt": "2023-10-03",
+        "accessedAt": "2026-09-10",
+        "staleAfterDays": null,
+        "temporalCoverage": null,
+        "spatialCoverage": "United States and Puerto Rico",
+        "transformations": [
+          "Downloaded S_USA.RoadlessArea_2001 shapefile (11,391 polygons, 58.4 million acres)",
+          "Simplified geometry to about 300 m for a national overview and rounded coordinates to three decimals",
+          "Added a status field: areas in Idaho and Colorado are labelled as covered by their state rules, which the proposed rescission leaves in place; all others are labelled as covered by the national rule",
+          "National-rule acres total 44,701,002, matching the 44.7 million acres in the proposed rule"
+        ]
+      },
+      "presentation": {
+        "opacity": 0.85,
+        "color": "#c2410c",
+        "strokeColor": "#7c2d12",
+        "radius": 5,
+        "sourceLayer": null,
+        "rasterBand": 1,
+        "rescale": null,
+        "colormap": "viridis",
+        "colormapReversed": false,
+        "legendTitle": "Roadless areas",
+        "legendVisible": true,
+        "symbolProperty": "status",
+        "categoryColors": {
+          "National rule (proposed rescission)": "#c2410c",
+          "State rule (unaffected)": "#2f6f4e"
+        },
+        "filterProperty": null,
+        "filterValue": null
+      }
+    },
+    {
+      "id": "roadless-tongass",
+      "kind": "local-geojson",
+      "label": "Tongass National Forest roadless areas",
+      "path": "assets/roadless-tongass.geojson",
+      "attribution": "USDA Forest Service, Inventoried Roadless Areas 2001 Rule",
+      "sizeBytes": 1413396,
+      "delivery": "included",
+      "provenance": {
+        "publisher": "USDA Forest Service Enterprise Data Warehouse",
+        "sourceUrl": "https://data.fs.usda.gov/geodata/edw/datasets.php",
+        "licenseName": "Public Domain (U.S. Government work)",
+        "licenseUrl": null,
+        "dataUpdatedAt": "2023-10-03",
+        "accessedAt": "2026-09-10",
+        "staleAfterDays": null,
+        "temporalCoverage": null,
+        "spatialCoverage": "Southeast Alaska",
+        "transformations": [
+          "Selected the 684 roadless polygons in the Tongass National Forest (9.34 million acres)",
+          "Simplified geometry to about 50 m and rounded coordinates to four decimals"
+        ]
+      },
+      "presentation": {
+        "opacity": 0.8,
+        "color": "#c2410c",
+        "strokeColor": "#7c2d12",
+        "radius": 5,
+        "sourceLayer": null,
+        "rasterBand": 1,
+        "rescale": null,
+        "colormap": "viridis",
+        "colormapReversed": false,
+        "legendTitle": "Tongass roadless areas",
+        "legendVisible": true,
+        "symbolProperty": null,
+        "categoryColors": {},
+        "filterProperty": null,
+        "filterValue": null
+      }
+    },
+    {
+      "id": "lumber-ppi",
+      "kind": "csv",
+      "label": "Producer price index, softwood lumber, monthly",
+      "path": "assets/lumber-ppi-monthly.csv",
+      "attribution": "U.S. Bureau of Labor Statistics via FRED (WPU0811)",
+      "sizeBytes": null,
+      "delivery": "included",
+      "provenance": {
+        "publisher": "U.S. Bureau of Labor Statistics, retrieved from FRED, Federal Reserve Bank of St. Louis",
+        "sourceUrl": "https://fred.stlouisfed.org/series/WPU0811",
+        "licenseName": null,
+        "licenseUrl": "https://fred.stlouisfed.org/legal/",
+        "dataUpdatedAt": "2026-08-01",
+        "accessedAt": "2026-09-10",
+        "staleAfterDays": 60,
+        "temporalCoverage": {
+          "start": "2015-01-01",
+          "end": "2026-08-01"
+        },
+        "spatialCoverage": "United States",
+        "transformations": [
+          "Kept observations from January 2015 onward and rounded the index to one decimal (1982 = 100)"
+        ]
+      }
+    },
+    {
+      "id": "mt-adams-dark-divide",
+      "kind": "image",
+      "label": "Mount Adams from the Dark Divide Roadless Area",
+      "path": "assets/mt-adams-dark-divide.jpg",
+      "attribution": "Wikimedia Commons contributor, CC BY-SA 4.0",
+      "sizeBytes": null,
+      "delivery": "included",
+      "provenance": {
+        "publisher": "Wikimedia Commons",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mt._Adams_from_Dark_Divide.JPG",
+        "licenseName": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "dataUpdatedAt": null,
+        "accessedAt": "2026-09-10",
+        "staleAfterDays": null,
+        "temporalCoverage": null,
+        "spatialCoverage": "Gifford Pinchot National Forest, Washington",
+        "transformations": ["Resized to 1,800 pixels wide"]
+      }
+    }
+  ],
+  "chapters": [
+    {
+      "id": "opening",
+      "type": "prose",
+      "title": "A landscape, in context",
+      "narrative": "A photograph, a map and a small table can tell different parts of the same story. This acceptance fixture uses the repository\u2019s forest data and preserves its recorded sources."
+    },
+    {
+      "id": "stop-1",
+      "type": "scrolly",
+      "title": "Around Mount Adams",
+      "narrative": "The camera changes while the source boundaries remain available. Use ordinary scrolling or skip to the closing section.",
+      "sourceId": "roadless-national",
+      "overlaySourceIds": ["roadless-tongass"],
+      "camera": {
+        "center": [-121.5, 46.2],
+        "zoom": 6,
+        "bearing": 0,
+        "pitch": 0
+      },
+      "layout": {
+        "width": "wide"
+      },
+      "layerOverrides": {
+        "roadless-national": {
+          "presentation": {
+            "color": "#317463",
+            "legendTitle": "Roadless areas"
+          }
+        },
+        "roadless-tongass": {
+          "presentation": {
+            "color": "#bd7848",
+            "legendTitle": "Tongass roadless areas"
+          }
+        }
+      },
+      "overlayPosition": "below"
+    },
+    {
+      "id": "stop-2",
+      "type": "scrolly",
+      "title": "South toward Mount Hood",
+      "narrative": "The camera changes while the source boundaries remain available. Use ordinary scrolling or skip to the closing section.",
+      "sourceId": "roadless-national",
+      "overlaySourceIds": ["roadless-tongass"],
+      "camera": {
+        "center": [-122, 45.4],
+        "zoom": 7,
+        "bearing": 0,
+        "pitch": 0
+      },
+      "layout": {
+        "width": "wide"
+      },
+      "layerOverrides": {
+        "roadless-national": {
+          "presentation": {
+            "color": "#317463",
+            "legendTitle": "Roadless areas"
+          }
+        },
+        "roadless-tongass": {
+          "presentation": {
+            "color": "#bd7848",
+            "legendTitle": "Tongass roadless areas"
+          }
+        }
+      },
+      "overlayPosition": "below"
+    },
+    {
+      "id": "stop-3",
+      "type": "scrolly",
+      "title": "North to the Tongass",
+      "narrative": "The camera changes while the source boundaries remain available. Use ordinary scrolling or skip to the closing section.",
+      "sourceId": "roadless-national",
+      "overlaySourceIds": ["roadless-tongass"],
+      "camera": {
+        "center": [-133.5, 56.7],
+        "zoom": 5,
+        "bearing": 0,
+        "pitch": 0
+      },
+      "layout": {
+        "width": "wide"
+      },
+      "layerOverrides": {
+        "roadless-national": {
+          "presentation": {
+            "color": "#317463",
+            "legendTitle": "Roadless areas"
+          }
+        },
+        "roadless-tongass": {
+          "presentation": {
+            "color": "#bd7848",
+            "legendTitle": "Tongass roadless areas"
+          }
+        }
+      },
+      "overlayPosition": "below"
+    },
+    {
+      "id": "flight",
+      "type": "flyover",
+      "title": "A short continuous view",
+      "narrative": "Follow a short path across the landscape, or skip the flight.",
+      "sourceId": "roadless-national",
+      "overlaySourceIds": [],
+      "keyframes": [
+        {
+          "center": [-121.5, 46.2],
+          "zoom": 6,
+          "bearing": 0,
+          "pitch": 0,
+          "caption": "The wider landscape"
+        },
+        {
+          "center": [-121.6, 46.15],
+          "zoom": 8,
+          "bearing": 0,
+          "pitch": 0,
+          "caption": "Closer to the forest edge"
+        }
+      ],
+      "scrollLength": 0.75
+    },
+    {
+      "id": "closing",
+      "type": "prose",
+      "title": "Keep the evidence attached",
+      "narrative": "The photographs, data and their source credits travel with this publication. This is a layout and interaction fixture, not a new analysis of forest policy."
+    }
+  ]
+}

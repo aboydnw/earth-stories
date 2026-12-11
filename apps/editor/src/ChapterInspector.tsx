@@ -1,3 +1,5 @@
+import { ChapterLayoutEditor } from "./ChapterLayoutEditor";
+import { MapLayerStyleEditor } from "./MapLayerStyleEditor";
 import { IllustrationInspector } from "./IllustrationInspector";
 import type {
   Camera,
@@ -40,6 +42,7 @@ export function ChapterInspector({
   onAddData,
   onPreviewCamera,
   projectId,
+  allowLayout = true,
 }: {
   chapter: ProjectChapter | null;
   chapterIndex: number;
@@ -52,6 +55,7 @@ export function ChapterInspector({
   onAddData: () => void;
   onPreviewCamera?: (camera: Camera) => void;
   projectId?: string;
+  allowLayout?: boolean;
 }) {
   if (!chapter)
     return (
@@ -77,6 +81,20 @@ export function ChapterInspector({
           <StatusBadge tone="danger">{readiness.label}</StatusBadge>
         ) : null}
       </header>
+      {allowLayout && (
+        <ChapterLayoutEditor chapter={chapter} onChange={onUpdateChapter} />
+      )}
+      {(chapter.type === "map" ||
+        chapter.type === "scrolly" ||
+        chapter.type === "flyover") && (
+        <MapLayerStyleEditor
+          chapter={chapter}
+          sources={sources}
+          sourceUsage={sourceUsage}
+          onChange={onUpdateChapter}
+          onEditSource={onEditSource}
+        />
+      )}
       {chapter.type === "illustrated" ? (
         <IllustrationInspector
           {...common}

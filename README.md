@@ -184,7 +184,7 @@ the [packaging groundwork devlog](docs/devlog/2026-08-13-desktop-packaging-groun
 
 ### AI visual enhancement (local pilot)
 
-Create or open an ordinary story, then choose **Story settings → Enhance with AI**.
+Create or open an ordinary story, then choose **Story settings → Labs → Enhance with AI**.
 Describe the visual direction and attach references; review the proposed visuals
 before applying them. The workspace no longer offers a separate **Create with AI**
 form. Previously generated candidate links remain available for recovery.
@@ -255,7 +255,7 @@ and [plan-usage limitations](https://developers.openai.com/siwc/token-sharing-op
 
 ### Enhance an existing story with AI
 
-Open **Story settings → Enhance with AI**. Pending edits are saved before the
+Open **Story settings → Labs → Enhance with AI**. Pending edits are saved before the
 form opens. Describe the visual direction, add references, and choose **Generate
 visual enhancements**. The existing story supplies the context; there is no need
 to paste its content into the form.
@@ -294,7 +294,7 @@ legacy recipes. Artwork quality still requires author review.
 
 ### Use your illustration with Enhance with AI
 
-Open **Story settings → Enhance with AI** and add an **Original illustration**.
+Open **Story settings → Labs → Enhance with AI** and add an **Original illustration**.
 The agent receives your existing story, direction and references, plus a small
 preview of your illustration. It can use the actual artwork in continuous scenes,
 transitions and companion illustrations, adding supporting vectors and motion to
@@ -324,3 +324,24 @@ brief. Applying checks for concurrent story changes and saves atomically; a fail
 apply can leave unreferenced artwork files but cannot partially change the story.
 Removing an applied generation record does not remove its story assets. You remain
 in control of publishing.
+
+### Manual storytelling
+
+Fresh blank stories use the Article reader. Existing stories and example copies
+keep their theme; choose Article deliberately in Story settings to adopt it.
+Use **Preview** beside Save and Publish to see the saved whole story.
+
+Maps, images and charts have inline, wide and full-width layout choices (Atlas
+keeps its own layout). **Layers & style** changes only the selected map; use
+**Shared source defaults** to change inherited settings across uses. **Expand map**
+keeps the same editing canvas, and Escape returns to the previous editor view.
+
+For a guided tour, move the map and choose **Capture new stop**, then add its text.
+Use **Recapture selected stop** to replace a stop's view. Flyovers retain captured
+views and continuous path preview. New experimental illustration actions are in
+**Story settings → Labs**; existing artwork remains editable in context.
+
+Browser acceptance fixtures live in `fixtures/manual-article` and
+`fixtures/manual-map-led`. After `yarn build`, run
+`node --import tsx scripts/verify-manual-storytelling.ts` with Google Chrome
+available to verify disposable local copies and regenerate review screenshots.

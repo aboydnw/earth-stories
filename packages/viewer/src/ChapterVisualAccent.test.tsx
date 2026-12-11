@@ -6,7 +6,7 @@ import { StoryViewer } from "./StoryViewer.js";
 import { FocusedChapterViewer } from "./FocusedChapterViewer.js";
 afterEach(cleanup);
 const manifest = publicationManifestSchema.parse({
-  schema: "earth-stories/publication/v3",
+  schema: "earth-stories/publication/v4",
   build: {
     id: "b",
     projectId: "s",

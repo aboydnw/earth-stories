@@ -253,7 +253,7 @@ it.each([
   async (chapterCount, treatment) => {
     const { storyProjectSchema } = await import("@earth-stories/story-schema");
     const project = storyProjectSchema.parse({
-      schema: "earth-stories/project/v3",
+      schema: "earth-stories/project/v4",
       id: "existing",
       metadata: {
         title: "Existing river",

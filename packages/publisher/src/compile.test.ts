@@ -6,7 +6,7 @@ import { compileProject } from "./compile.js";
 const fixturePath = join(process.cwd(), "fixtures/field-notes/story.json");
 
 describe("compileProject", () => {
-  it("emits publication v3 and changes build identity with ordered dependency digests", async () => {
+  it("emits publication v4 and changes build identity with ordered dependency digests", async () => {
     const fixture = JSON.parse(await readFile(fixturePath, "utf8")) as any;
     fixture.schema = "earth-stories/project/v2";
     fixture.publication.profile = "offline";
@@ -18,7 +18,7 @@ describe("compileProject", () => {
       dependencyDigests: { "source:survey-sites:data": "2".repeat(64) },
     });
 
-    expect(first.schema).toBe("earth-stories/publication/v3");
+    expect(first.schema).toBe("earth-stories/publication/v4");
     expect(first.basemap).toEqual(
       expect.objectContaining({
         delivery: "included",

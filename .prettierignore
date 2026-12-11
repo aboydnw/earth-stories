@@ -2,3 +2,6 @@ pixi.lock
 conversion/schema/conversion-v1.schema.json
 conversion/worker/models.py
 apps/viewer/public/runtime
+# Preserve copied real-data geometry fixtures byte-for-byte.
+fixtures/manual-article/assets/*.geojson
+fixtures/manual-map-led/assets/*.geojson

@@ -881,7 +881,7 @@ function exampleDataItem(example: ExampleConnection): DataItem {
               }
             : { ...common, kind: example.kind };
   const project: StoryProject = {
-    schema: "earth-stories/project/v3",
+    schema: "earth-stories/project/v4",
     id: `catalog-${example.id}`,
     metadata: {
       title: example.title,
@@ -938,7 +938,7 @@ function libraryDataItem(source: ProjectSource): DataItem {
     example: false,
     usedBy: 0,
     project: {
-      schema: "earth-stories/project/v3",
+      schema: "earth-stories/project/v4",
       id: "library-preview",
       metadata: {
         title: "Workspace library",

@@ -21,7 +21,7 @@ export function assembleCandidate(job: GenerationJob): GenerationCandidate {
     job.assets.map((a) => a.id),
   );
   const project = storyProjectSchema.parse({
-    schema: "earth-stories/project/v3",
+    schema: "earth-stories/project/v4",
     id: `story-${job.id}`,
     metadata: {
       title: plan.title,

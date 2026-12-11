@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, it, expect, vi } from "vitest";
 import {
   publicationChapterSchema,
@@ -74,4 +74,112 @@ it("keeps companion art outside overlay cards while retaining one shared map", (
   expect(screen.getAllByTestId("shared-map")).toHaveLength(1);
   expect(container.querySelectorAll("[data-scrolly-step]")).toHaveLength(2);
   expect(screen.getAllByText("Original first")).toHaveLength(1);
+});
+
+it("keeps every Article stop map and its text available with reduced motion", () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const chapters = ["one", "two"]
+    .map((id) =>
+      publicationChapterSchema.parse({
+        id,
+        type: "scrolly",
+        title: id,
+        narrative: `Text ${id}`,
+        assetId: "map",
+        overlayAssetIds: [],
+        transition: "fly-to",
+        overlayPosition: "left",
+        camera: { center: [0, 0], zoom: 2, bearing: 0, pitch: 0 },
+      }),
+    )
+    .filter(
+      (c): c is Extract<typeof c, { type: "scrolly" }> => c.type === "scrolly",
+    );
+  render(
+    <ScrollytellingBlock
+      article
+      chapters={chapters}
+      startIndex={0}
+      assets={new Map()}
+      basemapStyle="/style.json"
+      runtimePolicy={{
+        offline: false,
+        runtimeAssets: [],
+        projectionDefinitions: [],
+        dependencies: [],
+      }}
+      snapshotMode
+    />,
+  );
+  expect(screen.getAllByTestId("shared-map")).toHaveLength(2);
+  expect(screen.getByText("Text one")).toBeTruthy();
+  expect(screen.getByText("Text two")).toBeTruthy();
+});
+
+it("resumes observing guided steps when resizing out of the static layout", () => {
+  let onMediaChange = () => {};
+  const media = {
+    matches: true,
+    addEventListener: (_: string, fn: () => void) => {
+      onMediaChange = fn;
+    },
+    removeEventListener() {},
+  };
+  vi.stubGlobal("matchMedia", () => media);
+  const observe = vi.fn();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe = observe;
+      disconnect() {}
+    },
+  );
+  const chapter = publicationChapterSchema.parse({
+    id: "one",
+    type: "scrolly",
+    title: "One",
+    narrative: "Text",
+    assetId: "map",
+    overlayAssetIds: [],
+    transition: "instant",
+    overlayPosition: "left",
+    camera: { center: [0, 0], zoom: 2, bearing: 0, pitch: 0 },
+  });
+  if (chapter.type !== "scrolly") throw Error("Invalid fixture");
+  const { container } = render(
+    <ScrollytellingBlock
+      article
+      chapters={[chapter]}
+      startIndex={0}
+      assets={new Map()}
+      basemapStyle="/style.json"
+      runtimePolicy={{
+        offline: false,
+        runtimeAssets: [],
+        projectionDefinitions: [],
+        dependencies: [],
+      }}
+    />,
+  );
+  expect(container.querySelector(".story-scrolly-static")).not.toBeNull();
+  observe.mockClear();
+  act(() => {
+    media.matches = false;
+    onMediaChange();
+  });
+  expect(container.querySelector(".story-scrolly")).not.toBeNull();
+  expect(observe).toHaveBeenCalledWith(
+    container.querySelector("[data-scrolly-step]"),
+  );
 });

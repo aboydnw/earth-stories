@@ -69,7 +69,9 @@ describe("ChapterInspector", () => {
       .getAllByRole("heading")
       .map((node) => node.textContent);
     expect(headings[0]).toContain("Changing coast");
-    expect(screen.getByText("Coastline")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Coastline" })).toBeTruthy();
+    expect(screen.getByText("Layout")).toBeTruthy();
+    expect(screen.getByText("Layers & style")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /reader behavior/i }),
     ).toBeTruthy();

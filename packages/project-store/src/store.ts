@@ -186,7 +186,8 @@ export class ProjectStore {
 
     const now = new Date().toISOString();
     const project = storyProjectSchema.parse({
-      schema: "earth-stories/project/v1",
+      schema: "earth-stories/project/v4",
+      publication: { theme: "article", profile: "connected" },
       id,
       metadata: {
         title,

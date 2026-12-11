@@ -32,6 +32,7 @@ describe("ProjectStore", () => {
     const store = await createStore();
     const created = await store.create({ title: "River Atlas" });
     expect(created.id).toBe("river-atlas");
+    expect(created.publication.theme).toBe("article");
     expect(await store.list()).toEqual([
       expect.objectContaining({ id: "river-atlas", chapterCount: 1 }),
     ]);
@@ -81,7 +82,11 @@ describe("ProjectStore", () => {
 
   it("creates one editable local copy for each example template", async () => {
     const store = await createStore();
-    const template = await store.create({ title: "Example River" });
+    const initial = await store.create({ title: "Example River" });
+    const template = await store.save(initial.id, {
+      ...initial,
+      publication: { ...initial.publication, theme: "editorial" },
+    });
     const copy = await store.createFromTemplate({
       ...template,
       id: "example-master",
@@ -99,6 +104,7 @@ describe("ProjectStore", () => {
         title: "A changed catalog title",
       },
     });
+    expect(copy.publication.theme).toBe("editorial");
     expect(copy.id).toBe("example-master");
     expect(copy.metadata.description).toBe("A curated starting point");
     expect(reopened).toEqual(copy);

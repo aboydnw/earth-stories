@@ -279,7 +279,7 @@ it("uses a constrained additive plan and supplies authored context for enhanceme
 it("repairs an opening-only whole-story result once and returns all three treatments", async () => {
   const { storyProjectSchema } = await import("@earth-stories/story-schema");
   const source = storyProjectSchema.parse({
-    schema: "earth-stories/project/v3",
+    schema: "earth-stories/project/v4",
     id: "storm",
     metadata: {
       title: "Storm",

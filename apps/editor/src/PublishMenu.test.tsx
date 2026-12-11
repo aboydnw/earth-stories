@@ -59,10 +59,7 @@ describe("PublishMenu", () => {
     const props = menu();
     expect(props.onLoadReadiness).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Publish" })).toBeTruthy();
-    const preview = screen.getByRole("menuitem", { name: /^Preview/ });
-    expect(preview.getAttribute("disabled")).toBeNull();
-    await userEvent.click(preview);
-    expect(props.onPreview).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menuitem", { name: /^Preview/ })).toBeNull();
   });
 
   it("opens blocked publication details instead of disabling publish", async () => {

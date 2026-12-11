@@ -2,7 +2,7 @@ import { visualAccentsSchema } from "./visualAccents.js";
 import { visualSequencesSchema } from "./visualSequences.js";
 import { z } from "zod";
 import { readerPaletteSchema, sceneSchema } from "./illustration.js";
-import { type StoryProject, storyProjectV3Schema } from "./project.js";
+import { type StoryProject, storyProjectSchema } from "./project.js";
 const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/);
 const classification = z.enum(["facts", "visual-style", "background"]);
 export const referenceInputSchema = z.discriminatedUnion("kind", [
@@ -178,7 +178,7 @@ export const generatedAssetSchema = z
   .strict();
 export const generationCandidateSchema = z
   .object({
-    project: storyProjectV3Schema,
+    project: storyProjectSchema,
     assets: z.array(generatedAssetSchema).max(24),
     warnings: z.array(z.string()),
     digest: z.string(),

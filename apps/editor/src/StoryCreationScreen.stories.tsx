@@ -22,7 +22,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 const project = storyProjectSchema.parse({
-  schema: "earth-stories/project/v3",
+  schema: "earth-stories/project/v4",
   id: "river",
   metadata: {
     title: "A river reaches the sea",

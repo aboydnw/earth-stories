@@ -370,6 +370,13 @@ function compileChapter(chapter: ProjectChapter): PublicationChapter {
     id: chapter.id,
     title: chapter.title,
     narrative: chapter.narrative,
+    ...("caption" in chapter && chapter.caption !== undefined
+      ? { caption: chapter.caption }
+      : {}),
+    ...(chapter.layout ? { layout: chapter.layout } : {}),
+    ...(chapter.layerOverrides
+      ? { layerOverrides: chapter.layerOverrides }
+      : {}),
   };
 
   switch (chapter.type) {
@@ -546,7 +553,7 @@ export function compileProject(
     throw new Error("The neutral offline basemap has undeclared resources");
 
   return publicationManifestSchema.parse({
-    schema: "earth-stories/publication/v3",
+    schema: "earth-stories/publication/v4",
     build: {
       id: buildId,
       projectId: project.id,

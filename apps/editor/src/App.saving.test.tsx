@@ -101,8 +101,7 @@ it("opens an already-saved reader without writing the project again", async () =
     close: vi.fn(),
   } as unknown as Window);
   await openEditor();
-  fireEvent.click(screen.getByRole("button", { name: "Publish" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: /^Preview/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Preview/ }));
   await waitFor(() => expect(replace).toHaveBeenCalled());
   expect(api.saveProject).not.toHaveBeenCalled();
 });
@@ -134,8 +133,7 @@ it("waits for a pending save before preview saves newer edits", async () => {
   fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
   await waitFor(() => expect(api.saveProject).toHaveBeenCalledTimes(1));
   fireEvent.change(title, { target: { value: "Latest preview title" } });
-  fireEvent.click(screen.getByRole("button", { name: "Publish" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: /^Preview/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Preview/ }));
   await act(async () => {});
   expect(api.saveProject).toHaveBeenCalledTimes(1);
   const saved = await store.save(project.id, api.saveProject.mock.calls[0]![0]);
@@ -161,8 +159,7 @@ it("preserves the specific save failure and closes the reserved preview tab", as
   fireEvent.change(await screen.findByLabelText("Story title"), {
     target: { value: "Unsaved title" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Publish" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: /^Preview/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Preview/ }));
   await waitFor(() => expect(screen.getByText("Disk is full")).toBeTruthy());
   expect(close).toHaveBeenCalledOnce();
 });
@@ -193,6 +190,7 @@ it("saves the current story before opening its visual enhancement form", async (
   fireEvent.change(await screen.findByLabelText("Story title"), {
     target: { value: "Saved for enhancement" },
   });
+  fireEvent.click(screen.getByText("Labs"));
   fireEvent.click(screen.getByRole("button", { name: "Enhance with AI" }));
   await waitFor(() =>
     expect(window.location.pathname).toBe(`/stories/${project.id}/enhance`),
@@ -214,6 +212,7 @@ it("keeps edits made while enhancement entry waits for a save", async () => {
   fireEvent.click(screen.getByRole("button", { name: /Story settings/i }));
   const title = await screen.findByLabelText("Story title");
   fireEvent.change(title, { target: { value: "First title" } });
+  fireEvent.click(screen.getByText("Labs"));
   fireEvent.click(screen.getByRole("button", { name: "Enhance with AI" }));
   await waitFor(() => expect(api.saveProject).toHaveBeenCalledTimes(1));
   fireEvent.change(title, { target: { value: "Latest title" } });

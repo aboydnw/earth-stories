@@ -133,3 +133,28 @@ describe("useChapterCameraDraft", () => {
     expect(result.current.canUndo).toBe(true);
   });
 });
+
+it("flushes the latest gesture immediately and cancels its delayed commit", () => {
+  vi.useFakeTimers();
+  const onCommit = vi.fn();
+  const camera = {
+    center: [0, 0] as [number, number],
+    zoom: 2,
+    bearing: 0,
+    pitch: 0,
+  };
+  const { result } = renderHook(() =>
+    useChapterCameraDraft({
+      chapterId: "map",
+      camera,
+      savedCamera: camera,
+      onCommit,
+    }),
+  );
+  act(() => result.current.onUserCameraChange({ ...camera, zoom: 8 }));
+  act(() => result.current.flush());
+  expect(onCommit).toHaveBeenCalledWith({ ...camera, zoom: 8 });
+  act(() => vi.advanceTimersByTime(1000));
+  expect(onCommit).toHaveBeenCalledTimes(1);
+  vi.useRealTimers();
+});

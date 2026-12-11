@@ -108,12 +108,14 @@ export function MapChapterEditor({
                 onChange={(event) =>
                   onChange({
                     ...chapter,
-                    overlayPosition: event.target.value as "left" | "right",
+                    overlayPosition: event.target.value as
+                      "left" | "right" | "below",
                   })
                 }
               >
                 <option value="left">Left</option>
                 <option value="right">Right</option>
+                <option value="below">Below map</option>
               </SelectInput>
             </FormField>
           ) : null}
@@ -215,8 +217,8 @@ export function MapChapterEditor({
         summary={`Zoom ${chapter.camera.zoom.toFixed(1)} · Pitch ${Math.round(chapter.camera.pitch)}°`}
       >
         <p>
-          Drag or zoom the map to set its starting view, or enter coordinates
-          below.
+          Drag or zoom an ordinary map to set its starting view. For tours, use
+          Recapture selected stop, or enter coordinates below.
         </p>
         <div className="chapter-coordinate-grid">
           <CameraNumber

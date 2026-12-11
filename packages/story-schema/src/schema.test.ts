@@ -12,7 +12,7 @@ import {
 import { publicationAssetSchema } from "./publication.js";
 
 describe("storyProjectSchema", () => {
-  it("migrates v1 projects losslessly to v3 with the neutral offline basemap default", async () => {
+  it("migrates v1 projects losslessly to v4 with the neutral offline basemap default", async () => {
     const legacy = JSON.parse(
       await readFile(
         join(process.cwd(), "fixtures/field-notes/story.json"),
@@ -22,7 +22,7 @@ describe("storyProjectSchema", () => {
 
     const migrated = parseStoryProject(legacy);
 
-    expect(migrated.schema).toBe("earth-stories/project/v3");
+    expect(migrated.schema).toBe("earth-stories/project/v4");
     expect(migrated.publication).toEqual({
       ...(legacy.publication as object),
       offlineBasemap: { mode: "neutral" },

@@ -1,3 +1,5 @@
+import { tourStops } from "./guidedStops";
+import { GuidedStopsEditor } from "./GuidedStopsEditor";
 import { sourceChapterIds } from "./sourceUsage";
 import {
   validateVisualAccents,
@@ -25,6 +27,7 @@ import {
   BookOpen,
   FileArrowUp,
   FloppyDisk,
+  Eye,
   Link,
   MapTrifold,
   Plus,
@@ -213,6 +216,10 @@ export function App() {
   const [previewReceiptVersion, setPreviewReceiptVersion] = useState(0);
   const [previewLink, setPreviewLink] = useState<string | null>(null);
   const previewOpening = useRef(false);
+  const cameraFlush = useRef<(() => void) | null>(null);
+  const registerCameraFlush = useCallback((flush: (() => void) | null) => {
+    cameraFlush.current = flush;
+  }, []);
   const pendingSave = useRef<Promise<StoryProject | null> | null>(null);
   const lastSaveError = useRef<unknown>(null);
   const projectRef = useRef(project);
@@ -366,27 +373,50 @@ export function App() {
     setSaveState("saved");
   }
   function changeProject(update: (current: StoryProject) => StoryProject) {
-    setProject((current) => {
-      if (!current) return current;
-      let next = update(current);
-      if (next.visualSequences?.length && next.chapters !== current.chapters)
-        next = {
-          ...next,
-          visualSequences: reconcileVisualSequences(
-            next.chapters,
-            next.visualSequences,
+    const current = projectRef.current;
+    if (!current) return;
+    let next = update(current);
+    next = {
+      ...next,
+      chapters: next.chapters.map((chapter) => {
+        if (!chapter.layerOverrides) return chapter;
+        const ids =
+          "sourceId" in chapter
+            ? [
+                chapter.sourceId,
+                ...("overlaySourceIds" in chapter
+                  ? (chapter.overlaySourceIds ?? [])
+                  : []),
+              ]
+            : [];
+        return {
+          ...chapter,
+          layerOverrides: Object.fromEntries(
+            Object.entries(chapter.layerOverrides).filter(([id]) =>
+              ids.includes(id),
+            ),
           ),
         };
-      if (next.visualAccents)
-        next = {
-          ...next,
-          visualAccents: reconcileVisualAccents(
-            next.chapters,
-            next.visualAccents,
-          ),
-        };
-      return next;
-    });
+      }),
+    };
+    if (next.visualSequences?.length && next.chapters !== current.chapters)
+      next = {
+        ...next,
+        visualSequences: reconcileVisualSequences(
+          next.chapters,
+          next.visualSequences,
+        ),
+      };
+    if (next.visualAccents)
+      next = {
+        ...next,
+        visualAccents: reconcileVisualAccents(
+          next.chapters,
+          next.visualAccents,
+        ),
+      };
+    projectRef.current = next;
+    setProject(next);
     setSaveState("changed");
     setError(null);
   }
@@ -591,6 +621,7 @@ export function App() {
     }
   }
   async function persist(): Promise<StoryProject | null> {
+    cameraFlush.current?.();
     const projectId = projectRef.current?.id;
     if (!projectId) return null;
     while (pendingSave.current) {
@@ -1601,7 +1632,11 @@ export function App() {
           };
         },
         saveDraft: async () => {
-          const saved = saveState === "saved" ? project : await persist();
+          cameraFlush.current?.();
+          const saved =
+            saveState === "saved" && projectRef.current === project
+              ? project
+              : await persist();
           if (!saved)
             throw (
               lastSaveError.current ??
@@ -1809,6 +1844,7 @@ export function App() {
           selectedChapter={selectedChapter ?? null}
           focusedManifest={focusedPublicationResult.manifest}
           focusedError={focusedPublicationResult.error}
+          registerCameraFlush={registerCameraFlush}
           savedCamera={savedChapterCamera}
           previewCamera={flyoverPreviewCamera}
           commitInitialFit={Boolean(
@@ -1820,8 +1856,10 @@ export function App() {
             ),
           )}
           onLiveCameraChange={(chapterId, nextCamera) => {
-            if (chapterId === selectedChapter?.id)
+            if (chapterId === selectedChapter?.id) {
               setCurrentCanvasCamera(nextCamera);
+              if (selectedChapter.type === "map") setSaveState("changed");
+            }
           }}
           onCameraCommit={(nextCamera) => {
             if (!selectedChapter || !("camera" in selectedChapter)) return;
@@ -1865,6 +1903,13 @@ export function App() {
         >
           <FloppyDisk size={17} /> Save
         </ActionButton>
+        <ActionButton
+          variant="surface"
+          disabled={!publication || saveState === "exporting"}
+          onClick={() => void openReaderPreview()}
+        >
+          <Eye size={17} /> Preview
+        </ActionButton>
         <PublishMenu
           open={publishMenuOpen}
           onOpenChange={setPublishMenuOpen}
@@ -1876,7 +1921,6 @@ export function App() {
           disabled={saveState === "exporting"}
           unsaved={saveState === "changed" || saveState === "save-error"}
           onLoadReadiness={loadPublicationReadiness}
-          onPreview={openReaderPreview}
           onPublish={openPublicationWorkshop}
         />
       </header>
@@ -1897,6 +1941,11 @@ export function App() {
         </div>
       ) : null}
       <EditorShell
+        canExpandMap={
+          selectedChapter?.type === "map" ||
+          selectedChapter?.type === "scrolly" ||
+          selectedChapter?.type === "flyover"
+        }
         region={editorRegion}
         onRegionChange={setEditorRegion}
         guidance={
@@ -1935,6 +1984,7 @@ export function App() {
               setEditorRegion("edit");
             }}
             onSelectChapter={(chapterId) => {
+              cameraFlush.current?.();
               setActiveChapter(chapterId);
               setInspectorMode("chapter");
             }}
@@ -1953,17 +2003,6 @@ export function App() {
                 )}
                 canAddChart={project.sources.some(supportsChart)}
                 onToggle={() => setAddChapterOpen((open) => !open)}
-                onAddIllustrated={() =>
-                  addChapter({
-                    id: crypto.randomUUID(),
-                    type: "illustrated",
-                    title: "Illustrated scene",
-                    narrative: "",
-                    alt: "",
-                    caption: "",
-                    scene: defaultScene(),
-                  })
-                }
                 onAddProse={addProse}
                 onAddScrolly={() => addMapChapter("scrolly")}
                 onAddMap={() => addMapChapter("map")}
@@ -2549,29 +2588,51 @@ export function App() {
                     }}
                   />
                 ))}
-                <ActionButton
-                  disabled={saveState === "saving"}
-                  onClick={() =>
-                    void (async () => {
-                      let saved = await persist();
-                      while (
-                        saved &&
-                        projectRef.current?.id === saved.id &&
-                        projectRef.current !== persistedProjectRef.current
-                      )
-                        saved = await persist();
-                      if (saved && projectRef.current?.id === saved.id)
-                        navigate({
-                          page: "enhance",
-                          storyId: saved.id,
-                          jobId: null,
-                          preview: false,
-                        });
-                    })()
-                  }
-                >
-                  Enhance with AI
-                </ActionButton>
+                <details className="story-labs">
+                  <summary>Labs</summary>
+                  <p>
+                    Experimental AI and illustration tools. Existing artwork
+                    stays editable in its chapter.
+                  </p>
+                  <ActionButton
+                    disabled={saveState === "saving"}
+                    onClick={() =>
+                      void (async () => {
+                        let saved = await persist();
+                        while (
+                          saved &&
+                          projectRef.current?.id === saved.id &&
+                          projectRef.current !== persistedProjectRef.current
+                        )
+                          saved = await persist();
+                        if (saved && projectRef.current?.id === saved.id)
+                          navigate({
+                            page: "enhance",
+                            storyId: saved.id,
+                            jobId: null,
+                            preview: false,
+                          });
+                      })()
+                    }
+                  >
+                    Enhance with AI
+                  </ActionButton>
+                  <ActionButton
+                    onClick={() =>
+                      addChapter({
+                        id: crypto.randomUUID(),
+                        type: "illustrated",
+                        title: "Illustrated scene",
+                        narrative: "",
+                        alt: "",
+                        caption: "",
+                        scene: defaultScene(),
+                      })
+                    }
+                  >
+                    Add illustrated scene
+                  </ActionButton>
+                </details>
                 <label>
                   Story title
                   <input
@@ -2634,6 +2695,7 @@ export function App() {
                         }))
                       }
                     >
+                      <option value="article">Article</option>
                       <option value="cng">Earth Stories</option>
                       <option value="editorial">Field Journal</option>
                       <option value="atlas">Illustrated Atlas</option>
@@ -2736,7 +2798,22 @@ export function App() {
             ) : null}
             {inspectorMode === "chapter" ? (
               <>
+                {selectedChapter?.type === "scrolly" && (
+                  <GuidedStopsEditor
+                    chapters={project.chapters}
+                    selectedId={selectedChapter.id}
+                    camera={currentCanvasCamera ?? selectedChapter.camera}
+                    onChange={(chapters) =>
+                      changeProject((current) => ({ ...current, chapters }))
+                    }
+                    onSelect={(id) => {
+                      setActiveChapter(id);
+                      setFlyoverPreviewCamera(null);
+                    }}
+                  />
+                )}
                 <ChapterInspector
+                  allowLayout={project.publication.theme !== "atlas"}
                   chapter={selectedChapter ?? null}
                   projectId={project.id}
                   chapterIndex={project.chapters.findIndex(
@@ -2760,9 +2837,22 @@ export function App() {
                   onUpdateChapter={(nextChapter) => {
                     changeProject((current) => ({
                       ...current,
-                      chapters: current.chapters.map((chapter) =>
-                        chapter.id === nextChapter.id ? nextChapter : chapter,
-                      ),
+                      chapters: current.chapters.map((chapter) => {
+                        if (chapter.id === nextChapter.id) return nextChapter;
+                        const previous = current.chapters.find(
+                          (c) => c.id === nextChapter.id,
+                        );
+                        const changesTourWidth =
+                          nextChapter.type === "scrolly" &&
+                          JSON.stringify(previous?.layout) !==
+                            JSON.stringify(nextChapter.layout);
+                        return changesTourWidth &&
+                          tourStops(current.chapters, nextChapter.id).some(
+                            (c) => c.id === chapter.id,
+                          )
+                          ? { ...chapter, layout: nextChapter.layout }
+                          : chapter;
+                      }),
                     }));
                   }}
                   onEditSource={(sourceId) => {
@@ -2814,9 +2904,7 @@ export function App() {
         open={publishOpen}
         project={project}
         onClose={closePublicationWorkshop}
-        onBeforeExport={() =>
-          saveState === "saved" ? Promise.resolve(project) : persist()
-        }
+        onBeforeExport={() => persist()}
         preflightState={publicationReadiness.state}
         onRefreshPreflight={() => void publicationReadiness.load(true)}
         localReadiness={localReadiness!}

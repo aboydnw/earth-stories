@@ -252,3 +252,33 @@ use the same reader and retain authored image colors. Layer controls reuse the
 product UI fields and buttons; all scene types expose position, proportional size,
 opacity, order and restrained motion presets. Preserve existing custom keyframes
 until the author explicitly selects a replacement preset.
+
+## Manual storytelling and Article reader
+
+The editor header groups Save, Preview and Publish. Preview saves pending edits,
+including a live ordinary-map camera gesture, before opening the saved reader.
+Tab-opening failure offers a saved-draft link; save failure never opens an older
+revision as current. Whole-story preview remains distinct from chapter editing.
+
+Fresh blank stories select Article explicitly. Older projects and example copies
+retain their reader choice. Article is a reader-domain treatment: bundled Plus
+Jakarta Sans, a compact authored masthead, a 65-character prose lane, wider maps
+and charts, and source credits attached to visuals. Missing bylines and dates are
+not fabricated. Reader widths are inline, wide and full; Atlas retains its own
+composition. Narrow charts scroll within their figure rather than shrinking labels.
+
+Map styling defaults to the chapter. Shared defaults remain in Story data and
+are reached through an explicit action explaining affected uses. Local overrides
+win until Reset restores inheritance. Hiding a layer does not delete its source
+or provenance. Expanded map editing preserves the canvas and returns keyboard
+focus on Escape; hidden compact panels remain mounted to preserve draft state.
+
+A tour's stops are its contiguous guided chapters. Capture adds a new view;
+recapture changes the selected stop. Reordering preserves chapter IDs. Ordinary
+content splits a tour. In Article, narrow and reduced-motion readers expose each
+stop's map and text in normal flow, while desktop overlay tours retain the shared
+map. Flyovers keep their existing continuous path and reduced-motion stepping.
+
+New AI and experimental illustration actions live in Story settings → Labs.
+Existing illustrated chapters, sequences and accents keep contextual editors.
+Labs has no separate enable switch and does not affect existing publications.

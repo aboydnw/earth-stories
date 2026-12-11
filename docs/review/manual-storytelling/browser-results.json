@@ -1,0 +1,60 @@
+{
+  "results": [
+    {
+      "name": "manual-article",
+      "width": 1440,
+      "overflow": false
+    },
+    {
+      "name": "manual-map-led",
+      "width": 1440,
+      "overflow": false
+    },
+    {
+      "name": "manual-article",
+      "width": 390,
+      "overflow": false
+    },
+    {
+      "name": "manual-map-led",
+      "width": 390,
+      "overflow": false
+    },
+    {
+      "name": "manual-article",
+      "width": 768,
+      "overflow": false
+    },
+    {
+      "name": "manual-map-led",
+      "width": 768,
+      "overflow": false
+    },
+    {
+      "name": "manual-article",
+      "width": 1024,
+      "overflow": false
+    },
+    {
+      "name": "manual-map-led",
+      "width": 1024,
+      "overflow": false
+    },
+    {
+      "reducedMotion": "closing and skip target reachable"
+    },
+    {
+      "mapEditor": "expand, canvas continuity, drag then immediate Save, Escape focus return and local visibility verified"
+    },
+    {
+      "editor": "Labs, edit, save, blocked-tab fallback and current preview verified"
+    },
+    {
+      "publication": "saved draft matches rebuilt publication",
+      "zoom": "200% without page overflow",
+      "guidedEditor": "capture adds one stop without overwriting the original",
+      "narrowEditor": "390px without page overflow"
+    }
+  ],
+  "errors": []
+}

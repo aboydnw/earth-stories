@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import {
   parseCsv,
+  resolveMapAsset,
+  type LayerOverrides,
   type PublicationAsset,
   type PublicationManifest,
   type StoryProject,
@@ -213,9 +215,16 @@ export async function buildArchivalHtml({
 }: ArchivalOptions): Promise<string> {
   const sources = new Map(project.sources.map((source) => [source.id, source]));
   const assets = new Map(manifest.assets.map((asset) => [asset.id, asset]));
-  const chapterProvenance = (ids: Array<string | null | undefined>) =>
+  const chapterProvenance = (
+    ids: Array<string | null | undefined>,
+    overrides?: LayerOverrides,
+  ) =>
     provenanceHtml(
-      ids.flatMap((id) => (id && assets.get(id) ? [assets.get(id)!] : [])),
+      ids.flatMap((id) =>
+        id && assets.get(id)
+          ? [resolveMapAsset(assets.get(id)!, overrides, true)!]
+          : [],
+      ),
       exportedAt,
     );
   const sceneImages = async (
@@ -283,7 +292,7 @@ export async function buildArchivalHtml({
               .filter(Boolean)
           : [];
       chapters.push(
-        `<section>${heading}${validSnapshot ? `<img src="${escapeHtml(snapshot)}" alt="Map snapshot for ${escapeHtml(chapter.title)}">` : `<div class="unavailable">Map snapshot unavailable.${chapter.type === "flyover" ? ` Flyover contains ${chapter.keyframes.length} camera keyframes.` : ` Camera: ${chapter.camera.center.join(", ")} at zoom ${chapter.camera.zoom}.`}</div>`}${flyoverCaptions.length ? `<ol class="flyover-captions">${flyoverCaptions.map((caption) => `<li>${escapeHtml(caption)}</li>`).join("")}</ol>` : ""}${chapterProvenance([chapter.sourceId, ...(chapter.overlaySourceIds ?? [])])}${narrative}</section>`,
+        `<section>${heading}${validSnapshot ? `<img src="${escapeHtml(snapshot)}" alt="Map snapshot for ${escapeHtml(chapter.title)}">` : `<div class="unavailable">Map snapshot unavailable.${chapter.type === "flyover" ? ` Flyover contains ${chapter.keyframes.length} camera keyframes.` : ` Camera: ${chapter.camera.center.join(", ")} at zoom ${chapter.camera.zoom}.`}</div>`}${chapter.caption ? `<p class="caption">${escapeHtml(chapter.caption)}</p>` : ""}${flyoverCaptions.length ? `<ol class="flyover-captions">${flyoverCaptions.map((caption) => `<li>${escapeHtml(caption)}</li>`).join("")}</ol>` : ""}${chapterProvenance([chapter.sourceId, ...(chapter.overlaySourceIds ?? [])], chapter.layerOverrides)}${narrative}</section>`,
       );
       continue;
     }

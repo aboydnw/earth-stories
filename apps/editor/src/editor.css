@@ -3560,8 +3560,76 @@ nav {
 
 /* The editor header keeps save and publication actions together. */
 .editor-topbar {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
 }
 .editor-topbar .editor-brand {
   justify-self: start;
+}
+
+.chapter-editor-shell__expand {
+  grid-column: 1 / -1;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--es-border);
+}
+.chapter-editor-shell__panel[hidden] {
+  display: none;
+}
+.chapter-editor-shell.chapter-editor-shell--expanded {
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+.chapter-editor-shell--expanded .chapter-canvas__viewport {
+  min-height: 65vh;
+}
+.map-layer-style {
+  min-width: 0;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--es-border);
+  border-radius: var(--es-radius-control);
+  display: grid;
+  gap: 12px;
+}
+.map-layer-style legend {
+  font-weight: 600;
+}
+.map-layer-style__actions,
+.guided-stops li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.map-layer-style input[type="color"] {
+  width: 100%;
+  min-height: 40px;
+}
+.guided-stops {
+  padding-left: 24px;
+  display: grid;
+  gap: 12px;
+}
+.guided-stops [aria-current="step"] {
+  font-weight: 700;
+  outline: 2px solid var(--es-action);
+}
+.story-labs {
+  padding: 16px 0;
+  border-block: 1px solid var(--es-border);
+}
+.story-labs summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .chapter-editor-shell.chapter-editor-shell--expanded {
+    display: block;
+  }
+  .chapter-editor-shell--expanded .chapter-canvas__viewport {
+    min-height: 55vh;
+  }
+  .chapter-editor-shell--expanded .chapter-editor-shell__panel--edit {
+    border-top: 1px solid var(--es-border);
+  }
+}
+.editor-topbar {
+  column-gap: 8px;
 }

@@ -16,7 +16,7 @@ const templates: VectorRecipe["template"][] = [
 ];
 const manifest = compileProject(
   storyProjectSchema.parse({
-    schema: "earth-stories/project/v3",
+    schema: "earth-stories/project/v4",
     id: "vector-scenes",
     metadata: {
       title: "From the ridge to the estuary",

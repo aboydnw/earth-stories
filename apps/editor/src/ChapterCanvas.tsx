@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   Camera,
   ProjectChapter,
@@ -23,6 +23,7 @@ export function ChapterCanvas({
   previewCamera,
   commitInitialFit = false,
   snapshotMode = false,
+  registerCameraFlush,
 }: {
   selectedChapter: ProjectChapter | null;
   focusedManifest: PublicationManifest | null;
@@ -33,6 +34,7 @@ export function ChapterCanvas({
   previewCamera?: Camera | null;
   commitInitialFit?: boolean;
   snapshotMode?: boolean;
+  registerCameraFlush?: (flush: (() => void) | null) => void;
 }) {
   const chapterCamera =
     selectedChapter && "camera" in selectedChapter
@@ -44,6 +46,10 @@ export function ChapterCanvas({
     savedCamera: savedCamera ?? chapterCamera,
     onCommit: onCameraCommit,
   });
+  useEffect(() => {
+    registerCameraFlush?.(cameraDraft.flush);
+    return () => registerCameraFlush?.(null);
+  }, [registerCameraFlush, cameraDraft.flush]);
   const [fitRequest, setFitRequest] = useState<{
     scope: string;
     sequence: number;
@@ -83,7 +89,8 @@ export function ChapterCanvas({
             onCameraChange={
               mapBound
                 ? (camera) => {
-                    cameraDraft.onUserCameraChange(camera);
+                    if (selectedChapter.type === "map")
+                      cameraDraft.onUserCameraChange(camera);
                     onLiveCameraChange?.(selectedChapter.id, camera);
                   }
                 : onLiveCameraChange

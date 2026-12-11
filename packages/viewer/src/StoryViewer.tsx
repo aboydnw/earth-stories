@@ -1,3 +1,4 @@
+import { resolveMapAsset } from "./resolveMapAppearance.js";
 import { VisualSequence } from "./VisualSequence.js";
 import { readerPaletteStyle } from "./readerPalette.js";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -34,6 +35,7 @@ export function StoryViewer({
   snapshotMode = false,
   onChapterCameraChange,
 }: StoryViewerProps) {
+  const article = (theme ?? manifest.publication.theme) === "article";
   const [readingProgress, setReadingProgress] = useState(0);
   const assets = useMemo(
     () => new Map(manifest.assets.map((asset) => [asset.id, asset])),
@@ -96,13 +98,17 @@ export function StoryViewer({
       ) : null}
       {!embed ? (
         <header className="story-masthead">
-          <p className="story-kicker">A geospatial field story</p>
+          {!article && <p className="story-kicker">A geospatial field story</p>}
           <h1>{manifest.metadata.title}</h1>
-          <p className="story-deck">{manifest.metadata.description}</p>
-          <div className="story-rule" aria-hidden="true" />
-          <p className="story-byline">
-            {manifest.metadata.author ?? "Independent publication"}
-          </p>
+          {(!article || manifest.metadata.description.trim()) && (
+            <p className="story-deck">{manifest.metadata.description}</p>
+          )}
+          {!article && <div className="story-rule" aria-hidden="true" />}
+          {(!article || manifest.metadata.author?.trim()) && (
+            <p className="story-byline">
+              {manifest.metadata.author ?? "Independent publication"}
+            </p>
+          )}
         </header>
       ) : null}
 
@@ -121,10 +127,24 @@ export function StoryViewer({
           if (block.type === "scrolly") {
             const blockAssets = block.chapters.flatMap((chapter) => [
               ...(assets.get(chapter.assetId)
-                ? [assets.get(chapter.assetId)!]
+                ? [
+                    resolveMapAsset(
+                      assets.get(chapter.assetId)!,
+                      chapter.layerOverrides,
+                      true,
+                    )!,
+                  ]
                 : []),
               ...chapter.overlayAssetIds.flatMap((id) =>
-                assets.get(id) ? [assets.get(id)!] : [],
+                assets.get(id)
+                  ? [
+                      resolveMapAsset(
+                        assets.get(id)!,
+                        chapter.layerOverrides,
+                        true,
+                      )!,
+                    ]
+                  : [],
               ),
             ]);
             return (
@@ -153,6 +173,7 @@ export function StoryViewer({
                     }
                   >
                     <ScrollytellingBlock
+                      article={article}
                       visualAccents={manifest.visualAccents}
                       chapters={block.chapters}
                       startIndex={block.startIndex}

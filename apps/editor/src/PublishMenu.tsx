@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { CaretDown, Export, Eye } from "@phosphor-icons/react";
+import { CaretDown, Export } from "@phosphor-icons/react";
 import type { AuthoringReadiness } from "@earth-stories/publisher/readiness";
 import { ActionButton } from "@earth-stories/ui";
 import type { PublicationReadinessState } from "./usePublicationReadiness";
@@ -7,10 +7,8 @@ import type { PublicationReadinessState } from "./usePublicationReadiness";
 export function PublishMenu({
   open,
   onOpenChange,
-  localReadiness,
   disabled = false,
   onLoadReadiness,
-  onPreview,
   onPublish,
 }: {
   open: boolean;
@@ -23,7 +21,7 @@ export function PublishMenu({
   disabled?: boolean;
   unsaved?: boolean;
   onLoadReadiness: () => void;
-  onPreview: () => void;
+  onPreview?: () => void;
   onPublish: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -82,23 +80,8 @@ export function PublishMenu({
         <div
           className="publish-menu__popover"
           role="menu"
-          aria-label="Preview and publish"
+          aria-label="Publish options"
         >
-          <button
-            type="button"
-            role="menuitem"
-            disabled={!localReadiness.manifest}
-            onClick={() => {
-              onOpenChange(false);
-              onPreview();
-            }}
-          >
-            <Eye size={18} />
-            <span>
-              <strong>Preview</strong>
-              <small>Save and open the draft in a new tab</small>
-            </span>
-          </button>
           <button
             type="button"
             role="menuitem"

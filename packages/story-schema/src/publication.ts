@@ -11,6 +11,8 @@ import { z } from "zod";
 import { COLORMAP_NAMES } from "./colormaps.js";
 import {
   cameraSchema,
+  chapterLayoutSchema,
+  layerOverridesSchema,
   chartSeriesSchema,
   createDefaultSourceProvenance,
   flyoverKeyframeSchema,
@@ -134,12 +136,15 @@ const publicationChapterBaseSchema = z.object({
   id: z.string().min(1),
   title: z.string(),
   narrative: z.string(),
+  layout: chapterLayoutSchema.optional(),
+  layerOverrides: layerOverridesSchema.optional(),
 });
 
 export const legacyPublicationChapterSchema = z.discriminatedUnion("type", [
   publicationChapterBaseSchema.extend({ type: z.literal("prose") }),
   publicationChapterBaseSchema.extend({
     type: z.literal("map"),
+    caption: z.string().optional(),
     camera: cameraSchema,
     assetId: z.string().min(1),
     overlayAssetIds: z.array(z.string().min(1)),
@@ -148,11 +153,12 @@ export const legacyPublicationChapterSchema = z.discriminatedUnion("type", [
   }),
   publicationChapterBaseSchema.extend({
     type: z.literal("scrolly"),
+    caption: z.string().optional(),
     camera: cameraSchema,
     assetId: z.string().min(1),
     overlayAssetIds: z.array(z.string().min(1)),
     transition: z.enum(["fly-to", "instant"]),
-    overlayPosition: z.enum(["left", "right"]),
+    overlayPosition: z.enum(["left", "right", "below"]),
     temporalPosition: z.number().min(0).max(1).optional(),
   }),
   publicationChapterBaseSchema.extend({
@@ -184,6 +190,7 @@ export const legacyPublicationChapterSchema = z.discriminatedUnion("type", [
   }),
   publicationChapterBaseSchema.extend({
     type: z.literal("flyover"),
+    caption: z.string().optional(),
     assetId: z.string().min(1).nullable(),
     overlayAssetIds: z.array(z.string().min(1)),
     keyframes: z.array(flyoverKeyframeSchema).min(2),
@@ -469,6 +476,53 @@ export const publicationManifestV3Schema = publicationManifestV2BaseSchema
           });
   });
 
+export const publicationManifestV4Schema = z
+  .object({
+    ...publicationManifestV3Schema.shape,
+    schema: z.literal("earth-stories/publication/v4"),
+    publication: publicationManifestV3Schema.shape.publication.extend({
+      theme: z.enum(["cng", "editorial", "atlas", "article"]),
+    }),
+  })
+  .superRefine((manifest, ctx) => {
+    manifest.chapters.forEach((chapter, index) => {
+      const ids = new Set(
+        "assetId" in chapter
+          ? [
+              chapter.assetId,
+              ...("overlayAssetIds" in chapter ? chapter.overlayAssetIds : []),
+            ]
+          : [],
+      );
+      for (const id of Object.keys(chapter.layerOverrides ?? {}))
+        if (
+          !(
+            chapter.type === "map" ||
+            chapter.type === "scrolly" ||
+            chapter.type === "flyover"
+          ) ||
+          !ids.has(id)
+        )
+          ctx.addIssue({
+            code: "custom",
+            path: ["chapters", index, "layerOverrides", id],
+            message: "Layer overrides must reference a layer used by this map",
+          });
+    });
+    const legacy = publicationManifestV3Schema.safeParse({
+      ...manifest,
+      schema: "earth-stories/publication/v3",
+      publication: { ...manifest.publication, theme: "cng" },
+    });
+    if (!legacy.success)
+      for (const issue of legacy.error.issues)
+        ctx.addIssue({
+          code: "custom",
+          path: issue.path,
+          message: issue.message,
+        });
+  });
+
 function migratePublicationManifestV1(value: unknown): unknown {
   const parsed = publicationManifestV1Schema.safeParse(value);
   if (!parsed.success) return value;
@@ -534,8 +588,15 @@ export const publicationManifestSchema = z.preprocess((value) => {
     if (!parsed.success) return migrated;
     migrated = { ...parsed.data, schema: "earth-stories/publication/v3" };
   }
+  if (
+    (migrated as { schema?: unknown }).schema === "earth-stories/publication/v3"
+  ) {
+    const parsed = publicationManifestV3Schema.safeParse(migrated);
+    if (!parsed.success) return migrated;
+    migrated = { ...parsed.data, schema: "earth-stories/publication/v4" };
+  }
   return migrated;
-}, publicationManifestV3Schema);
+}, publicationManifestV4Schema);
 
 export function parsePublicationManifest(value: unknown): PublicationManifest {
   return publicationManifestSchema.parse(value);
@@ -556,6 +617,24 @@ export type PublicationConnectivity = z.infer<
   typeof publicationConnectivitySchema
 >;
 export type PublicationManifestV1 = z.infer<typeof publicationManifestV1Schema>;
-export type PublicationManifest = z.infer<typeof publicationManifestV3Schema>;
+export type PublicationManifest = z.infer<typeof publicationManifestV4Schema>;
 export type PublicationContinuation =
   PublicationManifest["continuations"][number];
+
+/** Chapter-local appearance. Identity, delivery and provenance stay shared. */
+export function resolveMapAsset(
+  asset: PublicationAsset | null,
+  overrides?: import("./project.js").LayerOverrides,
+  includeHidden = false,
+): PublicationAsset | null {
+  if (!asset) return null;
+  const override = overrides?.[asset.id];
+  if (!override) return asset;
+  if (override.visible === false && !includeHidden) return null;
+  return override.presentation
+    ? {
+        ...asset,
+        presentation: { ...asset.presentation, ...override.presentation },
+      }
+    : asset;
+}
