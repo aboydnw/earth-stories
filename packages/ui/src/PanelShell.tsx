@@ -9,27 +9,33 @@ export function PanelShell({
   onOpenChange,
   children,
   footer,
+  closeOnInteractOutside = true,
 }: PropsWithChildren<{
   open: boolean;
   title: string;
   eyebrow?: string;
   onOpenChange: (open: boolean) => void;
   footer?: ReactNode;
+  closeOnInteractOutside?: boolean;
 }>) {
   return (
     <Dialog.Root
       open={open}
       onOpenChange={(details) => onOpenChange(details.open)}
       placement="center"
+      closeOnInteractOutside={closeOnInteractOutside}
+      scrollBehavior="inside"
     >
       <Portal>
         <Dialog.Backdrop bg="overlay" />
         <Dialog.Positioner>
           <Dialog.Content
-            bg="bg.raised"
+            bg="var(--es-bg-raised)"
             borderRadius="panel"
             shadow="lg"
             maxW="720px"
+            maxH="calc(100dvh - 32px)"
+            width="calc(100% - 32px)"
           >
             <Dialog.Header>
               <div>

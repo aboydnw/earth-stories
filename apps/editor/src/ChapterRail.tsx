@@ -6,7 +6,6 @@ import {
   Copy,
   Database,
   GearSix,
-  House,
   Trash,
   WarningCircle,
 } from "@phosphor-icons/react";
@@ -26,7 +25,6 @@ export function ChapterRail({
   activeChapterId,
   mode,
   readiness,
-  onWorkspace,
   onStory,
   onStoryData,
   onSelectChapter,
@@ -56,30 +54,25 @@ export function ChapterRail({
   return (
     <aside className="editor-rail">
       <div className="project-label">
-        <button type="button" onClick={onWorkspace}>
-          <House size={15} /> Workspace
-        </button>
-        <span>Editing</span>
         <strong>{projectTitle || "Untitled story"}</strong>
+        <button
+          className={mode === "story" ? "rail-mode is-active" : "rail-mode"}
+          type="button"
+          onClick={onStory}
+        >
+          <GearSix size={16} />
+          <span>
+            <strong>Story settings</strong>
+            <small>Title, theme, basemap and credits</small>
+          </span>
+        </button>
       </div>
-      <button
-        className={mode === "story" ? "rail-mode is-active" : "rail-mode"}
-        type="button"
-        onClick={onStory}
-      >
-        <GearSix size={16} />
-        <span>
-          <strong>Story settings</strong>
-          <small>Title, theme, basemap and credits</small>
-        </span>
-      </button>
       <nav aria-label="Story chapters">
         <div className="rail-section-heading">
           <p>Chapters</p>
-          <span>{chapters.length}</span>
         </div>
         {chapters.map((chapter, index) => {
-          const active = chapter.id === activeChapterId && mode === "chapter";
+          const active = chapter.id === activeChapterId && mode !== "story";
           const status =
             readiness[chapter.id]?.tone === "error"
               ? readiness[chapter.id]

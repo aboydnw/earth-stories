@@ -1,3 +1,5 @@
+import { awaitsFirstMapLayer } from "./chapterDataTarget";
+import { PanelShell } from "@earth-stories/ui";
 import { DataLibraryPanel } from "./DataLibraryPanel";
 import {
   assignChapterSource,
@@ -80,12 +82,7 @@ import {
   supportsChart,
 } from "@earth-stories/story-schema";
 import { StoryViewer } from "@earth-stories/viewer";
-import {
-  ActionButton,
-  BrandSpinner,
-  GuidancePrompt,
-  StatePanel,
-} from "@earth-stories/ui";
+import { ActionButton, BrandSpinner, StatePanel } from "@earth-stories/ui";
 import { reorderChapters } from "./chapterOrder";
 import {
   createProject,
@@ -114,12 +111,10 @@ import type { EditorRegion } from "./EditorViewTabs";
 import { ChapterCanvas } from "./ChapterCanvas";
 import { ChapterInspector } from "./ChapterInspector";
 import { SourceDetailsEditor } from "./SourceDetailsEditor";
-import { deriveChapterReadiness, referencedSources } from "./chapterReadiness";
+import { deriveChapterReadiness } from "./chapterReadiness";
 import { EditorShell } from "./EditorShell";
 import { parseRoute, routePath, type AppRoute } from "./routing";
 import { PublishMenu } from "./PublishMenu";
-import { nextGuidanceAction } from "./editorReadiness";
-import type { GuidanceDestination } from "./editorReadiness";
 import { previewMatchesRevision, recordPreviewReceipt } from "./previewReceipt";
 import { reconcileSavedDraft } from "./reconcileSavedDraft";
 import { openReaderPreview as openSavedReaderPreview } from "./openReaderPreview";
@@ -1016,12 +1011,8 @@ export function App() {
         ? { transition: "fly-to" as const, overlayPosition: "left" as const }
         : {}),
     });
-    if (!source) {
-      setDataTarget({ chapterId, mode: "primary" });
-      setInspectorMode("data");
-      setSelectedSourceId(null);
-    }
   }
+
   function addImage() {
     if (!project) return;
     const source = project.sources.find((item) => item.kind === "image");
@@ -1855,20 +1846,6 @@ export function App() {
     previewMatchesRevision(project.id, project.metadata.updated),
   );
   void previewReceiptVersion;
-  const guidance =
-    project && localReadiness
-      ? nextGuidanceAction({
-          readiness: localReadiness,
-          activeChapterId: activeChapter || null,
-          activeChapterSourceIds: selectedChapter
-            ? referencedSources(selectedChapter, project)
-            : [],
-          saveState,
-          previewReviewed,
-          preflight: publicationReadiness.state,
-        })
-      : null;
-  const blockingGuidance = guidance?.tone === "danger" ? guidance : null;
   async function openReaderPreview() {
     if (!project || !publication || previewOpening.current) return;
     previewOpening.current = true;
@@ -1921,39 +1898,6 @@ export function App() {
     prePublishViewRef.current = null;
     if (!previous) return;
     setEditorRegion(previous.editorRegion);
-  }
-
-  function followGuidance(
-    destination: GuidanceDestination,
-    resourceId?: string,
-  ) {
-    if (destination === "save") {
-      void persist();
-      return;
-    }
-    if (destination === "story") setInspectorMode("story");
-    if (destination === "chapters") setInspectorMode("chapter");
-    if (destination === "data") {
-      setDataTarget(
-        selectedChapter &&
-          "sourceId" in selectedChapter &&
-          !project?.sources.some(
-            (source) => source.id === selectedChapter.sourceId,
-          )
-          ? { chapterId: selectedChapter.id, mode: "primary" }
-          : null,
-      );
-      setSelectedSourceId(
-        resourceId && project?.sources.some(({ id }) => id === resourceId)
-          ? resourceId
-          : null,
-      );
-      setInspectorMode("data");
-      setEditorRegion("edit");
-    }
-    if (destination === "preview") openReaderPreview();
-    if (destination === "publish" || destination === "sharing")
-      openPublicationWorkshop();
   }
 
   if (loading)
@@ -2117,6 +2061,15 @@ export function App() {
           selectedChapter={selectedChapter ?? null}
           focusedManifest={focusedPublicationResult.manifest}
           focusedError={focusedPublicationResult.error}
+          awaitingLayer={awaitsFirstMapLayer(selectedChapter, project.sources)}
+          onAddLayer={() => {
+            if (selectedChapter) {
+              setDataTarget({ chapterId: selectedChapter.id, mode: "primary" });
+              setDataSearch("");
+              setSelectedSourceId(null);
+              setInspectorMode("data");
+            }
+          }}
           registerCameraFlush={registerCameraFlush}
           savedCamera={savedChapterCamera}
           previewCamera={flyoverPreviewCamera}
@@ -2157,12 +2110,47 @@ export function App() {
       </ArtworkInteractionProvider>
     );
 
+  const provisioningContent = pendingProvisioning
+    ? (() => {
+        const [assetId, job] = pendingProvisioning;
+        const disclosure = job.events.find(
+          (event) => event.type === "provisioning-disclosure",
+        );
+        return disclosure?.type === "provisioning-disclosure" ? (
+          <ProvisioningDialog
+            embedded
+            disclosure={disclosure}
+            onAcknowledge={() => {
+              void actOnConversionJob(job.id, "acknowledge")
+                .then(async (next) => {
+                  setConversionJobs((current) => ({
+                    ...current,
+                    [assetId]: next,
+                  }));
+                  const asset = project?.dataAssets.find(
+                    ({ id }) => id === assetId,
+                  );
+                  if (asset) await continueDataAssetJob(asset, next);
+                })
+                .catch(showError);
+            }}
+            onCancel={() => {
+              void actOnConversionJob(job.id, "cancel")
+                .then((next) =>
+                  setConversionJobs((current) => ({
+                    ...current,
+                    [assetId]: next,
+                  })),
+                )
+                .catch(showError);
+            }}
+          />
+        ) : null;
+      })()
+    : null;
+
   return (
-    <div
-      className={
-        blockingGuidance ? "editor-shell has-blocking-guidance" : "editor-shell"
-      }
-    >
+    <div className="editor-shell">
       <a className="skip-link" href="#top">
         Skip to story editor
       </a>
@@ -2196,22 +2184,6 @@ export function App() {
           onPublish={openPublicationWorkshop}
         />
       </header>
-      {blockingGuidance ? (
-        <div className="editor-blocking-guidance">
-          <GuidancePrompt
-            tone={blockingGuidance.tone}
-            actionLabel={blockingGuidance.label}
-            onAction={() =>
-              followGuidance(
-                blockingGuidance.destination,
-                blockingGuidance.resourceId,
-              )
-            }
-          >
-            {blockingGuidance.message}
-          </GuidancePrompt>
-        </div>
-      ) : null}
       <EditorShell
         canExpandMap={
           selectedChapter?.type === "map" ||
@@ -2220,13 +2192,6 @@ export function App() {
         }
         region={editorRegion}
         onRegionChange={setEditorRegion}
-        error={
-          error ? (
-            <p className="error-message" role="alert">
-              {error}
-            </p>
-          ) : null
-        }
         chapters={
           <ChapterRail
             projectTitle={project.metadata.title}
@@ -2295,7 +2260,12 @@ export function App() {
         canvas={editorCanvas}
         inspector={
           <div className="author-panel" id="top">
-            {inspectorMode === "story" || inspectorMode === "data" ? (
+            {error && !(inspectorMode === "data" && !selectedSourceDetails) ? (
+              <p className="error-message" role="alert">
+                {error}
+              </p>
+            ) : null}
+            {inspectorMode === "story" || selectedSourceDetails ? (
               <header className="inspector-heading">
                 <p>
                   {inspectorMode === "story" ? "Story settings" : "Story data"}
@@ -2337,480 +2307,11 @@ export function App() {
                     ),
                   }))
                 }
-                onClose={() => setSelectedSourceId(null)}
+                onClose={() => {
+                  setSelectedSourceId(null);
+                  setInspectorMode("chapter");
+                }}
               />
-            ) : null}
-            {inspectorMode === "data" && !selectedSourceDetails ? (
-              <div className="data-panel">
-                {dataTarget ? (
-                  <div className="chapter-creation-intent" role="status">
-                    <strong>
-                      {dataTarget.mode === "overlay"
-                        ? "Add a layer"
-                        : "Choose chapter data"}
-                    </strong>
-                    <span>
-                      For{" "}
-                      {project.chapters.find(
-                        (c) => c.id === dataTarget.chapterId,
-                      )?.title || "this chapter"}
-                      . Upload, connect, or choose from the library below.
-                    </span>
-                    <ActionButton
-                      onClick={() => {
-                        setDataTarget(null);
-                        setInspectorMode("chapter");
-                      }}
-                    >
-                      Back to chapter
-                    </ActionButton>
-                  </div>
-                ) : null}
-                {pendingChapterType ? (
-                  <div className="chapter-creation-intent" role="status">
-                    <strong>
-                      Add{" "}
-                      {pendingChapterType === "image"
-                        ? "an image"
-                        : pendingChapterType === "chart"
-                          ? "a CSV"
-                          : "map data"}{" "}
-                      for this chapter
-                    </strong>
-                    <span>
-                      The chapter will be created as soon as a compatible file
-                      is imported.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPendingChapterType(null)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : null}
-                <section id="story-data-import">
-                  <h3>Upload from computer</h3>
-                  <p>
-                    Choose a file to use in this chapter and keep in your data
-                    library.
-                  </p>
-                  <label className="file-import">
-                    <FileArrowUp size={18} /> Choose a file
-                    <input
-                      type="file"
-                      accept=".tif,.tiff,.zip,.nc,.netcdf,.h5,.hdf5,.las,.laz,.gpx,.geojson,.json,.pmtiles,.parquet,.csv,.png,.jpg,.jpeg,.webp,.gif"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) void handleFile(file);
-                        event.target.value = "";
-                      }}
-                    />
-                  </label>
-                  <small>
-                    GeoTIFF, zipped Shapefile, NetCDF, HDF5, LAS/LAZ, GPX,
-                    GeoJSON, PMTiles, GeoParquet, CSV, images, or browser-ready{" "}
-                    <code>*.trips.json</code>.
-                  </small>
-                </section>
-                <section>
-                  <h3>Connect a public source</h3>
-                  <p>Keep larger datasets where they already live.</p>
-                  <form className="data-connect" onSubmit={addConnected}>
-                    <label>
-                      Data format
-                      <select
-                        value={connectedKind}
-                        onChange={(event) =>
-                          setConnectedKind(
-                            event.target.value as typeof connectedKind,
-                          )
-                        }
-                      >
-                        <option value="cog">COG</option>
-                        <option value="pmtiles">PMTiles</option>
-                        <option value="geoparquet">GeoParquet</option>
-                        <option value="xyz">XYZ tiles</option>
-                        <option value="zarr">Zarr</option>
-                        <option value="trajectory">Trajectory JSON</option>
-                        <option value="copc">COPC point cloud</option>
-                      </select>
-                    </label>
-                    <label>
-                      Public URL
-                      <input
-                        type="url"
-                        required
-                        value={connectedUrl}
-                        onChange={(event) => {
-                          setConnectedUrl(event.target.value);
-                          setConnectionDiscovery(null);
-                        }}
-                        placeholder="https://…"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      disabled={discoveringConnection || !connectedUrl.trim()}
-                      onClick={() => void inspectConnection()}
-                    >
-                      {discoveringConnection
-                        ? "Inspecting connection…"
-                        : "Inspect connection"}
-                    </button>
-                    {connectionDiscovery ? (
-                      <div
-                        className={
-                          connectionDiscovery.issues.length
-                            ? "connection-report connection-report--warning"
-                            : "connection-report"
-                        }
-                      >
-                        <strong>
-                          {connectionDiscovery.kind === "unknown"
-                            ? "Format not identified"
-                            : `${connectionDiscovery.kind} detected`}
-                        </strong>
-                        <span>
-                          {connectionDiscovery.sizeBytes !== null
-                            ? `${(connectionDiscovery.sizeBytes / 1_000_000).toFixed(1)} MB · `
-                            : ""}
-                          {connectionDiscovery.cors
-                            ? "browser access confirmed"
-                            : "browser access unconfirmed"}
-                          {connectionDiscovery.byteRanges
-                            ? " · byte ranges confirmed"
-                            : ""}
-                        </span>
-                        {connectionDiscovery.issues.map((issue) => (
-                          <small key={issue}>{issue}</small>
-                        ))}
-                        {connectionDiscovery.details.sourceLayers?.length ? (
-                          <small>
-                            Layers:{" "}
-                            {connectionDiscovery.details.sourceLayers.join(
-                              ", ",
-                            )}
-                          </small>
-                        ) : null}
-                        {connectionDiscovery.details.variables?.length ? (
-                          <small>
-                            Variables:{" "}
-                            {connectionDiscovery.details.variables
-                              .map(
-                                (variable) =>
-                                  `${variable.name} (${variable.dimensions.join(" × ") || variable.shape.join(" × ")})`,
-                              )
-                              .join(", ")}
-                          </small>
-                        ) : null}
-                        {connectionDiscovery.details.minZoom !== undefined ? (
-                          <small>
-                            Zooms {connectionDiscovery.details.minZoom}–
-                            {connectionDiscovery.details.maxZoom}
-                          </small>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    <button
-                      type="submit"
-                      disabled={
-                        connectionDiscovery?.reachable === false ||
-                        connectionDiscovery?.issues.some((issue) =>
-                          issue.startsWith("The server returned"),
-                        )
-                      }
-                    >
-                      <Link size={16} />{" "}
-                      {dataTarget?.mode === "overlay"
-                        ? "Connect and add overlay"
-                        : dataTarget
-                          ? "Connect to chapter"
-                          : "Connect and add chapter"}
-                    </button>
-                  </form>
-                </section>
-                <DataLibraryPanel
-                  project={project}
-                  workspaceSources={workspaceSources}
-                  connections={examples?.connections ?? []}
-                  target={dataTarget}
-                  search={dataSearch}
-                  onSearch={setDataSearch}
-                  loading={libraryLoading}
-                  error={libraryError}
-                  onSelect={addChapterFromSource}
-                  onSelectShared={selectWorkspaceSource}
-                  onSelectExample={addExampleConnection}
-                  onEdit={setSelectedSourceId}
-                  onRemove={removeSource}
-                >
-                  {project.dataAssets.length ? (
-                    <div className="project-data-list project-data-list--raw">
-                      {project.dataAssets
-                        .filter(
-                          (asset) =>
-                            !project.sources.some(
-                              (source) =>
-                                source.id === asset.preparedSourceId ||
-                                ("path" in source &&
-                                  source.path === asset.path) ||
-                                ("locator" in source &&
-                                  source.locator === asset.path),
-                            ),
-                        )
-                        .filter((asset) =>
-                          asset.label
-                            .toLowerCase()
-                            .includes(dataSearch.toLowerCase()),
-                        )
-                        .map((asset) => {
-                          const job = conversionJobs[asset.id];
-                          const progress = job
-                            ? [...job.events]
-                                .reverse()
-                                .find((event) => event.type === "progress")
-                            : undefined;
-                          const inspection = job
-                            ? [...job.events]
-                                .reverse()
-                                .find((event) => event.type === "result")
-                            : undefined;
-                          const detectedColumns =
-                            inspection?.type === "result" &&
-                            Array.isArray(inspection.output.columns)
-                              ? inspection.output.columns
-                                  .filter(
-                                    (column): column is string =>
-                                      typeof column === "string",
-                                  )
-                                  .join(", ")
-                              : "";
-                          const multidimVariables =
-                            inspection?.type === "result" &&
-                            Array.isArray(inspection.output.variables)
-                              ? inspection.output.variables.flatMap(
-                                  (variable) => {
-                                    if (
-                                      !variable ||
-                                      typeof variable !== "object"
-                                    )
-                                      return [];
-                                    const candidate = variable as {
-                                      name?: unknown;
-                                      dimensions?: unknown;
-                                      shape?: unknown;
-                                    };
-                                    return typeof candidate.name === "string" &&
-                                      Array.isArray(candidate.dimensions) &&
-                                      candidate.dimensions.every(
-                                        (dimension) =>
-                                          typeof dimension === "string",
-                                      ) &&
-                                      Array.isArray(candidate.shape) &&
-                                      candidate.shape.every(
-                                        (size) => typeof size === "number",
-                                      )
-                                      ? [
-                                          {
-                                            name: candidate.name,
-                                            dimensions:
-                                              candidate.dimensions as string[],
-                                            shape: candidate.shape as number[],
-                                          },
-                                        ]
-                                      : [];
-                                  },
-                                )
-                              : [];
-                          const multidimChoice = multidimChoices[asset.id];
-                          const selectedVariable =
-                            multidimVariables.find(
-                              (variable) =>
-                                variable.name === multidimChoice?.variable,
-                            ) ?? multidimVariables[0];
-                          const spatialDimensions = selectedVariable
-                            ? selectedVariable.dimensions.filter((dimension) =>
-                                [
-                                  "x",
-                                  "y",
-                                  "lon",
-                                  "lat",
-                                  "longitude",
-                                  "latitude",
-                                  "easting",
-                                  "northing",
-                                ].includes(dimension.toLowerCase()),
-                              )
-                            : [];
-                          const sliceDimensions = selectedVariable
-                            ? selectedVariable.dimensions.filter(
-                                (dimension, index) =>
-                                  spatialDimensions.length >= 2
-                                    ? !spatialDimensions.includes(dimension)
-                                    : index <
-                                      selectedVariable.dimensions.length - 2,
-                              )
-                            : [];
-                          const isMultidim =
-                            asset.format === "netcdf" ||
-                            asset.format === "hdf5";
-                          return (
-                            <article
-                              key={asset.id}
-                              className={
-                                isMultidim && multidimVariables.length
-                                  ? "project-data-item project-data-item--configurable"
-                                  : "project-data-item"
-                              }
-                            >
-                              <div>
-                                <span>{asset.format} · source file</span>
-                                <strong>{asset.label}</strong>
-                                <small>
-                                  {asset.preparedSourceId
-                                    ? "Prepared and ready to use"
-                                    : progress?.type === "progress"
-                                      ? progress.message
-                                      : detectedColumns
-                                        ? `Columns: ${detectedColumns}`
-                                        : "Stored in this project"}
-                                </small>
-                              </div>
-                              <div className="project-data-item__actions">
-                                <button
-                                  type="button"
-                                  disabled={
-                                    job?.status === "queued" ||
-                                    job?.status === "running" ||
-                                    job?.status === "awaiting-approval"
-                                  }
-                                  onClick={() =>
-                                    void runDataAssetJob(asset, "inspect")
-                                  }
-                                >
-                                  Inspect
-                                </button>
-                                {!asset.preparedSourceId ? (
-                                  <button
-                                    type="button"
-                                    disabled={
-                                      job?.status === "queued" ||
-                                      job?.status === "running" ||
-                                      job?.status === "awaiting-approval"
-                                    }
-                                    onClick={() =>
-                                      void runDataAssetJob(asset, "prepare")
-                                    }
-                                  >
-                                    Prepare
-                                  </button>
-                                ) : null}
-                                {job?.status === "failed" ||
-                                job?.status === "cancelled" ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      void actOnConversionJob(job.id, "retry")
-                                        .then(async (retried) => {
-                                          setConversionJobs((current) => ({
-                                            ...current,
-                                            [asset.id]: retried,
-                                          }));
-                                          await continueDataAssetJob(
-                                            asset,
-                                            retried,
-                                          );
-                                        })
-                                        .catch(showError);
-                                    }}
-                                  >
-                                    Retry tool installation
-                                  </button>
-                                ) : null}
-                              </div>
-                              {isMultidim && multidimVariables.length ? (
-                                <div className="multidim-controls">
-                                  <label>
-                                    Variable
-                                    <select
-                                      value={selectedVariable?.name ?? ""}
-                                      onChange={(event) =>
-                                        setMultidimChoices((current) => ({
-                                          ...current,
-                                          [asset.id]: {
-                                            variable: event.target.value,
-                                            selection: {},
-                                          },
-                                        }))
-                                      }
-                                    >
-                                      {multidimVariables.map((variable) => (
-                                        <option
-                                          key={variable.name}
-                                          value={variable.name}
-                                        >
-                                          {variable.name} (
-                                          {variable.dimensions.join(" × ")})
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </label>
-                                  {sliceDimensions.map((dimension) => {
-                                    const dimensionIndex =
-                                      selectedVariable.dimensions.indexOf(
-                                        dimension,
-                                      );
-                                    const maximum =
-                                      selectedVariable.shape[dimensionIndex] -
-                                      1;
-                                    return (
-                                      <label key={dimension}>
-                                        {dimension} index
-                                        <input
-                                          type="number"
-                                          min={0}
-                                          max={maximum}
-                                          value={
-                                            multidimChoice?.selection[
-                                              dimension
-                                            ] ?? 0
-                                          }
-                                          onChange={(event) =>
-                                            setMultidimChoices((current) => ({
-                                              ...current,
-                                              [asset.id]: {
-                                                variable: selectedVariable.name,
-                                                selection: {
-                                                  ...(current[asset.id]
-                                                    ?.selection ?? {}),
-                                                  [dimension]: Math.max(
-                                                    0,
-                                                    Math.min(
-                                                      maximum,
-                                                      Number(
-                                                        event.target.value,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                },
-                                              },
-                                            }))
-                                          }
-                                        />
-                                        <small>0–{maximum}</small>
-                                      </label>
-                                    );
-                                  })}
-                                </div>
-                              ) : null}
-                            </article>
-                          );
-                        })}
-                    </div>
-                  ) : null}
-                </DataLibraryPanel>
-              </div>
             ) : null}
             {inspectorMode === "story" ? (
               <div className="story-settings">
@@ -3069,7 +2570,8 @@ export function App() {
                 </details>
               </div>
             ) : null}
-            {inspectorMode === "chapter" ? (
+            {inspectorMode === "chapter" ||
+            (inspectorMode === "data" && !selectedSourceDetails) ? (
               <>
                 {selectedChapter?.type === "scrolly" && (
                   <GuidedStopsEditor
@@ -3254,6 +2756,489 @@ export function App() {
           </div>
         }
       />
+      <PanelShell
+        open={
+          Boolean(pendingProvisioning) ||
+          (inspectorMode === "data" && !selectedSourceDetails)
+        }
+        closeOnInteractOutside={!pendingProvisioning}
+        title={
+          pendingProvisioning
+            ? "Install preparation tools"
+            : dataTarget
+              ? dataTarget.mode === "overlay"
+                ? "Add layer"
+                : "Choose data"
+              : "Story data"
+        }
+        onOpenChange={(open) => {
+          if (!open) {
+            if (pendingProvisioning) {
+              const [assetId, job] = pendingProvisioning;
+              void actOnConversionJob(job.id, "cancel")
+                .then((next) =>
+                  setConversionJobs((current) => ({
+                    ...current,
+                    [assetId]: next,
+                  })),
+                )
+                .catch(showError);
+              return;
+            }
+            setInspectorMode("chapter");
+            setDataTarget(null);
+            setPendingChapterType(null);
+            setError(null);
+          }
+        }}
+      >
+        {error ? (
+          <p className="error-message" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {provisioningContent ?? (
+          <>
+            <div className="data-panel">
+              {pendingChapterType ? (
+                <div className="chapter-creation-intent" role="status">
+                  <strong>
+                    Add{" "}
+                    {pendingChapterType === "image"
+                      ? "an image"
+                      : pendingChapterType === "chart"
+                        ? "a CSV"
+                        : "map data"}{" "}
+                    for this chapter
+                  </strong>
+                  <span>
+                    The chapter will be created as soon as a compatible file is
+                    imported.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPendingChapterType(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : null}
+              <section id="story-data-import">
+                <h3>Upload from computer</h3>
+                <p>
+                  Choose a file to use in this chapter and keep in your data
+                  library.
+                </p>
+                <label className="file-import">
+                  <FileArrowUp size={18} /> Choose a file
+                  <input
+                    type="file"
+                    accept=".tif,.tiff,.zip,.nc,.netcdf,.h5,.hdf5,.las,.laz,.gpx,.geojson,.json,.pmtiles,.parquet,.csv,.png,.jpg,.jpeg,.webp,.gif"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) void handleFile(file);
+                      event.target.value = "";
+                    }}
+                  />
+                </label>
+                <small>
+                  GeoTIFF, zipped Shapefile, NetCDF, HDF5, LAS/LAZ, GPX,
+                  GeoJSON, PMTiles, GeoParquet, CSV, images, or browser-ready{" "}
+                  <code>*.trips.json</code>.
+                </small>
+              </section>
+              <section>
+                <h3>Connect a public source</h3>
+                <p>Keep larger datasets where they already live.</p>
+                <form className="data-connect" onSubmit={addConnected}>
+                  <label>
+                    Data format
+                    <select
+                      value={connectedKind}
+                      onChange={(event) =>
+                        setConnectedKind(
+                          event.target.value as typeof connectedKind,
+                        )
+                      }
+                    >
+                      <option value="cog">COG</option>
+                      <option value="pmtiles">PMTiles</option>
+                      <option value="geoparquet">GeoParquet</option>
+                      <option value="xyz">XYZ tiles</option>
+                      <option value="zarr">Zarr</option>
+                      <option value="trajectory">Trajectory JSON</option>
+                      <option value="copc">COPC point cloud</option>
+                    </select>
+                  </label>
+                  <label>
+                    Public URL
+                    <input
+                      type="url"
+                      required
+                      value={connectedUrl}
+                      onChange={(event) => {
+                        setConnectedUrl(event.target.value);
+                        setConnectionDiscovery(null);
+                      }}
+                      placeholder="https://…"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={discoveringConnection || !connectedUrl.trim()}
+                    onClick={() => void inspectConnection()}
+                  >
+                    {discoveringConnection
+                      ? "Inspecting connection…"
+                      : "Inspect connection"}
+                  </button>
+                  {connectionDiscovery ? (
+                    <div
+                      className={
+                        connectionDiscovery.issues.length
+                          ? "connection-report connection-report--warning"
+                          : "connection-report"
+                      }
+                    >
+                      <strong>
+                        {connectionDiscovery.kind === "unknown"
+                          ? "Format not identified"
+                          : `${connectionDiscovery.kind} detected`}
+                      </strong>
+                      <span>
+                        {connectionDiscovery.sizeBytes !== null
+                          ? `${(connectionDiscovery.sizeBytes / 1_000_000).toFixed(1)} MB · `
+                          : ""}
+                        {connectionDiscovery.cors
+                          ? "browser access confirmed"
+                          : "browser access unconfirmed"}
+                        {connectionDiscovery.byteRanges
+                          ? " · byte ranges confirmed"
+                          : ""}
+                      </span>
+                      {connectionDiscovery.issues.map((issue) => (
+                        <small key={issue}>{issue}</small>
+                      ))}
+                      {connectionDiscovery.details.sourceLayers?.length ? (
+                        <small>
+                          Layers:{" "}
+                          {connectionDiscovery.details.sourceLayers.join(", ")}
+                        </small>
+                      ) : null}
+                      {connectionDiscovery.details.variables?.length ? (
+                        <small>
+                          Variables:{" "}
+                          {connectionDiscovery.details.variables
+                            .map(
+                              (variable) =>
+                                `${variable.name} (${variable.dimensions.join(" × ") || variable.shape.join(" × ")})`,
+                            )
+                            .join(", ")}
+                        </small>
+                      ) : null}
+                      {connectionDiscovery.details.minZoom !== undefined ? (
+                        <small>
+                          Zooms {connectionDiscovery.details.minZoom}–
+                          {connectionDiscovery.details.maxZoom}
+                        </small>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <button
+                    type="submit"
+                    disabled={
+                      connectionDiscovery?.reachable === false ||
+                      connectionDiscovery?.issues.some((issue) =>
+                        issue.startsWith("The server returned"),
+                      )
+                    }
+                  >
+                    <Link size={16} />{" "}
+                    {dataTarget?.mode === "overlay"
+                      ? "Connect and add overlay"
+                      : dataTarget
+                        ? "Connect to chapter"
+                        : "Connect and add chapter"}
+                  </button>
+                </form>
+              </section>
+              <DataLibraryPanel
+                project={project}
+                workspaceSources={workspaceSources}
+                connections={examples?.connections ?? []}
+                target={dataTarget}
+                search={dataSearch}
+                onSearch={setDataSearch}
+                loading={libraryLoading}
+                error={libraryError}
+                onSelect={addChapterFromSource}
+                onSelectShared={selectWorkspaceSource}
+                onSelectExample={addExampleConnection}
+                onEdit={setSelectedSourceId}
+                onRemove={removeSource}
+              >
+                {project.dataAssets.length ? (
+                  <div className="project-data-list project-data-list--raw">
+                    {project.dataAssets
+                      .filter(
+                        (asset) =>
+                          !project.sources.some(
+                            (source) =>
+                              source.id === asset.preparedSourceId ||
+                              ("path" in source &&
+                                source.path === asset.path) ||
+                              ("locator" in source &&
+                                source.locator === asset.path),
+                          ),
+                      )
+                      .filter((asset) =>
+                        asset.label
+                          .toLowerCase()
+                          .includes(dataSearch.toLowerCase()),
+                      )
+                      .map((asset) => {
+                        const job = conversionJobs[asset.id];
+                        const progress = job
+                          ? [...job.events]
+                              .reverse()
+                              .find((event) => event.type === "progress")
+                          : undefined;
+                        const inspection = job
+                          ? [...job.events]
+                              .reverse()
+                              .find((event) => event.type === "result")
+                          : undefined;
+                        const detectedColumns =
+                          inspection?.type === "result" &&
+                          Array.isArray(inspection.output.columns)
+                            ? inspection.output.columns
+                                .filter(
+                                  (column): column is string =>
+                                    typeof column === "string",
+                                )
+                                .join(", ")
+                            : "";
+                        const multidimVariables =
+                          inspection?.type === "result" &&
+                          Array.isArray(inspection.output.variables)
+                            ? inspection.output.variables.flatMap(
+                                (variable) => {
+                                  if (!variable || typeof variable !== "object")
+                                    return [];
+                                  const candidate = variable as {
+                                    name?: unknown;
+                                    dimensions?: unknown;
+                                    shape?: unknown;
+                                  };
+                                  return typeof candidate.name === "string" &&
+                                    Array.isArray(candidate.dimensions) &&
+                                    candidate.dimensions.every(
+                                      (dimension) =>
+                                        typeof dimension === "string",
+                                    ) &&
+                                    Array.isArray(candidate.shape) &&
+                                    candidate.shape.every(
+                                      (size) => typeof size === "number",
+                                    )
+                                    ? [
+                                        {
+                                          name: candidate.name,
+                                          dimensions:
+                                            candidate.dimensions as string[],
+                                          shape: candidate.shape as number[],
+                                        },
+                                      ]
+                                    : [];
+                                },
+                              )
+                            : [];
+                        const multidimChoice = multidimChoices[asset.id];
+                        const selectedVariable =
+                          multidimVariables.find(
+                            (variable) =>
+                              variable.name === multidimChoice?.variable,
+                          ) ?? multidimVariables[0];
+                        const spatialDimensions = selectedVariable
+                          ? selectedVariable.dimensions.filter((dimension) =>
+                              [
+                                "x",
+                                "y",
+                                "lon",
+                                "lat",
+                                "longitude",
+                                "latitude",
+                                "easting",
+                                "northing",
+                              ].includes(dimension.toLowerCase()),
+                            )
+                          : [];
+                        const sliceDimensions = selectedVariable
+                          ? selectedVariable.dimensions.filter(
+                              (dimension, index) =>
+                                spatialDimensions.length >= 2
+                                  ? !spatialDimensions.includes(dimension)
+                                  : index <
+                                    selectedVariable.dimensions.length - 2,
+                            )
+                          : [];
+                        const isMultidim =
+                          asset.format === "netcdf" || asset.format === "hdf5";
+                        return (
+                          <article
+                            key={asset.id}
+                            className={
+                              isMultidim && multidimVariables.length
+                                ? "project-data-item project-data-item--configurable"
+                                : "project-data-item"
+                            }
+                          >
+                            <div>
+                              <span>{asset.format} · source file</span>
+                              <strong>{asset.label}</strong>
+                              <small>
+                                {asset.preparedSourceId
+                                  ? "Prepared and ready to use"
+                                  : progress?.type === "progress"
+                                    ? progress.message
+                                    : detectedColumns
+                                      ? `Columns: ${detectedColumns}`
+                                      : "Stored in this project"}
+                              </small>
+                            </div>
+                            <div className="project-data-item__actions">
+                              <button
+                                type="button"
+                                disabled={
+                                  job?.status === "queued" ||
+                                  job?.status === "running" ||
+                                  job?.status === "awaiting-approval"
+                                }
+                                onClick={() =>
+                                  void runDataAssetJob(asset, "inspect")
+                                }
+                              >
+                                Inspect
+                              </button>
+                              {!asset.preparedSourceId ? (
+                                <button
+                                  type="button"
+                                  disabled={
+                                    job?.status === "queued" ||
+                                    job?.status === "running" ||
+                                    job?.status === "awaiting-approval"
+                                  }
+                                  onClick={() =>
+                                    void runDataAssetJob(asset, "prepare")
+                                  }
+                                >
+                                  Prepare
+                                </button>
+                              ) : null}
+                              {job?.status === "failed" ||
+                              job?.status === "cancelled" ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void actOnConversionJob(job.id, "retry")
+                                      .then(async (retried) => {
+                                        setConversionJobs((current) => ({
+                                          ...current,
+                                          [asset.id]: retried,
+                                        }));
+                                        await continueDataAssetJob(
+                                          asset,
+                                          retried,
+                                        );
+                                      })
+                                      .catch(showError);
+                                  }}
+                                >
+                                  Retry tool installation
+                                </button>
+                              ) : null}
+                            </div>
+                            {isMultidim && multidimVariables.length ? (
+                              <div className="multidim-controls">
+                                <label>
+                                  Variable
+                                  <select
+                                    value={selectedVariable?.name ?? ""}
+                                    onChange={(event) =>
+                                      setMultidimChoices((current) => ({
+                                        ...current,
+                                        [asset.id]: {
+                                          variable: event.target.value,
+                                          selection: {},
+                                        },
+                                      }))
+                                    }
+                                  >
+                                    {multidimVariables.map((variable) => (
+                                      <option
+                                        key={variable.name}
+                                        value={variable.name}
+                                      >
+                                        {variable.name} (
+                                        {variable.dimensions.join(" × ")})
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                {sliceDimensions.map((dimension) => {
+                                  const dimensionIndex =
+                                    selectedVariable.dimensions.indexOf(
+                                      dimension,
+                                    );
+                                  const maximum =
+                                    selectedVariable.shape[dimensionIndex] - 1;
+                                  return (
+                                    <label key={dimension}>
+                                      {dimension} index
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={maximum}
+                                        value={
+                                          multidimChoice?.selection[
+                                            dimension
+                                          ] ?? 0
+                                        }
+                                        onChange={(event) =>
+                                          setMultidimChoices((current) => ({
+                                            ...current,
+                                            [asset.id]: {
+                                              variable: selectedVariable.name,
+                                              selection: {
+                                                ...(current[asset.id]
+                                                  ?.selection ?? {}),
+                                                [dimension]: Math.max(
+                                                  0,
+                                                  Math.min(
+                                                    maximum,
+                                                    Number(event.target.value),
+                                                  ),
+                                                ),
+                                              },
+                                            },
+                                          }))
+                                        }
+                                      />
+                                      <small>0–{maximum}</small>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            ) : null}
+                          </article>
+                        );
+                      })}
+                  </div>
+                ) : null}
+              </DataLibraryPanel>
+            </div>
+          </>
+        )}
+      </PanelShell>
       <PublishPanel
         open={publishOpen}
         project={project}
@@ -3290,43 +3275,6 @@ export function App() {
           }
         }}
       />
-      {pendingProvisioning
-        ? (() => {
-            const [assetId, job] = pendingProvisioning;
-            const disclosure = job.events.find(
-              (event) => event.type === "provisioning-disclosure",
-            );
-            return disclosure?.type === "provisioning-disclosure" ? (
-              <ProvisioningDialog
-                disclosure={disclosure}
-                onAcknowledge={() => {
-                  void actOnConversionJob(job.id, "acknowledge")
-                    .then(async (next) => {
-                      setConversionJobs((current) => ({
-                        ...current,
-                        [assetId]: next,
-                      }));
-                      const asset = project?.dataAssets.find(
-                        ({ id }) => id === assetId,
-                      );
-                      if (asset) await continueDataAssetJob(asset, next);
-                    })
-                    .catch(showError);
-                }}
-                onCancel={() => {
-                  void actOnConversionJob(job.id, "cancel")
-                    .then((next) =>
-                      setConversionJobs((current) => ({
-                        ...current,
-                        [assetId]: next,
-                      })),
-                    )
-                    .catch(showError);
-                }}
-              />
-            ) : null;
-          })()
-        : null}
     </div>
   );
 }

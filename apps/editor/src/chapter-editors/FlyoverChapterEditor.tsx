@@ -10,20 +10,14 @@ import {
   InspectorSection,
   NumberInput,
 } from "@earth-stories/ui";
-import { ChapterDataSelector } from "../ChapterDataSelector";
 import { FlyoverPathEditor } from "../FlyoverPathEditor";
-import { OverlayListEditor } from "../OverlayListEditor";
 import { ChapterContentSection } from "./ChapterContentSection";
 
 type FlyoverChapter = Extract<ProjectChapter, { type: "flyover" }>;
 export function FlyoverChapterEditor({
   chapter,
-  sources,
-  sourceUsage,
   currentCamera,
   onChange,
-  onEditSource,
-  onAddData,
   onPreviewCamera,
 }: {
   chapter: FlyoverChapter;
@@ -35,9 +29,6 @@ export function FlyoverChapterEditor({
   onAddData: (mode?: "primary" | "overlay") => void;
   onPreviewCamera: (camera: Camera) => void;
 }) {
-  const compatible = sources.filter(
-    ({ kind }) => kind !== "image" && kind !== "csv",
-  );
   const first = chapter.keyframes[0]!;
   return (
     <div className="chapter-type-editor">
@@ -45,17 +36,7 @@ export function FlyoverChapterEditor({
         chapter={chapter}
         onChange={(next) => onChange(next as FlyoverChapter)}
       />
-      <InspectorSection title="Data">
-        <ChapterDataSelector
-          sourceId={chapter.sourceId}
-          sources={compatible}
-          usageCount={
-            chapter.sourceId ? (sourceUsage[chapter.sourceId] ?? 0) : 0
-          }
-          onEditSource={onEditSource}
-          onAddData={onAddData}
-        />
-      </InspectorSection>
+
       <InspectorSection
         title="Flyover path"
         description="Build the flight from views captured on the map."
@@ -89,21 +70,7 @@ export function FlyoverChapterEditor({
           />
         </FormField>
       </CollapsibleSection>
-      <CollapsibleSection
-        title="Overlays"
-        summary={`${chapter.overlaySourceIds.length} overlay${chapter.overlaySourceIds.length === 1 ? "" : "s"}`}
-      >
-        <OverlayListEditor
-          primarySourceId={chapter.sourceId}
-          overlaySourceIds={chapter.overlaySourceIds}
-          sources={compatible}
-          onChange={(overlaySourceIds) =>
-            onChange({ ...chapter, overlaySourceIds })
-          }
-          onEditSource={onEditSource}
-          onAddData={onAddData}
-        />
-      </CollapsibleSection>
+
       <CollapsibleSection
         title="Map environment"
         summary={

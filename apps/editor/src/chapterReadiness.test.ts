@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReadinessFinding } from "@earth-stories/publisher/readiness";
-import type { StoryProject } from "@earth-stories/story-schema";
+import type { StoryProject, ProjectChapter } from "@earth-stories/story-schema";
 import { deriveChapterReadiness } from "./chapterReadiness";
 import { nextGuidanceAction } from "./editorReadiness";
 
@@ -157,4 +157,37 @@ describe("deriveChapterReadiness", () => {
       resourceId: "bad",
     });
   });
+});
+
+it("treats only the generated empty-map reference as neutral, preserving publish findings", () => {
+  const chapter = {
+    ...project.chapters[3]!,
+    sourceId: "missing-map",
+    overlaySourceIds: [],
+  } as ProjectChapter;
+  const draft = { ...project, chapters: [chapter] };
+  const missing = finding({
+    id: "chapter-source-map-missing-map",
+    resourceId: "missing-map",
+    chapterId: "map",
+    severity: "error",
+    area: "data",
+  });
+  expect(deriveChapterReadiness(draft, [missing]).map?.tone).toBe("ready");
+  expect(missing.severity).toBe("error");
+  expect(
+    deriveChapterReadiness(
+      {
+        ...draft,
+        chapters: [{ ...chapter, sourceId: "deleted-data" } as ProjectChapter],
+      },
+      [
+        finding({
+          ...missing,
+          id: "chapter-source-map-deleted-data",
+          resourceId: "deleted-data",
+        }),
+      ],
+    ).map?.tone,
+  ).toBe("error");
 });

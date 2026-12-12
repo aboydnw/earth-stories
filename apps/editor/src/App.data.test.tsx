@@ -93,6 +93,7 @@ async function openEditor() {
   await screen.findByRole("button", { name: "Publish" });
 }
 async function save() {
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
   await waitFor(() => expect(api.saveProject).toHaveBeenCalled());
   return api.saveProject.mock.calls.at(-1)![0] as StoryProject;
@@ -101,12 +102,20 @@ it("creates a map immediately, then fills that chapter from an example", async (
   await openEditor();
   fireEvent.click(screen.getByRole("button", { name: /Add chapter/ }));
   fireEvent.click(screen.getByRole("menuitem", { name: /^Map/ }));
-  expect(screen.getByText("Choose chapter data")).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(
+    screen
+      .getByRole("button", { name: /02\s*Map\s*map/ })
+      .getAttribute("aria-current"),
+  ).toBe("page");
   const before = await save();
   expect(before.chapters).toHaveLength(2);
   expect(before.chapters[1].type).toBe("map");
   const id = before.chapters[1].id;
-  fireEvent.click(screen.getByRole("button", { name: /States and provinces/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /States and provinces/ }),
+  );
   api.saveProject.mockClear();
   const after = await save();
   expect(after.chapters).toHaveLength(2);
@@ -141,15 +150,14 @@ it("uploads an overlay to the selected map and shows one library entry per file"
     },
   ];
   await openEditor();
-  fireEvent.click(screen.getByRole("button", { name: /^Layers / }));
-  fireEvent.click(await screen.findByRole("button", { name: "Add overlay" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.change(screen.getByLabelText(/Choose a file/), {
+  fireEvent.click(await screen.findByRole("button", { name: "Add layer" }));
+  expect(await screen.findByRole("dialog")).toBeTruthy();
+  fireEvent.change(await screen.findByLabelText(/Choose a file/), {
     target: {
       files: [new File(["{}"], "roads.geojson", { type: "application/json" })],
     },
   });
-  await screen.findByRole("heading", { name: "My map" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   const saved = await save();
   expect(saved.chapters).toHaveLength(1);
   expect(saved.chapters[0]).toMatchObject({
@@ -157,7 +165,8 @@ it("uploads an overlay to the selected map and shows one library entry per file"
     overlaySourceIds: [saved.sources[1].id],
     narrative: "Keep this",
   });
-  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+  await screen.findByRole("dialog");
   expect(screen.getByLabelText("Search data")).toBeTruthy();
   const library = screen
     .getByRole("heading", { name: "Data library" })
@@ -188,6 +197,7 @@ it("uses shared workspace data in the pending chapter without overwriting draft 
   await openEditor();
   fireEvent.click(screen.getByRole("button", { name: /Add chapter/ }));
   fireEvent.click(screen.getByRole("menuitem", { name: /^Map/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
   const item = (await screen.findByText("Shared coast")).closest("article")!;
   fireEvent.click(
     within(item).getByRole("button", { name: "Use for chapter" }),
@@ -228,6 +238,7 @@ it("keeps raw project files visible when shared data has the same relative path"
   await openEditor();
   fireEvent.click(screen.getByRole("button", { name: /Add chapter/ }));
   fireEvent.click(screen.getByRole("menuitem", { name: /^Map/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
   await screen.findByText("Shared rain");
   expect(screen.getByText("rainfall.nc")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Inspect" })).toBeTruthy();
@@ -247,12 +258,14 @@ it("explains an incompatible upload without changing the target chapter", async 
   ];
   await openEditor();
   fireEvent.click(screen.getByRole("button", { name: /Choose data/ }));
-  fireEvent.change(screen.getByLabelText(/Choose a file/), {
+  fireEvent.change(await screen.findByLabelText(/Choose a file/), {
     target: {
       files: [new File(["{}"], "roads.geojson", { type: "application/json" })],
     },
   });
   await screen.findByText("Choose a source compatible with this chapter.");
+  fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   const saved = await save();
   expect(saved.chapters[0]).toMatchObject({ sourceId: "missing-image" });
   expect(saved.sources).toHaveLength(1);
@@ -262,10 +275,14 @@ it("refreshes saved preview routing even when the draft changes during save", as
   await openEditor();
   fireEvent.click(screen.getByRole("button", { name: /Add chapter/ }));
   fireEvent.click(screen.getByRole("menuitem", { name: /^Map/ }));
-  fireEvent.click(screen.getByRole("button", { name: /States and provinces/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /States and provinces/ }),
+  );
   expect(screen.getByTestId("canvas").textContent).toContain(
     "https://example.org/admin.pmtiles",
   );
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   let finish!: (value: StoryProject) => void;
   api.saveProject.mockImplementationOnce(
     () =>

@@ -624,3 +624,39 @@ it("keeps legacy overlay legends hidden until explicitly enabled locally", () =>
   );
   expect(screen.queryByText("Overlay legend")).toBeNull();
 });
+
+it("updates the visible legend title from chapter-local settings without changing shared data", () => {
+  const primary = {
+    ...asset,
+    presentation: {
+      ...asset.presentation,
+      legendVisible: true,
+      legendTitle: "Shared title",
+    },
+  };
+  const view = render(
+    <MapChapter
+      chapter={chapter}
+      asset={primary}
+      overlayAssets={[]}
+      basemapStyle="/style.json"
+    />,
+  );
+  expect(screen.getByText("Shared title")).toBeTruthy();
+  view.rerender(
+    <MapChapter
+      chapter={{
+        ...chapter,
+        layerOverrides: {
+          [primary.id]: { presentation: { legendTitle: "Three counties" } },
+        },
+      }}
+      asset={primary}
+      overlayAssets={[]}
+      basemapStyle="/style.json"
+    />,
+  );
+  expect(screen.getByText("Three counties")).toBeTruthy();
+  expect(screen.queryByText("Shared title")).toBeNull();
+  expect(primary.presentation.legendTitle).toBe("Shared title");
+});

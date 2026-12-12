@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EarthStoriesProvider } from "@earth-stories/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -423,6 +423,12 @@ describe("desktop editor controls", () => {
         name: /install tools and continue/i,
       }),
     );
+    await waitFor(() => {
+      expect(api.actOnConversionJob.mock.calls).toEqual([
+        ["job-one", "acknowledge"],
+      ]);
+      expect(typeof finishInitial).toBe("function");
+    });
     finishInitial({
       kind: "completed",
       job: snapshot("failed", [
@@ -447,6 +453,14 @@ describe("desktop editor controls", () => {
         name: /install tools and continue/i,
       }),
     );
+    await waitFor(() => {
+      expect(api.actOnConversionJob.mock.calls).toEqual([
+        ["job-one", "acknowledge"],
+        ["job-one", "retry"],
+        ["job-one", "acknowledge"],
+      ]);
+      expect(typeof finishRetry).toBe("function");
+    });
     finishRetry({
       kind: "completed",
       job: snapshot("succeeded", [

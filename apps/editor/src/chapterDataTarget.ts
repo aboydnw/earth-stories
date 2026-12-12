@@ -80,3 +80,16 @@ export function assignChapterSource(
     };
   });
 }
+
+/** Exact placeholder created by addMapChapter; broken authored references are errors. */
+export function awaitsFirstMapLayer(
+  chapter: ProjectChapter | null | undefined,
+  sources: ProjectSource[],
+) {
+  return Boolean(
+    chapter &&
+    (chapter.type === "map" || chapter.type === "scrolly") &&
+    chapter.sourceId === `missing-${chapter.id}` &&
+    !sources.some((source) => source.id === chapter.sourceId),
+  );
+}

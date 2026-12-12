@@ -6,7 +6,6 @@ import type {
   ProjectChapter,
   ProjectSource,
 } from "@earth-stories/story-schema";
-import { StatusBadge } from "@earth-stories/ui";
 import { ChartChapterEditor } from "./chapter-editors/ChartChapterEditor";
 import { FlyoverChapterEditor } from "./chapter-editors/FlyoverChapterEditor";
 import { ImageChapterEditor } from "./chapter-editors/ImageChapterEditor";
@@ -19,23 +18,10 @@ export interface ChapterInspectorReadiness {
   label: string;
 }
 
-const typeLabels: Record<ProjectChapter["type"], string> = {
-  prose: "Text",
-  illustrated: "Illustrated scene",
-  map: "Map",
-  scrolly: "Guided map",
-  image: "Image",
-  video: "Video",
-  chart: "Chart",
-  flyover: "Flyover",
-};
-
 export function ChapterInspector({
   chapter,
-  chapterIndex,
   sources,
   sourceUsage,
-  readiness,
   currentCamera,
   onUpdateChapter,
   onEditSource,
@@ -66,21 +52,6 @@ export function ChapterInspector({
   const common = { sources, sourceUsage, onEditSource, onAddData };
   return (
     <div className="chapter-inspector">
-      <header className="chapter-inspector__heading">
-        <div>
-          <p>
-            Chapter {String(chapterIndex + 1).padStart(2, "0")} ·{" "}
-            {typeLabels[chapter.type]}
-          </p>
-          <h2>{chapter.title || "Untitled chapter"}</h2>
-          <span>
-            Changes here affect only this chapter unless marked as shared.
-          </span>
-        </div>
-        {readiness.tone === "error" ? (
-          <StatusBadge tone="danger">{readiness.label}</StatusBadge>
-        ) : null}
-      </header>
       {allowLayout && (
         <ChapterLayoutEditor chapter={chapter} onChange={onUpdateChapter} />
       )}
@@ -93,6 +64,7 @@ export function ChapterInspector({
           sourceUsage={sourceUsage}
           onChange={onUpdateChapter}
           onEditSource={onEditSource}
+          onAddData={onAddData}
         />
       )}
       {chapter.type === "illustrated" ? (

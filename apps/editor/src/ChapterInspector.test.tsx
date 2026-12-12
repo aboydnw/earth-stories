@@ -70,18 +70,15 @@ describe("ChapterInspector", () => {
     });
 
     const headings = screen
-      .getAllByRole("heading")
+      .queryAllByRole("heading")
       .map((node) => node.textContent);
-    expect(headings[0]).toContain("Changing coast");
+    expect(headings).not.toContain("Changing coast");
     expect(screen.getByRole("group", { name: "Coastline" })).toBeTruthy();
     expect(screen.getByText("Layout")).toBeTruthy();
-    expect(screen.getByText("Layers & style")).toBeTruthy();
+    expect(screen.getByText("Data")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /reader behavior/i }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: /layers/i }).textContent,
-    ).toContain("1 overlay");
     expect(
       screen.getByRole("button", { name: /starting view/i }).textContent,
     ).toContain("Zoom 5.0");
@@ -104,9 +101,8 @@ describe("ChapterInspector", () => {
       update,
       addData,
     );
-    await userEvent.click(screen.getByRole("button", { name: /layers/i }));
     expect(screen.queryByText("Road network")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Add overlay" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add layer" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(addData).toHaveBeenCalledWith("overlay");
     expect(update).not.toHaveBeenCalled();

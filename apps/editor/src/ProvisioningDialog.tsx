@@ -1,3 +1,4 @@
+import { PanelShell } from "@earth-stories/ui";
 import type { ConversionJobEvent } from "@earth-stories/story-schema";
 
 type Disclosure = Extract<
@@ -7,17 +8,13 @@ type Disclosure = Extract<
 
 export function ProvisioningDialog(props: {
   disclosure: Disclosure;
+  embedded?: boolean;
   onAcknowledge(): void;
   onCancel(): void;
 }) {
   const { disclosure } = props;
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="tool-disclosure-title"
-    >
-      <h2 id="tool-disclosure-title">Install {disclosure.capabilityName}?</h2>
+  const content = (
+    <>
       <p>
         Earth Stories will download pinned tools when you continue. They are not
         available offline until this installation finishes.
@@ -45,6 +42,20 @@ export function ProvisioningDialog(props: {
       <button type="button" onClick={props.onAcknowledge} autoFocus>
         Install tools and continue
       </button>
-    </div>
+    </>
+  );
+  return props.embedded ? (
+    content
+  ) : (
+    <PanelShell
+      open
+      title={`Install ${disclosure.capabilityName}?`}
+      closeOnInteractOutside={false}
+      onOpenChange={(open) => {
+        if (!open) props.onCancel();
+      }}
+    >
+      {content}
+    </PanelShell>
   );
 }

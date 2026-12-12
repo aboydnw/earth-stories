@@ -1,3 +1,4 @@
+import { awaitsFirstMapLayer } from "./chapterDataTarget";
 import {
   referencedSourceIds,
   type ReadinessFinding,
@@ -28,6 +29,19 @@ export function deriveChapterReadiness(
               )),
         ),
       );
+      if (awaitsFirstMapLayer(chapter, project.sources)) {
+        const placeholderId = "sourceId" in chapter ? chapter.sourceId : null;
+        const actionable = relevant.filter(
+          (finding) =>
+            finding.id !== `chapter-source-${chapter.id}-${placeholderId}`,
+        );
+        if (!actionable.length)
+          return [
+            chapter.id,
+            { tone: "ready", label: "Add a layer", findings: [] },
+          ];
+        relevant.splice(0, relevant.length, ...actionable);
+      }
       const primary = relevant[0];
       return [
         chapter.id,
