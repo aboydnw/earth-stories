@@ -35,3 +35,32 @@ absent from the WASM build.
 
 The worker files preserve their own bundled JavaScript license comments. This
 inventory records technical provenance; it is not legal advice.
+
+## Adapted example narratives and camera definitions
+
+The bundled example catalog includes adaptations from CNG Sandbox
+(`aboydnw/cng-sandbox`, revision `fd4845ce656f09fc8063ae0c418201ec35ac2383`).
+This is copied, adapted material; Earth Stories has no runtime dependency on
+that project. Dataset licenses are separate and recorded in each story.
+
+MIT License
+
+Copyright (c) 2025 Anthony Boyd
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

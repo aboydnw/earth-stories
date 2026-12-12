@@ -15,6 +15,9 @@ const ASSETS_ROOT = join(
  * image and csv sources can only ever be included, never connected.
  */
 const EXAMPLE_ASSET_FILES: Record<string, string[]> = {
+  "example-ocean-floor": ["context.geojson"],
+  "example-high-places": ["context.geojson"],
+  "example-storks-year": ["stork-track.json", "provenance.json"],
   "example-edge-of-ice": [
     "kronebreen-evidence.json",
     "kronebreen-fronts.png",
