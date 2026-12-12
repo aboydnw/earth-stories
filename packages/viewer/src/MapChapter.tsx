@@ -1,3 +1,4 @@
+import { supportsGlobeSourceKind } from "@earth-stories/story-schema";
 import { resolveMapAsset } from "./resolveMapAppearance.js";
 import {
   lazy,
@@ -152,7 +153,7 @@ const terrainCompatible = (asset: PublicationAsset) =>
   asset.kind === "xyz";
 
 export const supportsGlobeProjection = (asset: PublicationAsset) =>
-  asset.kind === "pmtiles" || asset.kind === "geojson" || asset.kind === "xyz";
+  supportsGlobeSourceKind(asset.kind);
 
 const ignoreTimeBounds = () => undefined;
 
@@ -787,7 +788,7 @@ export function MapChapter({
         interactive={interaction.interactive}
         scrollZoom={scrollZoom}
         cooperativeGestures={!scrollZoom && interaction.interactive}
-        projection={globeEnabled ? { type: "globe" } : undefined}
+        projection={{ type: globeEnabled ? "globe" : "mercator" }}
         terrain={
           terrainLocator
             ? {
@@ -974,7 +975,7 @@ export function MapChapter({
               ? "This dataset could not be displayed in the snapshot."
               : "This dataset could not be displayed. The rest of the story is still available."}
           </span>
-          {asset ? (
+          {asset && /^https?:\/\//i.test(asset.href) ? (
             <a href={asset.href} target="_blank" rel="noreferrer">
               Open source
             </a>

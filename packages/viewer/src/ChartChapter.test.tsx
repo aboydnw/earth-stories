@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicationChapter } from "@earth-stories/story-schema";
 import { loadChartSeries } from "./chartData.js";
@@ -77,4 +77,25 @@ describe("ChartChapter", () => {
     expect(plot.getAttribute("viewBox")).toBe("0 0 640 280");
     expect(plot.hasAttribute("preserveAspectRatio")).toBe(false);
   });
+});
+
+it("reveals complete bar values on hover, focus and touch activation", async () => {
+  render(
+    <ChartChapter
+      chapter={{ ...chapter, chartType: "bar" }}
+      asset={publicationAsset({ kind: "csv" })}
+    />,
+  );
+  const bar = await screen.findByRole("button", {
+    name: "Month: 2026-01; Value: 100",
+  });
+  fireEvent.mouseEnter(bar);
+  expect(screen.getByRole("status").getAttribute("aria-live")).toBe("off");
+  expect(screen.getByRole("status").textContent).toContain("2026-01");
+  fireEvent.mouseLeave(bar);
+  fireEvent.focus(bar);
+  expect(screen.getByRole("status").textContent).toContain("100");
+  fireEvent.blur(bar);
+  fireEvent.click(bar);
+  expect(bar.getAttribute("data-active")).toBe("true");
 });

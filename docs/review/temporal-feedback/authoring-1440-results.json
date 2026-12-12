@@ -1,0 +1,11 @@
+{
+  "newMapImmediate": true,
+  "overlayRetainsChapter": true,
+  "deduplicatedLibrary": true,
+  "unsavedExampleLoaded": true,
+  "narrativeBeforeMap": {
+    "text": 163,
+    "map": 328.59375
+  },
+  "exceptions": []
+}

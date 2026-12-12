@@ -57,7 +57,6 @@ export function ImageChapterEditor({
           sourceId={chapter.sourceId}
           sources={images}
           usageCount={sourceUsage[chapter.sourceId] ?? 0}
-          onSelect={(sourceId) => onChange({ ...chapter, sourceId })}
           onEditSource={onEditSource}
           onAddData={onAddData}
         />

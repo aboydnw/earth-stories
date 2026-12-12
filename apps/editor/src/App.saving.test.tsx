@@ -94,15 +94,13 @@ it("keeps edits made during a pending save and saves them again without a revisi
   expect(screen.queryByRole("alert")).toBeNull();
 });
 it("opens an already-saved reader without writing the project again", async () => {
-  const replace = vi.fn();
-  vi.spyOn(window, "open").mockReturnValue({
-    opener: window,
-    location: { replace },
-    close: vi.fn(),
-  } as unknown as Window);
+  const open = vi.spyOn(window, "open");
   await openEditor();
   fireEvent.click(screen.getByRole("button", { name: /^Preview/ }));
-  await waitFor(() => expect(replace).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(window.location.pathname).toBe(`/stories/${project.id}/preview`),
+  );
+  expect(open).not.toHaveBeenCalled();
   expect(api.saveProject).not.toHaveBeenCalled();
 });
 it("keeps the header focused on saving and publishing", async () => {
@@ -120,12 +118,7 @@ it("waits for a pending save before preview saves newer edits", async () => {
         finish = resolve;
       }),
   );
-  const replace = vi.fn();
-  vi.spyOn(window, "open").mockReturnValue({
-    opener: window,
-    location: { replace },
-    close: vi.fn(),
-  } as unknown as Window);
+  const open = vi.spyOn(window, "open");
   await openEditor();
   fireEvent.click(screen.getByRole("button", { name: /Story settings/i }));
   const title = await screen.findByLabelText("Story title");
@@ -138,7 +131,10 @@ it("waits for a pending save before preview saves newer edits", async () => {
   expect(api.saveProject).toHaveBeenCalledTimes(1);
   const saved = await store.save(project.id, api.saveProject.mock.calls[0]![0]);
   await act(async () => finish(saved));
-  await waitFor(() => expect(replace).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(window.location.pathname).toBe(`/stories/${project.id}/preview`),
+  );
+  expect(open).not.toHaveBeenCalled();
   expect(api.saveProject).toHaveBeenCalledTimes(2);
   expect((await store.read(project.id)).metadata.title).toBe(
     "Latest preview title",
@@ -146,14 +142,8 @@ it("waits for a pending save before preview saves newer edits", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-it("preserves the specific save failure and closes the reserved preview tab", async () => {
+it("preserves the specific save failure and stays in the editor", async () => {
   api.saveProject.mockRejectedValueOnce(new Error("Disk is full"));
-  const close = vi.fn();
-  vi.spyOn(window, "open").mockReturnValue({
-    opener: window,
-    location: { replace: vi.fn() },
-    close,
-  } as unknown as Window);
   await openEditor();
   fireEvent.click(screen.getByRole("button", { name: /Story settings/i }));
   fireEvent.change(await screen.findByLabelText("Story title"), {
@@ -161,7 +151,10 @@ it("preserves the specific save failure and closes the reserved preview tab", as
   });
   fireEvent.click(screen.getByRole("button", { name: /^Preview/ }));
   await waitFor(() => expect(screen.getByText("Disk is full")).toBeTruthy());
-  expect(close).toHaveBeenCalledOnce();
+  expect(window.location.pathname).toBe(`/stories/${project.id}`);
+  expect((screen.getByLabelText("Story title") as HTMLInputElement).value).toBe(
+    "Unsaved title",
+  );
 });
 
 it("shows the full story in the publishing workshop instead of the editable chapter canvas", async () => {

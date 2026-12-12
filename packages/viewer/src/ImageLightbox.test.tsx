@@ -54,3 +54,16 @@ describe("ImageLightbox", () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+it("ignores a queued close from effect cleanup after the dialog reopens", () => {
+  const onClose = vi.fn();
+  render(
+    <ImageLightbox src="/a.png" alt="A field" caption="" onClose={onClose} />,
+  );
+  const dialog = screen.getByRole("dialog") as HTMLDialogElement;
+  fireEvent(dialog, new Event("close"));
+  expect(onClose).not.toHaveBeenCalled();
+  dialog.open = false;
+  fireEvent(dialog, new Event("close"));
+  expect(onClose).toHaveBeenCalledOnce();
+});

@@ -1,22 +1,15 @@
 export interface PreviewDependencies {
-  reserveTab(): { navigate(url: string): void; close(): void } | null;
   saveDraft(): Promise<{ id: string; revision: string }>;
-  previewUrl(id: string): string;
+  navigate(id: string): void;
   showError(error: unknown): void;
-  showFallbackLink(url: string): void;
 }
 
-/** Reserve during the click gesture, then open only a successfully saved draft. */
+/** Keep the editor and its edits in place until the saved preview is ready. */
 export async function openReaderPreview(d: PreviewDependencies): Promise<void> {
-  let tab: ReturnType<PreviewDependencies["reserveTab"]> = null;
   try {
-    tab = d.reserveTab();
     const saved = await d.saveDraft();
-    const url = d.previewUrl(saved.id);
-    if (tab) tab.navigate(url);
-    else d.showFallbackLink(url);
+    d.navigate(saved.id);
   } catch (error) {
-    tab?.close();
     d.showError(error);
   }
 }

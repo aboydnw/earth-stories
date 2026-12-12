@@ -104,3 +104,32 @@ describe("resolvePreviewManifest", () => {
     ).toThrow(/path traversal/i);
   });
 });
+
+it("uses the public URL for unsaved connections instead of a missing service record", async () => {
+  const project = storyProjectSchema.parse(
+    JSON.parse(await readFile(fixturePath, "utf8")),
+  );
+  const saved = structuredClone(project);
+  project.sources.push({
+    id: "new-boundaries",
+    kind: "pmtiles",
+    tileType: "vector",
+    label: "Boundaries",
+    locator: "https://example.org/boundaries.pmtiles",
+    delivery: "connected",
+    attribution: null,
+    sizeBytes: null,
+    provenance: defaultSourceProvenance,
+  });
+  const manifest = compileProject(project);
+  expect(
+    resolvePreviewManifest(project, manifest, saved).assets.find(
+      (a) => a.id === "new-boundaries",
+    )?.href,
+  ).toBe("https://example.org/boundaries.pmtiles");
+  expect(
+    resolvePreviewManifest(project, manifest, project).assets.find(
+      (a) => a.id === "new-boundaries",
+    )?.href,
+  ).toContain("/sources/new-boundaries/content");
+});

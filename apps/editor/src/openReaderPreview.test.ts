@@ -1,76 +1,34 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { openReaderPreview } from "./openReaderPreview";
-
 describe("reader preview handoff", () => {
-  it("reserves a tab immediately but waits for the saved snapshot", async () => {
-    const events: string[] = [];
+  it("navigates in the current tab only after saving succeeds", async () => {
     let complete!: (value: { id: string; revision: string }) => void;
     const saving = new Promise<{ id: string; revision: string }>((resolve) => {
       complete = resolve;
     });
+    const navigate = vi.fn();
     const pending = openReaderPreview({
-      reserveTab: () => {
-        events.push("reserve");
-        return {
-          navigate: (url) => {
-            events.push(url);
-          },
-          close: () => {
-            events.push("close");
-          },
-        };
-      },
-      saveDraft: () => {
-        events.push("save");
-        return saving;
-      },
-      previewUrl: (id) => `/stories/${id}/preview`,
-      showError: () => {
-        events.push("error");
-      },
-      showFallbackLink: (url) => {
-        events.push(`fallback:${url}`);
-      },
+      saveDraft: () => saving,
+      navigate,
+      showError: vi.fn(),
     });
-    expect(events).toEqual(["reserve", "save"]);
+    expect(navigate).not.toHaveBeenCalled();
     complete({ id: "saved", revision: "one" });
     await pending;
-    expect(events).toEqual(["reserve", "save", "/stories/saved/preview"]);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("saved");
   });
-  it("closes the reserved tab and reports a failed save without navigating", async () => {
-    const events: string[] = [];
-    const failure = new Error("Disk full");
+  it("keeps the editor open and reports a failed save", async () => {
+    const navigate = vi.fn(),
+      showError = vi.fn(),
+      error = new Error("Disk full");
     await openReaderPreview({
-      reserveTab: () => ({
-        navigate: (url) => {
-          events.push(url);
-        },
-        close: () => {
-          events.push("closed");
-        },
-      }),
       saveDraft: async () => {
-        throw failure;
+        throw error;
       },
-      previewUrl: (id) => id,
-      showError: (error) => {
-        events.push((error as Error).message);
-      },
-      showFallbackLink: () => {},
+      navigate,
+      showError,
     });
-    expect(events).toEqual(["closed", "Disk full"]);
-  });
-  it("offers a saved preview link when the browser blocks the tab", async () => {
-    let link = "";
-    await openReaderPreview({
-      reserveTab: () => null,
-      saveDraft: async () => ({ id: "story", revision: "two" }),
-      previewUrl: (id) => `/stories/${id}/preview`,
-      showError: () => {},
-      showFallbackLink: (url) => {
-        link = url;
-      },
-    });
-    expect(link).toBe("/stories/story/preview");
+    expect(navigate).not.toHaveBeenCalled();
+    expect(showError).toHaveBeenCalledWith(error);
   });
 });

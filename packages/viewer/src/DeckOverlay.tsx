@@ -55,10 +55,15 @@ export function DeckOverlay({
       setAttachmentRevision((revision) => revision + 1);
     };
     ready();
-    if (!attached) eventMap.once?.("load", ready);
+    if (!attached) {
+      eventMap.once?.("load", ready);
+      // A projection update can temporarily make loaded() false after load.
+      eventMap.once?.("idle", ready);
+    }
     return () => {
       attachedMap.current = undefined;
       eventMap.off?.("load", ready);
+      eventMap.off?.("idle", ready);
       if (attached && eventMap.hasControl(overlay))
         eventMap.removeControl(overlay);
     };

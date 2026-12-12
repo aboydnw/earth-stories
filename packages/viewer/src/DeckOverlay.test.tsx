@@ -100,6 +100,19 @@ describe("DeckOverlay", () => {
     expect(mocks.setProps).toHaveBeenCalledWith({ layers: second });
   });
 
+  it("attaches after a projection update settles even when the load event already fired", () => {
+    mocks.nativeMap.loaded.mockReturnValue(false);
+    const layers = [{ id: "projected" }] as unknown as Layer[];
+    render(<DeckOverlay layers={layers} />);
+    expect(mocks.nativeMap.addControl).not.toHaveBeenCalled();
+    mocks.nativeMap.loaded.mockReturnValue(true);
+    const idle = mocks.nativeMap.once.mock.calls.find(
+      ([event]) => event === "idle",
+    )?.[1] as (() => void) | undefined;
+    act(() => idle?.());
+    expect(mocks.nativeMap.addControl).toHaveBeenCalledOnce();
+  });
+
   it("does not update layers after the map loses its live style", () => {
     const first = [{ id: "first" }] as unknown as Layer[];
     const second = [{ id: "second" }] as unknown as Layer[];

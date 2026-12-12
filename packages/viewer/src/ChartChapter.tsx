@@ -15,10 +15,12 @@ const SERIES_COLORS = ["#cf3f02", "#126e75", "#7054a0", "#d59d12"];
 
 export function ChartChapter({ chapter, asset }: Props) {
   const [series, setSeries] = useState<ChartSeriesData[]>([]);
+  const [activeBar, setActiveBar] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     setSeries([]);
+    setActiveBar(null);
     setError(null);
     loadChartSeries(chapter, asset, controller.signal)
       .then((loaded) => {
@@ -35,6 +37,8 @@ export function ChartChapter({ chapter, asset }: Props) {
     return () => controller.abort();
   }, [asset, chapter]);
   const points = series[0]?.points ?? [];
+  const describePoint = (point: { label: string; value: number }) =>
+    `${chapter.xLabel || chapter.xColumn}: ${point.label}; ${chapter.yLabel || chapter.yColumn}: ${point.value}`;
   const seriesColor = (index: number) =>
     index === 0
       ? asset.presentation.color
@@ -223,23 +227,41 @@ export function ChartChapter({ chapter, asset }: Props) {
   return (
     <figure className="story-chart" aria-label={`${chapter.title} chart`}>
       <div className="story-chart__plot">
-        {points.map((point) => (
-          <div
+        {points.map((point, index) => (
+          <button
+            type="button"
+            aria-label={describePoint(point)}
+            data-active={activeBar === index}
+            onMouseEnter={() => setActiveBar(index)}
+            onMouseLeave={(event) => {
+              if (document.activeElement !== event.currentTarget)
+                setActiveBar(null);
+            }}
+            onFocus={() => setActiveBar(index)}
+            onBlur={() => setActiveBar(null)}
+            onClick={() => setActiveBar(index)}
             className="story-chart__item"
             key={`${point.label}-${point.value}`}
           >
-            <div
+            <span
               className="story-chart__bar"
               style={{
                 height: `${Math.max(2, normalized(point.value) * 100)}%`,
               }}
             >
               <span>{point.value}</span>
-            </div>
+            </span>
             <small>{point.label}</small>
-          </div>
+          </button>
         ))}
       </div>
+      <p className="story-chart__readout" role="status" aria-live="off">
+        {activeBar !== null && points[activeBar]
+          ? describePoint(points[activeBar])
+          : points.length
+            ? "Hover, focus or tap a bar to inspect its value."
+            : "No chart samples available."}
+      </p>
       <figcaption>{caption}</figcaption>
     </figure>
   );
