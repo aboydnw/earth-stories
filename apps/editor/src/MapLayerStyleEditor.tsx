@@ -1,3 +1,4 @@
+import { awaitsFirstMapLayer } from "./chapterDataTarget";
 import { ArrowDown, ArrowUp, DotsThree, Plus } from "@phosphor-icons/react";
 import {
   COLORMAP_NAMES,
@@ -86,7 +87,8 @@ export function MapLayerStyleEditor({
         const index = ids.indexOf(id);
         const source = sources.find((s) => s.id === id);
         if (!source)
-          return id === `missing-${chapter.id}` ? null : (
+          return id === chapter.sourceId &&
+            awaitsFirstMapLayer(chapter, sources) ? null : (
             <div key={id}>
               <p role="alert">
                 A layer is unavailable. Choose replacement data or remove it.

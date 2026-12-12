@@ -334,163 +334,213 @@ describe("desktop editor controls", () => {
     expect(screen.queryByText("Loading workspace…")).toBeNull();
   });
 
-  it("completes prepared-source attachment after failed provisioning retries on the same job", async () => {
-    window.history.replaceState(null, "", "/stories/project-one");
-    const opened = {
-      schema: "earth-stories/project/v1",
-      id: "project-one",
-      metadata: {
-        title: "Retry story",
-        description: "",
-        author: null,
-        created: "2026-08-13T00:00:00.000Z",
-        updated: "2026-08-13T00:00:00.000Z",
-      },
-      basemap: {
-        id: "light",
-        label: "Light",
-        styleUrl: "https://example.com/style.json",
-        attribution: null,
-      },
-      publication: { profile: "connected", theme: "cng" },
-      sources: [],
-      dataAssets: [
-        {
-          id: "asset-one",
-          label: "relief.tif",
-          path: "assets/relief.tif",
-          format: "geotiff",
-          sizeBytes: 12,
-          createdAt: "2026-08-13T00:00:00.000Z",
-          preparedSourceId: null,
+  it.each(["normal", "escape", "close", "cancel-failure"])(
+    "completes preparation and retry after %s approval interaction",
+    async (interaction) => {
+      window.history.replaceState(null, "", "/stories/project-one");
+      const opened = {
+        schema: "earth-stories/project/v1",
+        id: "project-one",
+        metadata: {
+          title: "Retry story",
+          description: "",
+          author: null,
+          created: "2026-08-13T00:00:00.000Z",
+          updated: "2026-08-13T00:00:00.000Z",
         },
-      ],
-      chapters: [
-        { id: "chapter-one", type: "prose", title: "Start", narrative: "" },
-      ],
-    } as const;
-    const disclosure = {
-      protocol: "earth-stories/conversion/v1",
-      requestId: "job-one",
-      type: "provisioning-disclosure",
-      capability: "raster",
-      capabilityName: "Raster preparation",
-      versions: ["GDAL 3.12.3", "Rasterio 1.5.0"],
-      estimatedBytes: 668_962_511,
-      estimateKind: "measured-apparent-installed-footprint",
-      destination: "/tools/raster",
-      credits: [{ name: "Pixi", license: "BSD-3-Clause" }],
-    } as const;
-    const snapshot = (status: string, events: unknown[]) => ({
-      id: "job-one",
-      projectId: "project-one",
-      status,
-      events,
-      createdAt: "2026-08-13T00:00:00.000Z",
-      updatedAt: "2026-08-13T00:00:00.000Z",
-    });
-    let finishInitial!: (value: unknown) => void;
-    let finishRetry!: (value: unknown) => void;
-    let runningPolls = 0;
-    api.openProject.mockResolvedValue(opened);
-    api.startConversion.mockResolvedValue(
-      snapshot("awaiting-approval", [disclosure]),
-    );
-    api.actOnConversionJob.mockImplementation(async (_id, action) =>
-      action === "retry"
-        ? snapshot("awaiting-approval", [disclosure])
-        : snapshot("running", [disclosure]),
-    );
-    conversion.poll.mockImplementation((job, options) => {
-      if (job.status === "awaiting-approval")
-        return Promise.resolve({ kind: "approval-pending", job });
-      runningPolls += 1;
-      return new Promise((resolve) => {
-        const finish = (value: any) => {
-          options.onUpdate(value.job);
-          resolve(value);
-        };
-        if (runningPolls === 1) finishInitial = finish;
-        else finishRetry = finish;
+        basemap: {
+          id: "light",
+          label: "Light",
+          styleUrl: "https://example.com/style.json",
+          attribution: null,
+        },
+        publication: { profile: "connected", theme: "cng" },
+        sources: [],
+        dataAssets: [
+          {
+            id: "asset-one",
+            label: "relief.tif",
+            path: "assets/relief.tif",
+            format: "geotiff",
+            sizeBytes: 12,
+            createdAt: "2026-08-13T00:00:00.000Z",
+            preparedSourceId: null,
+          },
+        ],
+        chapters: [
+          { id: "chapter-one", type: "prose", title: "Start", narrative: "" },
+        ],
+      } as const;
+      const disclosure = {
+        protocol: "earth-stories/conversion/v1",
+        requestId: "job-one",
+        type: "provisioning-disclosure",
+        capability: "raster",
+        capabilityName: "Raster preparation",
+        versions: ["GDAL 3.12.3", "Rasterio 1.5.0"],
+        estimatedBytes: 668_962_511,
+        estimateKind: "measured-apparent-installed-footprint",
+        destination: "/tools/raster",
+        credits: [{ name: "Pixi", license: "BSD-3-Clause" }],
+      } as const;
+      const snapshot = (status: string, events: unknown[]) => ({
+        id: "job-one",
+        projectId: "project-one",
+        status,
+        events,
+        createdAt: "2026-08-13T00:00:00.000Z",
+        updatedAt: "2026-08-13T00:00:00.000Z",
       });
-    });
-    renderApp();
-    await screen.findByText("Retry story");
-    await userEvent.click(screen.getByRole("button", { name: /story data/i }));
-    await userEvent.click(screen.getByRole("button", { name: "Prepare" }));
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: /install tools and continue/i,
-      }),
-    );
-    await waitFor(() => {
-      expect(api.actOnConversionJob.mock.calls).toEqual([
-        ["job-one", "acknowledge"],
-      ]);
-      expect(typeof finishInitial).toBe("function");
-    });
-    finishInitial({
-      kind: "completed",
-      job: snapshot("failed", [
-        disclosure,
-        {
-          protocol: "earth-stories/conversion/v1",
-          requestId: "job-one",
-          type: "failure",
-          status: "failed",
-          code: "runtime-error",
-          message: "install failed",
-          retryable: true,
-          details: {},
-        },
-      ]),
-    });
-    await userEvent.click(
-      await screen.findByRole("button", { name: /retry tool installation/i }),
-    );
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: /install tools and continue/i,
-      }),
-    );
-    await waitFor(() => {
-      expect(api.actOnConversionJob.mock.calls).toEqual([
-        ["job-one", "acknowledge"],
-        ["job-one", "retry"],
-        ["job-one", "acknowledge"],
-      ]);
-      expect(typeof finishRetry).toBe("function");
-    });
-    finishRetry({
-      kind: "completed",
-      job: snapshot("succeeded", [
-        disclosure,
-        {
-          protocol: "earth-stories/conversion/v1",
-          requestId: "job-one",
-          type: "failure",
-          status: "failed",
-          code: "runtime-error",
-          message: "install failed",
-          retryable: true,
-          details: {},
-        },
-        disclosure,
-        {
-          protocol: "earth-stories/conversion/v1",
-          requestId: "job-one",
-          type: "result",
-          status: "succeeded",
-          output: { path: "assets/prepared/relief.cog.tif", sizeBytes: 100 },
-          tools: [{ name: "gdal", version: "3.12.3" }],
-          warnings: [],
-        },
-      ]),
-    });
+      let finishInitial!: (value: unknown) => void;
+      let finishRetry!: (value: unknown) => void;
+      let runningPolls = 0;
+      api.openProject.mockResolvedValue(opened);
+      api.startConversion.mockResolvedValue(
+        snapshot("awaiting-approval", [disclosure]),
+      );
+      api.actOnConversionJob.mockImplementation(async (_id, action) =>
+        action === "retry"
+          ? snapshot("awaiting-approval", [disclosure])
+          : snapshot("running", [disclosure]),
+      );
+      conversion.poll.mockImplementation((job, options) => {
+        if (job.status === "awaiting-approval")
+          return Promise.resolve({ kind: "approval-pending", job });
+        runningPolls += 1;
+        return new Promise((resolve) => {
+          const finish = (value: any) => {
+            options.onUpdate(value.job);
+            resolve(value);
+          };
+          if (runningPolls === 1) finishInitial = finish;
+          else finishRetry = finish;
+        });
+      });
+      renderApp();
+      await screen.findByText("Retry story");
+      await userEvent.click(
+        screen.getByRole("button", { name: /story data/i }),
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Prepare" }));
+      expect(
+        await screen.findByRole("dialog", {
+          name: "Install Raster preparation?",
+        }),
+      ).toBeTruthy();
+      if (interaction !== "normal") {
+        if (interaction === "escape") await userEvent.keyboard("{Escape}");
+        else if (interaction === "close")
+          await userEvent.click(
+            screen.getByRole("button", { name: "Close panel" }),
+          );
+        else {
+          api.actOnConversionJob.mockRejectedValueOnce(
+            new Error("Local service unavailable"),
+          );
+          await userEvent.click(
+            screen.getByRole("button", { name: "Cancel preparation" }),
+          );
+        }
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        if (interaction === "cancel-failure") {
+          expect(screen.getByRole("alert").textContent).toContain(
+            "Local service unavailable",
+          );
+          expect(api.actOnConversionJob).toHaveBeenCalledWith(
+            "job-one",
+            "cancel",
+          );
+        } else expect(api.actOnConversionJob).not.toHaveBeenCalled();
+        api.actOnConversionJob.mockClear();
+        await userEvent.click(
+          screen.getByRole("button", { name: /story data/i }),
+        );
+        await userEvent.click(
+          await screen.findByRole("button", {
+            name: "Review tool installation",
+          }),
+        );
+        expect(
+          await screen.findByRole("dialog", {
+            name: "Install Raster preparation?",
+          }),
+        ).toBeTruthy();
+      }
 
-    expect(await screen.findByText("relief")).toBeTruthy();
-    expect(screen.queryByText("relief.tif")).toBeNull();
-    expect(screen.getByRole("button", { name: /Add to story/ })).toBeTruthy();
-    expect(api.startConversion).toHaveBeenCalledOnce();
-  });
+      await userEvent.click(
+        await screen.findByRole("button", {
+          name: /install tools and continue/i,
+        }),
+      );
+      await waitFor(() => {
+        expect(api.actOnConversionJob.mock.calls).toEqual([
+          ["job-one", "acknowledge"],
+        ]);
+        expect(typeof finishInitial).toBe("function");
+      });
+      finishInitial({
+        kind: "completed",
+        job: snapshot("failed", [
+          disclosure,
+          {
+            protocol: "earth-stories/conversion/v1",
+            requestId: "job-one",
+            type: "failure",
+            status: "failed",
+            code: "runtime-error",
+            message: "install failed",
+            retryable: true,
+            details: {},
+          },
+        ]),
+      });
+      await userEvent.click(
+        await screen.findByRole("button", { name: /retry tool installation/i }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", {
+          name: /install tools and continue/i,
+        }),
+      );
+      await waitFor(() => {
+        expect(api.actOnConversionJob.mock.calls).toEqual([
+          ["job-one", "acknowledge"],
+          ["job-one", "retry"],
+          ["job-one", "acknowledge"],
+        ]);
+        expect(typeof finishRetry).toBe("function");
+      });
+      finishRetry({
+        kind: "completed",
+        job: snapshot("succeeded", [
+          disclosure,
+          {
+            protocol: "earth-stories/conversion/v1",
+            requestId: "job-one",
+            type: "failure",
+            status: "failed",
+            code: "runtime-error",
+            message: "install failed",
+            retryable: true,
+            details: {},
+          },
+          disclosure,
+          {
+            protocol: "earth-stories/conversion/v1",
+            requestId: "job-one",
+            type: "result",
+            status: "succeeded",
+            output: { path: "assets/prepared/relief.cog.tif", sizeBytes: 100 },
+            tools: [{ name: "gdal", version: "3.12.3" }],
+            warnings: [],
+          },
+        ]),
+      });
+
+      expect(await screen.findByText("relief")).toBeTruthy();
+      expect(screen.queryByText("relief.tif")).toBeNull();
+      expect(screen.getByRole("button", { name: /Add to story/ })).toBeTruthy();
+      expect(api.startConversion).toHaveBeenCalledOnce();
+    },
+  );
 });

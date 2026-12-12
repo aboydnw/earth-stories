@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { ReadinessFinding } from "@earth-stories/publisher/readiness";
 import type { StoryProject, ProjectChapter } from "@earth-stories/story-schema";
 import { deriveChapterReadiness } from "./chapterReadiness";
-import { nextGuidanceAction } from "./editorReadiness";
 
 const project = {
   chapters: [
@@ -84,7 +83,7 @@ describe("deriveChapterReadiness", () => {
     });
   });
 
-  it("uses the same highest-priority finding as next-action guidance", () => {
+  it("prioritizes missing data over title findings", () => {
     const findings = [
       finding({
         id: "chapter-title-map",
@@ -100,29 +99,10 @@ describe("deriveChapterReadiness", () => {
       }),
     ];
     const rail = deriveChapterReadiness(project, findings).map!;
-    const guidance = nextGuidanceAction({
-      readiness: {
-        manifest: null,
-        findings,
-        stages: {
-          story: "complete",
-          chapters: "current",
-          data: "blocked",
-          preview: "blocked",
-          publish: "blocked",
-          sharing: "blocked",
-        },
-      },
-      activeChapterId: "map",
-      saveState: "saved",
-      previewReviewed: false,
-      preflight: { status: "idle", result: null, error: null, key: null },
-    });
     expect(rail.findings[0]?.id).toBe("chapter-source-map-missing");
-    expect(guidance.id).toBe(rail.findings[0]?.id);
   });
 
-  it("keeps source-scoped rail findings and guidance on the same source", () => {
+  it("maps source-scoped findings to the rail", () => {
     const findings = [
       finding({
         id: "source-publication-bad",
@@ -132,30 +112,7 @@ describe("deriveChapterReadiness", () => {
       }),
     ];
     const rail = deriveChapterReadiness(project, findings).map!;
-    const guidance = nextGuidanceAction({
-      readiness: {
-        manifest: null,
-        findings,
-        stages: {
-          story: "complete",
-          chapters: "current",
-          data: "blocked",
-          preview: "blocked",
-          publish: "blocked",
-          sharing: "blocked",
-        },
-      },
-      activeChapterId: "map",
-      activeChapterSourceIds: ["geo", "bad"],
-      saveState: "saved",
-      previewReviewed: false,
-      preflight: { status: "idle", result: null, error: null, key: null },
-    });
-    expect(rail.findings[0]?.id).toBe(guidance.id);
-    expect(guidance).toMatchObject({
-      destination: "data",
-      resourceId: "bad",
-    });
+    expect(rail.findings[0]?.resourceId).toBe("bad");
   });
 });
 
@@ -167,13 +124,29 @@ it("treats only the generated empty-map reference as neutral, preserving publish
   } as ProjectChapter;
   const draft = { ...project, chapters: [chapter] };
   const missing = finding({
-    id: "chapter-source-map-missing-map",
+    id: "independent-finding-id",
     resourceId: "missing-map",
     chapterId: "map",
     severity: "error",
     area: "data",
   });
-  expect(deriveChapterReadiness(draft, [missing]).map?.tone).toBe("ready");
+  expect(deriveChapterReadiness(draft, [missing]).map?.tone).toBe("pending");
+  const narrative = finding({
+    id: "chapter-narrative-map",
+    chapterId: "map",
+    severity: "warning",
+  });
+  expect(deriveChapterReadiness(draft, [missing, narrative]).map).toMatchObject(
+    { tone: "pending", findings: [narrative] },
+  );
+  const blocker = finding({
+    id: "chapter-title-map",
+    chapterId: "map",
+    severity: "error",
+  });
+  expect(deriveChapterReadiness(draft, [missing, blocker]).map?.tone).toBe(
+    "error",
+  );
   expect(missing.severity).toBe("error");
   expect(
     deriveChapterReadiness(

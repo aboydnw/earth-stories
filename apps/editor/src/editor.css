@@ -3271,12 +3271,10 @@ nav {
   flex-wrap: wrap;
   gap: 7px;
 }
-.chapter-source-picker,
 .overlay-picker {
   display: grid;
   gap: 8px;
 }
-.chapter-source-picker > button,
 .overlay-picker > button {
   min-height: 48px;
   padding: 10px 12px;
@@ -3741,4 +3739,8 @@ nav {
 }
 .data-panel .project-data-item > div {
   min-width: 0;
+}
+
+.chapter-item__readiness[data-tone="pending"] {
+  color: var(--es-fg-muted);
 }

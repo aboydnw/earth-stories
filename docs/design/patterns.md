@@ -367,7 +367,8 @@ keyboard focus, and tap, with a visible active-bar outline.
 ### Chapter data selection after recorded feedback
 
 Map and guided-tour chapters appear immediately and remain selected. A new map
-shows a neutral **Add a layer** state until its first source is chosen; genuine
+shows a neutral **Add a layer** state and a pending rail marker until its first
+source is chosen; genuine
 missing sources remain errors and publication checks remain authoritative.
 Primary-source changes and overlay additions use the same focus-managed modal:
 upload, public connection, and one searchable library below. The modal identifies
@@ -385,7 +386,10 @@ visibility and order arrows on the compact card; disclose opacity, color, legend
 title, reset, and shared defaults under **Layer settings**. Stroke controls are
 not offered, but existing authored stroke values remain intact. Source defaults
 remain distinct from chapter-local overrides. Tool-install confirmation temporarily replaces
-the chooser contents without losing its destination.
+the chooser contents without losing its destination. Its title names the
+capability. Escape and Close dismiss approval without cancelling the job;
+**Review tool installation** in Story data reopens it. **Cancel preparation** is
+the explicit cancellation action, and failures still allow leaving the dialog.
 
 Story settings belong with the story title in the rail. Avoid repeating chapter
 headings above the canvas or inspector, and keep genuine errors with their
@@ -401,3 +405,8 @@ Terrain checkbox so authors can switch it off.
 
 The authored stroke preservation test uses an explicit fixture color, recorded in
 `scripts/ui-color-exceptions.json`; it is test data, not a product palette token.
+
+`PanelShell` uses the generated `--es-bg-raised` product token for its portalled
+surface: the Chakra `bg.raised` alias resolved transparent in browser verification.
+This preserves the executable token source, rather than adding a new palette.
+The browser proof checks that the dialog is opaque.

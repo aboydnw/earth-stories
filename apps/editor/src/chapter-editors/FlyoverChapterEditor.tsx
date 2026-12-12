@@ -1,8 +1,4 @@
-import type {
-  Camera,
-  ProjectChapter,
-  ProjectSource,
-} from "@earth-stories/story-schema";
+import type { Camera, ProjectChapter } from "@earth-stories/story-schema";
 import {
   CheckboxField,
   CollapsibleSection,
@@ -21,12 +17,8 @@ export function FlyoverChapterEditor({
   onPreviewCamera,
 }: {
   chapter: FlyoverChapter;
-  sources: ProjectSource[];
-  sourceUsage: Record<string, number>;
   currentCamera: Camera | null;
   onChange: (next: FlyoverChapter) => void;
-  onEditSource: (id: string) => void;
-  onAddData: (mode?: "primary" | "overlay") => void;
   onPreviewCamera: (camera: Camera) => void;
 }) {
   const first = chapter.keyframes[0]!;

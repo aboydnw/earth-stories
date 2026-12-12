@@ -7,7 +7,7 @@ import type { ProjectChapter, StoryProject } from "@earth-stories/story-schema";
 import { rankReadinessFindings } from "./readinessPriority";
 
 export interface ChapterReadinessState {
-  tone: "ready" | "warning" | "error";
+  tone: "ready" | "pending" | "warning" | "error";
   label: string;
   findings: ReadinessFinding[];
 }
@@ -33,12 +33,20 @@ export function deriveChapterReadiness(
         const placeholderId = "sourceId" in chapter ? chapter.sourceId : null;
         const actionable = relevant.filter(
           (finding) =>
-            finding.id !== `chapter-source-${chapter.id}-${placeholderId}`,
+            !(
+              finding.area === "data" &&
+              finding.chapterId === chapter.id &&
+              finding.resourceId === placeholderId
+            ),
         );
-        if (!actionable.length)
+        if (!actionable.some((finding) => finding.severity === "error"))
           return [
             chapter.id,
-            { tone: "ready", label: "Add a layer", findings: [] },
+            {
+              tone: "pending",
+              label: "Add a layer before publishing",
+              findings: actionable,
+            },
           ];
         relevant.splice(0, relevant.length, ...actionable);
       }

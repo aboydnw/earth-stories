@@ -31,7 +31,7 @@ describe("ProvisioningDialog", () => {
       </EarthStoriesProvider>,
     );
 
-    const text = screen.getByRole("dialog").textContent ?? "";
+    const text = document.body.textContent ?? "";
     expect(text).toContain("669 MB apparent file size");
     expect(text).toContain("not available offline");
     expect(text).toContain("/profile/tools/raster");

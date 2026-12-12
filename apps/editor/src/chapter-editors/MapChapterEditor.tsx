@@ -21,10 +21,7 @@ export function MapChapterEditor({
 }: {
   chapter: MapChapter;
   sources: ProjectSource[];
-  sourceUsage: Record<string, number>;
   onChange: (next: MapChapter) => void;
-  onEditSource: (sourceId: string) => void;
-  onAddData: (mode?: "primary" | "overlay") => void;
 }) {
   const source = sources.find(({ id }) => id === chapter.sourceId);
   const overlays = chapter.overlaySourceIds ?? [];

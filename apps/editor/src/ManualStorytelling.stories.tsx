@@ -92,8 +92,6 @@ function MapDataControls({ missing = false }: { missing?: boolean }) {
   return (
     <div className="author-panel" style={{ width: 360, display: "block" }}>
       <ChapterInspector
-        chapterIndex={0}
-        readiness={{ tone: "ready", label: "Ready" }}
         currentCamera={null}
         chapter={value}
         sources={missing ? [] : [source]}

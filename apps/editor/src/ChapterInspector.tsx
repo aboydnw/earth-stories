@@ -13,11 +13,6 @@ import { MapChapterEditor } from "./chapter-editors/MapChapterEditor";
 import { ProseChapterEditor } from "./chapter-editors/ProseChapterEditor";
 import { VideoChapterEditor } from "./chapter-editors/VideoChapterEditor";
 
-export interface ChapterInspectorReadiness {
-  tone: "ready" | "warning" | "error";
-  label: string;
-}
-
 export function ChapterInspector({
   chapter,
   sources,
@@ -31,10 +26,8 @@ export function ChapterInspector({
   allowLayout = true,
 }: {
   chapter: ProjectChapter | null;
-  chapterIndex: number;
   sources: ProjectSource[];
   sourceUsage: Record<string, number>;
-  readiness: ChapterInspectorReadiness;
   currentCamera: Camera | null;
   onUpdateChapter: (next: ProjectChapter) => void;
   onEditSource: (sourceId: string) => void;
@@ -79,7 +72,7 @@ export function ChapterInspector({
       ) : null}
       {chapter.type === "map" || chapter.type === "scrolly" ? (
         <MapChapterEditor
-          {...common}
+          sources={sources}
           chapter={chapter}
           onChange={onUpdateChapter}
         />
@@ -104,7 +97,6 @@ export function ChapterInspector({
       ) : null}
       {chapter.type === "flyover" ? (
         <FlyoverChapterEditor
-          {...common}
           chapter={chapter}
           currentCamera={currentCamera}
           onChange={onUpdateChapter}

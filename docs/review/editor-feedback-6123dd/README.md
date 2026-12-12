@@ -42,8 +42,8 @@ Globe and shared-source controls remain available.
 
 ## Verification
 
-- Full suite: 246 test files, 1,770 tests passed. Final focused editor checks:
-  22 tests passed, including conversion approval/retry and data selection.
+- Full suite after review: 247 test files, 1,770 tests passed. Focused editor
+  review checks: 41 tests passed; final readiness and raw-asset checks: 6 passed.
 - Typecheck, independence and UI contract checks passed.
 - Editor/viewer build, fixture publication build, and Storybook build passed.
 - Browser: Chrome with software WebGL, real local service and disposable story;
@@ -65,3 +65,21 @@ FEEDBACK_PROOF_MODE=authoring FEEDBACK_PROOF_OUTPUT=docs/review/editor-feedback-
 
 This verifies browser authoring and the static reader, not a signed desktop
 release. No schema, publisher policy, or viewer runtime change was needed.
+
+## Review follow-up
+
+- Unfinished maps now use a neutral **pending** rail marker with the accessible
+  label “Add a layer before publishing,” rather than claiming readiness.
+- Placeholder creation/detection share one helper. Readiness uses the public
+  finding fields (area, chapter, resource), not the publisher's finding-ID format.
+  The existing persisted source contract remains unchanged.
+- Escape/Close dismiss tool approval without a cancellation request. Story data
+  provides **Review tool installation** to resume. Explicit **Cancel preparation**
+  leaves the dialog even on service failure; the error remains visible. The title
+  names the requested capability. Approval, dismissal, failure recovery, retry,
+  and final source attachment have integration coverage.
+- Raw-file inspection, preparation and multidimensional selection now live in
+  `RawDataAssets`; App retains job orchestration. Unused inspector/rail/editor
+  props, next-action guidance logic/tests and source-picker selectors are removed.
+- The shared panel's generated product CSS token is documented, and the browser
+  proof retains its opaque-dialog assertion.

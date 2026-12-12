@@ -296,6 +296,12 @@ try {
     const map = saved.chapters.find((c) => c.type === "map")!;
     assert(map, "New map did not appear before choosing data");
     const chapterCount = saved.chapters.length;
+    assert.equal(
+      await evaluate(
+        '!!document.querySelector(".chapter-item.is-active [data-tone=pending]")',
+      ),
+      true,
+    );
     await shot("new-map-data");
     await click("Add layer");
     await until('!!document.querySelector("[role=dialog]")');

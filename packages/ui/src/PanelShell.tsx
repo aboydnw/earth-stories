@@ -29,6 +29,9 @@ export function PanelShell({
       <Portal>
         <Dialog.Backdrop bg="overlay" />
         <Dialog.Positioner>
+          {/* Use the generated product CSS token: bg.raised resolved transparent
+              in the portalled dialog. Both derive from tokens.ts; keep the
+              browser opacity assertion when changing this surface. */}
           <Dialog.Content
             bg="var(--es-bg-raised)"
             borderRadius="panel"

@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from "react";
 import {
   ArrowDown,
   ArrowUp,
-  CheckCircle,
+  CircleDashed,
   Copy,
   Database,
   GearSix,
@@ -14,7 +14,7 @@ import type { EditorRegion } from "./EditorViewTabs";
 
 export type ChapterRailMode = "chapter" | "story" | "data";
 export interface ChapterRailReadiness {
-  tone: "ready" | "warning" | "error";
+  tone: "ready" | "pending" | "warning" | "error";
   label: string;
   findings?: Array<{ message: string }>;
 }
@@ -40,7 +40,6 @@ export function ChapterRail({
   activeChapterId: string;
   mode: ChapterRailMode;
   readiness: Record<string, ChapterRailReadiness | undefined>;
-  onWorkspace: () => void;
   onStory: () => void;
   onStoryData: () => void;
   onSelectChapter: (chapterId: string) => void;
@@ -73,12 +72,13 @@ export function ChapterRail({
         </div>
         {chapters.map((chapter, index) => {
           const active = chapter.id === activeChapterId && mode !== "story";
-          const status =
-            readiness[chapter.id]?.tone === "error"
-              ? readiness[chapter.id]
-              : undefined;
+          const status = ["error", "pending"].includes(
+            readiness[chapter.id]?.tone ?? "",
+          )
+            ? readiness[chapter.id]
+            : undefined;
           const StatusIcon =
-            status?.tone === "ready" ? CheckCircle : WarningCircle;
+            status?.tone === "pending" ? CircleDashed : WarningCircle;
           const readinessText = status
             ? [
                 status.label,

@@ -1,4 +1,5 @@
-import { awaitsFirstMapLayer } from "./chapterDataTarget";
+import { RawDataAssets, type MultidimChoice } from "./RawDataAssets";
+import { awaitsFirstMapLayer, emptyMapSourceId } from "./chapterDataTarget";
 import { PanelShell } from "@earth-stories/ui";
 import { DataLibraryPanel } from "./DataLibraryPanel";
 import {
@@ -136,10 +137,6 @@ type SaveState = "saved" | "changed" | "saving" | "save-error" | "exporting";
 type InspectorMode = "chapter" | "story" | "data";
 type PendingChapterType = "map" | "scrolly" | "image" | "chart";
 
-interface MultidimChoice {
-  variable: string;
-  selection: Record<string, number>;
-}
 const camera = {
   center: [0, 20] as [number, number],
   zoom: 1.5,
@@ -280,6 +277,9 @@ export function App() {
   const [conversionJobs, setConversionJobs] = useState<
     Record<string, ConversionJobSnapshot>
   >({});
+  const [dismissedProvisioningJobs, setDismissedProvisioningJobs] = useState<
+    string[]
+  >([]);
   const conversionIntents = useRef<
     Record<
       string,
@@ -317,9 +317,19 @@ export function App() {
   const publicationReadiness = usePublicationReadiness(project);
   const pendingProvisioning = Object.entries(conversionJobs).find(
     ([, job]) =>
+      job.projectId === project?.id &&
+      !dismissedProvisioningJobs.includes(job.id) &&
       job.status === "awaiting-approval" &&
       job.events.some((event) => event.type === "provisioning-disclosure"),
   );
+
+  const provisioningDisclosure = pendingProvisioning?.[1].events.find(
+    (event) => event.type === "provisioning-disclosure",
+  );
+  function dismissProvisioning(jobId: string) {
+    setDismissedProvisioningJobs((ids) => [...ids, jobId]);
+    setInspectorMode("chapter");
+  }
 
   useEffect(() => {
     if (!desktop || !workspaceSettingsOpen || workspacePath !== null) return;
@@ -1004,7 +1014,7 @@ export function App() {
       type,
       title: type === "scrolly" ? "Guided tour" : "Map",
       narrative: "",
-      sourceId: source?.id ?? `missing-${chapterId}`,
+      sourceId: source?.id ?? emptyMapSourceId(chapterId),
       overlaySourceIds: [],
       camera,
       ...(type === "scrolly"
@@ -2118,7 +2128,6 @@ export function App() {
         );
         return disclosure?.type === "provisioning-disclosure" ? (
           <ProvisioningDialog
-            embedded
             disclosure={disclosure}
             onAcknowledge={() => {
               void actOnConversionJob(job.id, "acknowledge")
@@ -2142,7 +2151,8 @@ export function App() {
                     [assetId]: next,
                   })),
                 )
-                .catch(showError);
+                .catch(showError)
+                .finally(() => dismissProvisioning(job.id));
             }}
           />
         ) : null;
@@ -2199,7 +2209,6 @@ export function App() {
             activeChapterId={activeChapter}
             mode={inspectorMode}
             readiness={chapterReadiness}
-            onWorkspace={leaveProject}
             onStory={() => {
               setInspectorMode("story");
               setEditorRegion("edit");
@@ -2591,9 +2600,6 @@ export function App() {
                   allowLayout={project.publication.theme !== "atlas"}
                   chapter={selectedChapter ?? null}
                   projectId={project.id}
-                  chapterIndex={project.chapters.findIndex(
-                    ({ id }) => id === selectedChapter?.id,
-                  )}
                   sources={project.sources}
                   sourceUsage={Object.fromEntries(
                     project.sources.map((source) => [
@@ -2601,13 +2607,6 @@ export function App() {
                       sourceChapterIds(project, source.id).length,
                     ]),
                   )}
-                  readiness={
-                    (selectedChapter &&
-                      chapterReadiness[selectedChapter.id]) || {
-                      tone: "ready",
-                      label: "Ready",
-                    }
-                  }
                   currentCamera={currentCanvasCamera}
                   onUpdateChapter={(nextChapter) => {
                     changeProject((current) => {
@@ -2763,8 +2762,8 @@ export function App() {
         }
         closeOnInteractOutside={!pendingProvisioning}
         title={
-          pendingProvisioning
-            ? "Install preparation tools"
+          provisioningDisclosure
+            ? `Install ${provisioningDisclosure.capabilityName}?`
             : dataTarget
               ? dataTarget.mode === "overlay"
                 ? "Add layer"
@@ -2774,15 +2773,7 @@ export function App() {
         onOpenChange={(open) => {
           if (!open) {
             if (pendingProvisioning) {
-              const [assetId, job] = pendingProvisioning;
-              void actOnConversionJob(job.id, "cancel")
-                .then((next) =>
-                  setConversionJobs((current) => ({
-                    ...current,
-                    [assetId]: next,
-                  })),
-                )
-                .catch(showError);
+              dismissProvisioning(pendingProvisioning[1].id);
               return;
             }
             setInspectorMode("chapter");
@@ -2977,263 +2968,33 @@ export function App() {
                 onEdit={setSelectedSourceId}
                 onRemove={removeSource}
               >
-                {project.dataAssets.length ? (
-                  <div className="project-data-list project-data-list--raw">
-                    {project.dataAssets
-                      .filter(
-                        (asset) =>
-                          !project.sources.some(
-                            (source) =>
-                              source.id === asset.preparedSourceId ||
-                              ("path" in source &&
-                                source.path === asset.path) ||
-                              ("locator" in source &&
-                                source.locator === asset.path),
-                          ),
-                      )
-                      .filter((asset) =>
-                        asset.label
-                          .toLowerCase()
-                          .includes(dataSearch.toLowerCase()),
-                      )
-                      .map((asset) => {
-                        const job = conversionJobs[asset.id];
-                        const progress = job
-                          ? [...job.events]
-                              .reverse()
-                              .find((event) => event.type === "progress")
-                          : undefined;
-                        const inspection = job
-                          ? [...job.events]
-                              .reverse()
-                              .find((event) => event.type === "result")
-                          : undefined;
-                        const detectedColumns =
-                          inspection?.type === "result" &&
-                          Array.isArray(inspection.output.columns)
-                            ? inspection.output.columns
-                                .filter(
-                                  (column): column is string =>
-                                    typeof column === "string",
-                                )
-                                .join(", ")
-                            : "";
-                        const multidimVariables =
-                          inspection?.type === "result" &&
-                          Array.isArray(inspection.output.variables)
-                            ? inspection.output.variables.flatMap(
-                                (variable) => {
-                                  if (!variable || typeof variable !== "object")
-                                    return [];
-                                  const candidate = variable as {
-                                    name?: unknown;
-                                    dimensions?: unknown;
-                                    shape?: unknown;
-                                  };
-                                  return typeof candidate.name === "string" &&
-                                    Array.isArray(candidate.dimensions) &&
-                                    candidate.dimensions.every(
-                                      (dimension) =>
-                                        typeof dimension === "string",
-                                    ) &&
-                                    Array.isArray(candidate.shape) &&
-                                    candidate.shape.every(
-                                      (size) => typeof size === "number",
-                                    )
-                                    ? [
-                                        {
-                                          name: candidate.name,
-                                          dimensions:
-                                            candidate.dimensions as string[],
-                                          shape: candidate.shape as number[],
-                                        },
-                                      ]
-                                    : [];
-                                },
-                              )
-                            : [];
-                        const multidimChoice = multidimChoices[asset.id];
-                        const selectedVariable =
-                          multidimVariables.find(
-                            (variable) =>
-                              variable.name === multidimChoice?.variable,
-                          ) ?? multidimVariables[0];
-                        const spatialDimensions = selectedVariable
-                          ? selectedVariable.dimensions.filter((dimension) =>
-                              [
-                                "x",
-                                "y",
-                                "lon",
-                                "lat",
-                                "longitude",
-                                "latitude",
-                                "easting",
-                                "northing",
-                              ].includes(dimension.toLowerCase()),
-                            )
-                          : [];
-                        const sliceDimensions = selectedVariable
-                          ? selectedVariable.dimensions.filter(
-                              (dimension, index) =>
-                                spatialDimensions.length >= 2
-                                  ? !spatialDimensions.includes(dimension)
-                                  : index <
-                                    selectedVariable.dimensions.length - 2,
-                            )
-                          : [];
-                        const isMultidim =
-                          asset.format === "netcdf" || asset.format === "hdf5";
-                        return (
-                          <article
-                            key={asset.id}
-                            className={
-                              isMultidim && multidimVariables.length
-                                ? "project-data-item project-data-item--configurable"
-                                : "project-data-item"
-                            }
-                          >
-                            <div>
-                              <span>{asset.format} · source file</span>
-                              <strong>{asset.label}</strong>
-                              <small>
-                                {asset.preparedSourceId
-                                  ? "Prepared and ready to use"
-                                  : progress?.type === "progress"
-                                    ? progress.message
-                                    : detectedColumns
-                                      ? `Columns: ${detectedColumns}`
-                                      : "Stored in this project"}
-                              </small>
-                            </div>
-                            <div className="project-data-item__actions">
-                              <button
-                                type="button"
-                                disabled={
-                                  job?.status === "queued" ||
-                                  job?.status === "running" ||
-                                  job?.status === "awaiting-approval"
-                                }
-                                onClick={() =>
-                                  void runDataAssetJob(asset, "inspect")
-                                }
-                              >
-                                Inspect
-                              </button>
-                              {!asset.preparedSourceId ? (
-                                <button
-                                  type="button"
-                                  disabled={
-                                    job?.status === "queued" ||
-                                    job?.status === "running" ||
-                                    job?.status === "awaiting-approval"
-                                  }
-                                  onClick={() =>
-                                    void runDataAssetJob(asset, "prepare")
-                                  }
-                                >
-                                  Prepare
-                                </button>
-                              ) : null}
-                              {job?.status === "failed" ||
-                              job?.status === "cancelled" ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    void actOnConversionJob(job.id, "retry")
-                                      .then(async (retried) => {
-                                        setConversionJobs((current) => ({
-                                          ...current,
-                                          [asset.id]: retried,
-                                        }));
-                                        await continueDataAssetJob(
-                                          asset,
-                                          retried,
-                                        );
-                                      })
-                                      .catch(showError);
-                                  }}
-                                >
-                                  Retry tool installation
-                                </button>
-                              ) : null}
-                            </div>
-                            {isMultidim && multidimVariables.length ? (
-                              <div className="multidim-controls">
-                                <label>
-                                  Variable
-                                  <select
-                                    value={selectedVariable?.name ?? ""}
-                                    onChange={(event) =>
-                                      setMultidimChoices((current) => ({
-                                        ...current,
-                                        [asset.id]: {
-                                          variable: event.target.value,
-                                          selection: {},
-                                        },
-                                      }))
-                                    }
-                                  >
-                                    {multidimVariables.map((variable) => (
-                                      <option
-                                        key={variable.name}
-                                        value={variable.name}
-                                      >
-                                        {variable.name} (
-                                        {variable.dimensions.join(" × ")})
-                                      </option>
-                                    ))}
-                                  </select>
-                                </label>
-                                {sliceDimensions.map((dimension) => {
-                                  const dimensionIndex =
-                                    selectedVariable.dimensions.indexOf(
-                                      dimension,
-                                    );
-                                  const maximum =
-                                    selectedVariable.shape[dimensionIndex] - 1;
-                                  return (
-                                    <label key={dimension}>
-                                      {dimension} index
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        max={maximum}
-                                        value={
-                                          multidimChoice?.selection[
-                                            dimension
-                                          ] ?? 0
-                                        }
-                                        onChange={(event) =>
-                                          setMultidimChoices((current) => ({
-                                            ...current,
-                                            [asset.id]: {
-                                              variable: selectedVariable.name,
-                                              selection: {
-                                                ...(current[asset.id]
-                                                  ?.selection ?? {}),
-                                                [dimension]: Math.max(
-                                                  0,
-                                                  Math.min(
-                                                    maximum,
-                                                    Number(event.target.value),
-                                                  ),
-                                                ),
-                                              },
-                                            },
-                                          }))
-                                        }
-                                      />
-                                      <small>0–{maximum}</small>
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            ) : null}
-                          </article>
-                        );
-                      })}
-                  </div>
-                ) : null}
+                <RawDataAssets
+                  project={project}
+                  dataSearch={dataSearch}
+                  conversionJobs={conversionJobs}
+                  multidimChoices={multidimChoices}
+                  setMultidimChoices={setMultidimChoices}
+                  onRun={runDataAssetJob}
+                  onReview={(jobId) =>
+                    setDismissedProvisioningJobs((ids) =>
+                      ids.filter((id) => id !== jobId),
+                    )
+                  }
+                  onRetry={(asset, job) => {
+                    setDismissedProvisioningJobs((ids) =>
+                      ids.filter((id) => id !== job.id),
+                    );
+                    void actOnConversionJob(job.id, "retry")
+                      .then(async (retried) => {
+                        setConversionJobs((current) => ({
+                          ...current,
+                          [asset.id]: retried,
+                        }));
+                        await continueDataAssetJob(asset, retried);
+                      })
+                      .catch(showError);
+                  }}
+                />
               </DataLibraryPanel>
             </div>
           </>

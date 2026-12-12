@@ -44,10 +44,8 @@ function renderInspector(
     <EarthStoriesProvider>
       <ChapterInspector
         chapter={chapter}
-        chapterIndex={1}
         sources={sources}
         sourceUsage={{ coast: 2, roads: 1 }}
-        readiness={{ tone: "ready", label: "Ready" }}
         onUpdateChapter={onUpdateChapter}
         onEditSource={() => undefined}
         onAddData={onAddData}
@@ -165,10 +163,8 @@ describe("ChapterInspector", () => {
               },
             ],
           }}
-          chapterIndex={2}
           sources={sources}
           sourceUsage={{ coast: 1 }}
-          readiness={{ tone: "ready", label: "Ready" }}
           onUpdateChapter={() => undefined}
           onEditSource={() => undefined}
           onAddData={() => undefined}
