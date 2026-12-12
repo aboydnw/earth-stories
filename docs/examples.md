@@ -188,3 +188,11 @@ and the existing shared reader. The latter two have no connected scientific
 data layers yet. See [data provenance, regeneration and remaining gates](stories/earth-observation-portfolio.md)
 before treating any of them as a complete interactive exploration or publishing
 an interpretation of a particular landscape.
+
+## Additional CNG story ports
+
+Seven more editable examples cover the ocean floor, cities, ocean/forest change,
+Lahaina, high places, rainfall and stork migration. Together with the existing
+Antakya and point-cloud editions, these account for all nine original CNG
+Sandbox stories. See the [port inventory and data adaptations](stories/cng-example-ports.md)
+for coverage, licensing, selected dates and reproducible track preparation.

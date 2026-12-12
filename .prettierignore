@@ -5,3 +5,6 @@ apps/viewer/public/runtime
 # Preserve copied real-data geometry fixtures byte-for-byte.
 fixtures/manual-article/assets/*.geojson
 fixtures/manual-map-led/assets/*.geojson
+
+# Reproducible compact GPS payload; hash recorded in adjacent provenance.json.
+apps/local-service/src/example-assets/example-storks-year/stork-track.json

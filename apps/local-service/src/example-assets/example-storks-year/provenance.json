@@ -1,0 +1,18 @@
+{
+  "source": "https://doi.org/10.5441/001/1.271",
+  "archive": "https://datarepository.movebank.org/server/api/core/bitstreams/b48c5195-104f-4324-bfd5-62de9e4e90ee/content",
+  "archiveSha256": "55c6bbd61738bce531f4ba8a036c5412517377421c4f70a84ed7f23d50ce27e3",
+  "license": "CC0 1.0",
+  "citation": "Bontekoe ID, Flack A, Fiedler W (2023), Movebank Data Repository",
+  "individual": "Ursula A9V57 (eobs 8048)",
+  "validOriginalFixes": 534183,
+  "includedFixes": 53420,
+  "start": "2020-08-10T09:15:47Z",
+  "end": "2021-10-11T20:00:08Z",
+  "transformations": [
+    "Select tag 8048, visible=true and finite in-range coordinates.",
+    "Sort and deduplicate identical timestamp/longitude/latitude tuples.",
+    "Retain every tenth fix plus final fix; retain original coordinates and UTC timestamps in seconds. No smoothing or speed encoding."
+  ],
+  "trackSha256": "ae0e8e5991b85a04d6e83d5ed0496940316bab953c0cdf48c3d37f28ae45e1ba"
+}

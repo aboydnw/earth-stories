@@ -1,3 +1,4 @@
+import { portedExampleStories } from "./portedExamples.js";
 import {
   createDefaultSourceProvenance,
   type StoryProject,
@@ -1056,6 +1057,7 @@ const exampleStories = [
   earthquakeStory,
   electricGridStory,
   ...earthObservationStories,
+  ...portedExampleStories,
 ];
 
 export function exampleCatalog(): {
