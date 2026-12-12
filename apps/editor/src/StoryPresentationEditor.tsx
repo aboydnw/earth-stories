@@ -153,7 +153,9 @@ export function StoryPresentationEditor({
         />
       </FormField>
       <ActionButton
-        variant="surface"
+        size="sm"
+        type="button"
+        variant="ghost"
         aria-expanded={advanced}
         onClick={() => setAdvanced(!advanced)}
       >
@@ -199,7 +201,14 @@ export function StoryPresentationEditor({
               ))}
             </SelectInput>
           </FormField>
-          <ActionButton onClick={create}>Create shared visual</ActionButton>
+          <ActionButton
+            size="sm"
+            type="button"
+            variant="surface"
+            onClick={create}
+          >
+            Create shared visual
+          </ActionButton>
           {p.sections.map((s) => (
             <fieldset key={s.id}>
               <legend>{s.name}</legend>
@@ -332,6 +341,8 @@ export function StoryPresentationEditor({
                   </FormField>
                   {step.contentIds.length > 1 ? (
                     <ActionButton
+                      size="sm"
+                      type="button"
                       variant="surface"
                       onClick={() =>
                         section(s.id, {
@@ -353,7 +364,10 @@ export function StoryPresentationEditor({
                 </div>
               ))}
               <ActionButton
-                variant="surface"
+                size="sm"
+                type="button"
+                tone="danger"
+                variant="ghost"
                 onClick={() =>
                   commit({
                     ...project,
@@ -375,6 +389,8 @@ export function StoryPresentationEditor({
               .map((b) =>
                 b.kind === "text" ? (
                   <ActionButton
+                    size="sm"
+                    type="button"
                     key={b.id}
                     variant="surface"
                     onClick={() =>
@@ -394,7 +410,9 @@ export function StoryPresentationEditor({
               )}
           </details>
           <ActionButton
-            variant="surface"
+            size="sm"
+            type="button"
+            variant="ghost"
             disabled={!project.presentation}
             onClick={() => {
               onChange(resetPresentation(project));

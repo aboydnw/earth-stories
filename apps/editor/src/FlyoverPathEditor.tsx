@@ -1,3 +1,4 @@
+import { ActionButton } from "@earth-stories/ui";
 import { useState } from "react";
 import type { Camera, FlyoverKeyframe } from "@earth-stories/story-schema";
 import { interpolateFlyover } from "@earth-stories/viewer";
@@ -32,7 +33,9 @@ export function FlyoverPathEditor({
   return (
     <div className="flyover-path-editor">
       <div className="flyover-path-editor__actions">
-        <button
+        <ActionButton
+          size="sm"
+          variant="surface"
           type="button"
           disabled={!currentCamera}
           onClick={() =>
@@ -41,8 +44,10 @@ export function FlyoverPathEditor({
           }
         >
           Add keyframe from current view
-        </button>
-        <button
+        </ActionButton>
+        <ActionButton
+          size="sm"
+          variant="surface"
           type="button"
           disabled={!currentCamera}
           onClick={() =>
@@ -50,8 +55,10 @@ export function FlyoverPathEditor({
           }
         >
           Orbit preset
-        </button>
-        <button
+        </ActionButton>
+        <ActionButton
+          size="sm"
+          variant="surface"
           type="button"
           disabled={!currentCamera}
           onClick={() =>
@@ -59,7 +66,7 @@ export function FlyoverPathEditor({
           }
         >
           Approach preset
-        </button>
+        </ActionButton>
       </div>
       {warnings.map((warning) => (
         <p key={warning} className="chapter-field-warning" role="status">
@@ -110,10 +117,17 @@ export function FlyoverPathEditor({
               />
             </FormField>
             <div className="flyover-keyframe__actions">
-              <button type="button" onClick={() => onPreviewCamera(frame)}>
+              <ActionButton
+                size="sm"
+                variant="ghost"
+                type="button"
+                onClick={() => onPreviewCamera(frame)}
+              >
                 Jump
-              </button>
-              <button
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                variant="ghost"
                 type="button"
                 disabled={index === 0}
                 onClick={() =>
@@ -121,8 +135,10 @@ export function FlyoverPathEditor({
                 }
               >
                 Move up
-              </button>
-              <button
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                variant="ghost"
                 type="button"
                 disabled={index === keyframes.length - 1}
                 onClick={() =>
@@ -130,8 +146,10 @@ export function FlyoverPathEditor({
                 }
               >
                 Move down
-              </button>
-              <button
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                variant="surface"
                 type="button"
                 disabled={!currentCamera}
                 onClick={() =>
@@ -146,8 +164,11 @@ export function FlyoverPathEditor({
                 }
               >
                 Recapture
-              </button>
-              <button
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                tone="danger"
+                variant="ghost"
                 type="button"
                 disabled={keyframes.length <= 2}
                 onClick={() =>
@@ -159,7 +180,7 @@ export function FlyoverPathEditor({
                 }
               >
                 Delete
-              </button>
+              </ActionButton>
             </div>
             <CollapsibleSection
               title="Exact coordinates"

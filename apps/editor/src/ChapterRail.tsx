@@ -1,3 +1,4 @@
+import { IconButton } from "@earth-stories/ui";
 import type { ReactNode, Ref } from "react";
 import {
   ArrowDown,
@@ -57,6 +58,7 @@ export function ChapterRail({
         <button
           className={mode === "story" ? "rail-mode is-active" : "rail-mode"}
           type="button"
+          aria-current={mode === "story" ? "page" : undefined}
           onClick={onStory}
         >
           <GearSix size={16} />
@@ -130,37 +132,46 @@ export function ChapterRail({
                   role="group"
                   aria-label={`Actions for ${chapter.title || "Untitled chapter"}`}
                 >
-                  <button
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
                     type="button"
                     onClick={() => onMove(chapter.id, -1)}
                     disabled={index === 0}
-                    aria-label="Move chapter up"
+                    label="Move chapter up"
                   >
                     <ArrowUp size={14} />
-                  </button>
-                  <button
+                  </IconButton>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
                     type="button"
                     onClick={() => onMove(chapter.id, 1)}
                     disabled={index === chapters.length - 1}
-                    aria-label="Move chapter down"
+                    label="Move chapter down"
                   >
                     <ArrowDown size={14} />
-                  </button>
-                  <button
+                  </IconButton>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
                     type="button"
                     onClick={onDuplicate}
-                    aria-label="Duplicate chapter"
+                    label="Duplicate chapter"
                   >
                     <Copy size={14} />
-                  </button>
-                  <button
+                  </IconButton>
+                  <IconButton
+                    size="sm"
+                    tone="danger"
+                    variant="ghost"
                     type="button"
                     onClick={onDelete}
                     disabled={chapters.length === 1}
-                    aria-label="Delete chapter"
+                    label="Delete chapter"
                   >
                     <Trash size={14} />
-                  </button>
+                  </IconButton>
                 </div>
               ) : null}
             </div>
@@ -177,6 +188,7 @@ export function ChapterRail({
             : "rail-mode rail-mode--data"
         }
         type="button"
+        aria-current={mode === "data" ? "page" : undefined}
         onClick={onStoryData}
       >
         <Database size={16} />

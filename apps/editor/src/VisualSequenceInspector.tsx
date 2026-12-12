@@ -57,6 +57,9 @@ export function VisualSequenceInspector({
       </p>
       {sequence.steps.map((step) => (
         <ActionButton
+          size="sm"
+          type="button"
+          variant="surface"
           key={step.chapterId}
           onClick={() => onInspect(step.chapterId)}
         >
@@ -64,7 +67,15 @@ export function VisualSequenceInspector({
             step.chapterId}
         </ActionButton>
       ))}
-      <ActionButton onClick={onRemove}>Remove visual scene</ActionButton>
+      <ActionButton
+        size="sm"
+        type="button"
+        tone="danger"
+        variant="ghost"
+        onClick={onRemove}
+      >
+        Remove visual scene
+      </ActionButton>
     </InspectorSection>
   );
 }

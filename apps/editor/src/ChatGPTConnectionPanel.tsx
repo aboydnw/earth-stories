@@ -204,6 +204,7 @@ export function ChatGPTConnectionPanel({
       </div>
       <div className="chatgpt-connection__actions">
         <ActionButton
+          size="sm"
           type="button"
           variant="surface"
           data-oai-siwc-button=""
@@ -214,6 +215,7 @@ export function ChatGPTConnectionPanel({
         </ActionButton>
         {status && !status.configured && account ? (
           <ActionButton
+            size="sm"
             type="button"
             variant="surface"
             disabled={busy || status.pending}
@@ -224,6 +226,7 @@ export function ChatGPTConnectionPanel({
         ) : null}
         {status?.pending ? (
           <ActionButton
+            size="sm"
             type="button"
             variant="ghost"
             disabled={busy}
@@ -244,7 +247,12 @@ export function ChatGPTConnectionPanel({
       {error || status?.error ? (
         <StatusNotice tone="warning" title="ChatGPT connection needs attention">
           {error || status?.error}
-          <ActionButton type="button" onClick={() => setRefresh((v) => v + 1)}>
+          <ActionButton
+            size="sm"
+            variant="ghost"
+            type="button"
+            onClick={() => setRefresh((v) => v + 1)}
+          >
             Check connection again
           </ActionButton>
         </StatusNotice>

@@ -1,3 +1,4 @@
+import { ActionButton } from "@earth-stories/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { EditorViewTabs, type EditorRegion } from "./EditorViewTabs";
 
@@ -79,7 +80,9 @@ export function EditorShell({
     >
       {canExpandMap && (
         <div className="chapter-editor-shell__expand">
-          <button
+          <ActionButton
+            size="sm"
+            variant="ghost"
             ref={expandTrigger}
             type="button"
             aria-expanded={expanded}
@@ -93,7 +96,7 @@ export function EditorShell({
             }}
           >
             {expanded ? "Close expanded map" : "Expand map"}
-          </button>
+          </ActionButton>
         </div>
       )}
       {guidance ? (

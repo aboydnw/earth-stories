@@ -1,3 +1,4 @@
+import { IconButton } from "@earth-stories/ui";
 import type { ReactNode } from "react";
 import type { ProjectSource, StoryProject } from "@earth-stories/story-schema";
 import { ActionButton, FormField, TextInput } from "@earth-stories/ui";
@@ -76,25 +77,35 @@ export function DataLibraryPanel({
         </div>
         <div className="project-data-item__actions">
           {!shared && (
-            <ActionButton variant="ghost" onClick={() => onEdit(source.id)}>
+            <ActionButton
+              size="sm"
+              type="button"
+              variant="ghost"
+              onClick={() => onEdit(source.id)}
+            >
               Edit details
             </ActionButton>
           )}
           <ActionButton
+            size="sm"
+            type="button"
             variant="surface"
             onClick={() => (shared ? onSelectShared : onSelect)(source)}
           >
             {action}
           </ActionButton>
           {!shared && (
-            <ActionButton
+            <IconButton
+              size="sm"
+              type="button"
+              tone="danger"
               variant="ghost"
               onClick={() => onRemove(source)}
               disabled={count > 0}
-              aria-label={`Remove ${source.label} from the project data library`}
+              label={`Remove ${source.label} from the project data library`}
             >
               <Trash size={14} />
-            </ActionButton>
+            </IconButton>
           )}
         </div>
       </article>
@@ -146,6 +157,8 @@ export function DataLibraryPanel({
                     <small>{example.description}</small>
                   </div>
                   <ActionButton
+                    size="sm"
+                    type="button"
                     variant="surface"
                     aria-label={`${action}: ${example.title}`}
                     onClick={() => onSelectExample(example)}

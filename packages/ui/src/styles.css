@@ -35,8 +35,8 @@ input[type="checkbox"] {
 }
 
 input[type="checkbox"]:checked {
-  border-color: var(--es-action);
-  background-color: var(--es-action);
+  border-color: var(--es-fg);
+  background-color: var(--es-fg);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.2 8.2 3 3.1 6.6-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-position: center;
   background-size: 14px;
@@ -319,4 +319,62 @@ select:focus-visible {
   .es-progress__indicator.is-active {
     animation: none;
   }
+}
+
+/* Native disclosures and text links retain their semantics in product chrome. */
+:where(
+    .editor-shell,
+    .workspace-screen,
+    .story-creation,
+    .chakra-dialog__content
+  )
+  :is(a[href], summary):not(.story-publication *) {
+  text-underline-offset: 3px;
+}
+:where(
+    .editor-shell,
+    .workspace-screen,
+    .story-creation,
+    .chakra-dialog__content
+  )
+  a[href]:not(.story-publication *):not(.skip-link) {
+  color: var(--es-fg);
+  text-decoration: underline;
+}
+:where(
+    .editor-shell,
+    .workspace-screen,
+    .story-creation,
+    .chakra-dialog__content
+  )
+  summary:not(.story-publication *) {
+  min-height: 36px;
+  padding-block: 8px;
+  cursor: pointer;
+  color: var(--es-fg-muted);
+  border-radius: var(--es-radius-control);
+}
+:where(
+    .editor-shell,
+    .workspace-screen,
+    .story-creation,
+    .chakra-dialog__content
+  )
+  summary:not(.story-publication *):hover {
+  color: var(--es-fg);
+  background: var(--es-bg-emphasized);
+}
+:where(
+    .editor-shell,
+    .workspace-screen,
+    .story-creation,
+    .chakra-dialog__content
+  )
+  summary:not(.story-publication *):focus-visible {
+  outline: 2px solid var(--es-action);
+  outline-offset: 2px;
+}
+.project-list__open:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }

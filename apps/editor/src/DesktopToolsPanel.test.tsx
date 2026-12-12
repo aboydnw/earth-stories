@@ -1,5 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { EarthStoriesProvider } from "@earth-stories/ui";
+import type { ReactElement } from "react";
+
+function render(ui: ReactElement) {
+  return testingRender(ui, { wrapper: EarthStoriesProvider });
+}
+
+import {
+  cleanup,
+  render as testingRender,
+  screen,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DesktopBridge } from "./desktop";

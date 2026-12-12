@@ -1,12 +1,9 @@
-import type { PropsWithChildren, ReactNode } from "react";
 import {
-  Box,
-  Button,
-  Collapsible,
-  Flex,
-  Text,
-  type ButtonProps,
-} from "@chakra-ui/react";
+  ActionButton as Button,
+  type ActionButtonProps,
+} from "./ActionButton.js";
+import type { PropsWithChildren, ReactNode } from "react";
+import { Box, Collapsible, Flex, Text } from "@chakra-ui/react";
 import {
   CaretDown,
   Check,
@@ -85,11 +82,7 @@ export function GuidancePrompt({
       role={tone === "danger" ? "alert" : "status"}
     >
       <p>{children}</p>
-      <Button
-        size="sm"
-        variant={tone === "danger" ? "solid" : "surface"}
-        onClick={onAction}
-      >
+      <Button size="sm" variant="surface" onClick={onAction}>
         {actionLabel}
       </Button>
     </div>
@@ -297,10 +290,20 @@ export function StatusBadge({
 export function IconButton({
   label,
   children,
+  variant = "ghost",
+  size = "md",
   ...props
-}: PropsWithChildren<{ label: string } & ButtonProps>) {
+}: PropsWithChildren<{ label: string } & ActionButtonProps>) {
   return (
-    <Button {...props} aria-label={label} title={label} minW="10" px="0">
+    <Button
+      {...props}
+      variant={variant}
+      size={size}
+      aria-label={label}
+      title={label}
+      minW={size === "sm" ? "9" : size === "lg" ? "11" : "10"}
+      px="0"
+    >
       {children}
     </Button>
   );

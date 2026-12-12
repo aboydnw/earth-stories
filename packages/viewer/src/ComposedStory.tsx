@@ -356,6 +356,8 @@ function ComposedSection({
     >
       {!snapshotMode && !settled && section.layout !== "flow" ? (
         <button
+          type="button"
+          aria-pressed={!paused}
           className="composition-motion"
           onClick={() => setPaused((v) => !v)}
         >

@@ -203,12 +203,23 @@ export function ArtworkInspector({
             )
             .join("; ")}
           . Changes to this shared scene affect every use.
-          <ActionButton onClick={() => onSharedChange(!shared)}>
+          <ActionButton
+            size="sm"
+            type="button"
+            variant="surface"
+            aria-pressed={shared}
+            onClick={() => onSharedChange(!shared)}
+          >
             {shared ? "Stop shared editing" : "Edit shared scene"}
           </ActionButton>
         </StatusNotice>
       ) : null}
-      <ActionButton variant="surface" onClick={onCopyHere}>
+      <ActionButton
+        size="sm"
+        type="button"
+        variant="surface"
+        onClick={onCopyHere}
+      >
         Make a copy here
       </ActionButton>
       {error ? <StatusNotice tone="danger">{error}</StatusNotice> : null}
@@ -216,6 +227,8 @@ export function ArtworkInspector({
         {scene.groups.map((group) => (
           <div key={group.id}>
             <ActionButton
+              size="sm"
+              type="button"
               variant="surface"
               aria-label={`Select group ${group.name}`}
               aria-pressed={group.layerIds.every((id) =>
@@ -230,6 +243,8 @@ export function ArtworkInspector({
         {scene.layers.map((object) => (
           <div key={object.id}>
             <ActionButton
+              size="sm"
+              type="button"
               variant="surface"
               aria-label={`Select ${object.name}`}
               aria-pressed={selection.layerIds.includes(object.id)}
@@ -291,6 +306,9 @@ export function ArtworkInspector({
             </FormField>
           ) : null}
           <ActionButton
+            size="sm"
+            type="button"
+            variant="ghost"
             disabled={needsChoice}
             onClick={() =>
               edit({
@@ -305,6 +323,9 @@ export function ArtworkInspector({
               : "Hide selected objects"}
           </ActionButton>
           <ActionButton
+            size="sm"
+            type="button"
+            variant="ghost"
             disabled={needsChoice}
             onClick={() =>
               edit({
@@ -498,6 +519,9 @@ export function ArtworkInspector({
               </>
             ) : null}
             <ActionButton
+              size="sm"
+              type="button"
+              variant="ghost"
               onClick={() =>
                 edit({
                   kind: "reorder",
@@ -509,6 +533,9 @@ export function ArtworkInspector({
               Bring forward
             </ActionButton>
             <ActionButton
+              size="sm"
+              type="button"
+              variant="ghost"
               onClick={() =>
                 edit({
                   kind: "reorder",
@@ -535,6 +562,9 @@ export function ArtworkInspector({
               Replacing motion removes the selected objects’ current animation.
             </p>
             <ActionButton
+              size="sm"
+              type="button"
+              variant="surface"
               onClick={() =>
                 edit({
                   kind: "replace-motion",
@@ -547,6 +577,9 @@ export function ArtworkInspector({
             </ActionButton>
             {layer ? (
               <ActionButton
+                size="sm"
+                type="button"
+                variant="surface"
                 onClick={() =>
                   edit({
                     kind: "duplicate-layer",
@@ -567,6 +600,9 @@ export function ArtworkInspector({
                   />
                 </FormField>
                 <ActionButton
+                  size="sm"
+                  type="button"
+                  variant="surface"
                   onClick={() =>
                     edit({
                       kind: "group",
@@ -586,6 +622,9 @@ export function ArtworkInspector({
               )
               .map((g) => (
                 <ActionButton
+                  size="sm"
+                  type="button"
+                  variant="ghost"
                   key={g.id}
                   onClick={() => edit({ kind: "ungroup", groupId: g.id })}
                 >
@@ -593,6 +632,10 @@ export function ArtworkInspector({
                 </ActionButton>
               ))}
             <ActionButton
+              size="sm"
+              type="button"
+              tone="danger"
+              variant="ghost"
               disabled={layers.length === scene.layers.length}
               onClick={() =>
                 edit({ kind: "remove", layerIds: selection.layerIds })
@@ -604,13 +647,28 @@ export function ArtworkInspector({
         </>
       )}
       <div>
-        <ActionButton disabled={needsChoice} onClick={() => add("text")}>
+        <ActionButton
+          size="sm"
+          type="button"
+          variant="surface"
+          disabled={needsChoice}
+          onClick={() => add("text")}
+        >
           Add label
         </ActionButton>
-        <ActionButton disabled={needsChoice} onClick={() => add("path")}>
+        <ActionButton
+          size="sm"
+          type="button"
+          variant="surface"
+          disabled={needsChoice}
+          onClick={() => add("path")}
+        >
           Add shape
         </ActionButton>
         <ActionButton
+          size="sm"
+          type="button"
+          variant="surface"
           disabled={needsChoice || !images.length}
           onClick={() => add("image")}
         >
@@ -638,10 +696,20 @@ export function ArtworkInspector({
           ? project.chapters.find((c) => c.id === chapterId)?.title
           : "Whole scene"}
       </p>
-      <ActionButton onClick={() => onSelect({ ...selection, progress: start })}>
+      <ActionButton
+        size="sm"
+        type="button"
+        variant="ghost"
+        onClick={() => onSelect({ ...selection, progress: start })}
+      >
         Beginning
       </ActionButton>
-      <ActionButton onClick={() => onSelect({ ...selection, progress: end })}>
+      <ActionButton
+        size="sm"
+        type="button"
+        variant="ghost"
+        onClick={() => onSelect({ ...selection, progress: end })}
+      >
         End
       </ActionButton>
       <details>
@@ -688,6 +756,9 @@ export function ArtworkInspector({
         </FormField>
         {reuse ? <ArtworkThumbnail project={project} sceneId={reuse} /> : null}
         <ActionButton
+          size="sm"
+          type="button"
+          variant="surface"
           disabled={!reuse}
           onClick={() => {
             onReuse(reuse);

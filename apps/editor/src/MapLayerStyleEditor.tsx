@@ -1,3 +1,4 @@
+import { IconButton } from "@earth-stories/ui";
 import { awaitsFirstMapLayer } from "./chapterDataTarget";
 import { ArrowDown, ArrowUp, DotsThree, Plus } from "@phosphor-icons/react";
 import {
@@ -95,13 +96,21 @@ export function MapLayerStyleEditor({
               </p>
               {id === chapter.sourceId ? (
                 <ActionButton
+                  size="sm"
+                  type="button"
                   variant="surface"
                   onClick={() => onAddData?.("primary")}
                 >
                   Replace unavailable layer
                 </ActionButton>
               ) : (
-                <ActionButton variant="surface" onClick={() => remove(id)}>
+                <ActionButton
+                  size="sm"
+                  type="button"
+                  tone="danger"
+                  variant="ghost"
+                  onClick={() => remove(id)}
+                >
                   Remove unavailable layer
                 </ActionButton>
               )}
@@ -139,24 +148,26 @@ export function MapLayerStyleEditor({
                 }
               />
               <div className="map-layer-style__actions">
-                <ActionButton
+                <IconButton
+                  size="sm"
                   type="button"
                   variant="ghost"
                   disabled={index <= primaryCount}
                   onClick={() => move(index, -1)}
-                  aria-label={`Move ${source.label} down`}
+                  label={`Move ${source.label} down`}
                 >
                   <ArrowDown size={16} />
-                </ActionButton>
-                <ActionButton
+                </IconButton>
+                <IconButton
+                  size="sm"
                   type="button"
                   variant="ghost"
                   disabled={index < primaryCount || index === ids.length - 1}
                   onClick={() => move(index, 1)}
-                  aria-label={`Move ${source.label} up`}
+                  label={`Move ${source.label} up`}
                 >
                   <ArrowUp size={16} />
-                </ActionButton>
+                </IconButton>
               </div>
             </div>
             <details className="map-layer-style__settings">
@@ -244,7 +255,8 @@ export function MapLayerStyleEditor({
                   />
                 </FormField>
                 <ActionButton
-                  variant="surface"
+                  size="sm"
+                  variant="ghost"
                   type="button"
                   disabled={!chapter.layerOverrides?.[id]}
                   aria-label={`Reset ${source.label} to shared defaults`}
@@ -265,24 +277,42 @@ export function MapLayerStyleEditor({
                     affect uses that inherit these settings; local overrides
                     remain.
                   </p>
-                  <ActionButton type="button" onClick={() => onEditSource(id)}>
+                  <ActionButton
+                    size="sm"
+                    variant="ghost"
+                    type="button"
+                    onClick={() => onEditSource(id)}
+                  >
                     Edit shared source defaults
                   </ActionButton>
                 </details>
                 {chapter.type === "flyover" && id === chapter.sourceId && (
-                  <ActionButton variant="surface" onClick={() => remove(id)}>
+                  <ActionButton
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                    onClick={() => remove(id)}
+                  >
                     Use basemap only
                   </ActionButton>
                 )}
                 {id === chapter.sourceId ? (
                   <ActionButton
+                    size="sm"
+                    type="button"
                     variant="surface"
                     onClick={() => onAddData?.("primary")}
                   >
                     Replace layer
                   </ActionButton>
                 ) : (
-                  <ActionButton variant="surface" onClick={() => remove(id)}>
+                  <ActionButton
+                    size="sm"
+                    type="button"
+                    tone="danger"
+                    variant="ghost"
+                    onClick={() => remove(id)}
+                  >
                     Remove layer
                   </ActionButton>
                 )}
@@ -292,6 +322,8 @@ export function MapLayerStyleEditor({
         );
       })}
       <ActionButton
+        size="sm"
+        type="button"
         variant="surface"
         onClick={() =>
           onAddData?.(

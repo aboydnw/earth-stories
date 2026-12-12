@@ -127,6 +127,8 @@ export function ShareRehearsal({
       </figure>
       <div className="share-actions">
         <ActionButton
+          size="sm"
+          type="button"
           variant="surface"
           disabled={disabled || busy !== null}
           onClick={() => void generateCard()}
@@ -139,6 +141,8 @@ export function ShareRehearsal({
               : "Create preview image"}
         </ActionButton>
         <ActionButton
+          size="sm"
+          type="button"
           variant="surface"
           disabled={disabled || busy !== null || !trimmedUrl}
           onClick={() => void runLinkCheck()}

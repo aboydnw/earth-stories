@@ -11,7 +11,9 @@ use the [button and action style guide](actions.md).
 ## Established
 
 - `ActionButton` and `IconButton`: product action, focus, disabled, and loading
-  behavior. Icon buttons require an accessible label.
+  behavior, explicit `solid`/`surface`/`ghost` emphasis, and independent danger
+  tone. Icon buttons require an accessible label. Both default to
+  `type="button"`; actions fall back to neutral surface and icons to ghost.
 - `FormField` with `TextInput`, `NumberInput`, `SelectInput`, `TextArea`,
   `CheckboxField`, and `FileInput`: label, help, validation, and control
   association.

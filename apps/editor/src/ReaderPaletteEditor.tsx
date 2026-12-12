@@ -43,7 +43,13 @@ export function ReaderPaletteEditor({
           </FormField>
         ))}
       </div>
-      <ActionButton disabled={!value} onClick={() => onChange(undefined)}>
+      <ActionButton
+        size="sm"
+        type="button"
+        variant="ghost"
+        disabled={!value}
+        onClick={() => onChange(undefined)}
+      >
         Use theme colors
       </ActionButton>
     </InspectorSection>

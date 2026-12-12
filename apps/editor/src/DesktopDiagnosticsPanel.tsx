@@ -1,3 +1,4 @@
+import { ActionButton } from "@earth-stories/ui";
 import { useState } from "react";
 import type { DesktopBridge } from "./desktop";
 
@@ -33,13 +34,15 @@ export function DesktopDiagnosticsPanel({
         Export technical lifecycle codes for support. Story content, paths,
         URLs, and credentials are excluded.
       </p>
-      <button
+      <ActionButton
+        size="sm"
+        variant="surface"
         type="button"
         disabled={busy}
         onClick={() => void exportDiagnostics()}
       >
         {busy ? "Exporting diagnostics…" : "Export diagnostics"}
-      </button>
+      </ActionButton>
       <p aria-live="polite">{status}</p>
     </section>
   );

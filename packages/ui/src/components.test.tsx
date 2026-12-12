@@ -12,6 +12,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import {
+  ActionButton,
   ConfirmDialog,
   CollapsibleSection,
   EarthStoriesProvider,
@@ -41,6 +42,49 @@ function product(ui: ReactNode) {
 }
 
 describe("shared product controls", () => {
+  it("does not submit a form from utility or icon actions, but honors explicit submit", async () => {
+    const submit = vi.fn((event) => event.preventDefault());
+    const utility = vi.fn();
+    product(
+      <form onSubmit={submit}>
+        <ActionButton variant="ghost" onClick={utility}>
+          Reset view
+        </ActionButton>
+        <IconButton variant="ghost" label="Move up" onClick={utility}>
+          ↑
+        </IconButton>
+        <ActionButton variant="solid" type="submit">
+          Save changes
+        </ActionButton>
+      </form>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Reset view" }));
+    await user.click(screen.getByRole("button", { name: "Move up" }));
+    expect(utility).toHaveBeenCalledTimes(2);
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks duplicate activation while an action is loading", async () => {
+    const activate = vi.fn();
+    product(
+      <ActionButton
+        variant="solid"
+        loading
+        loadingText="Saving story"
+        onClick={activate}
+      >
+        Save story
+      </ActionButton>,
+    );
+    const button = screen.getByRole("button", { name: "Saving story" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(button);
+    expect(activate).not.toHaveBeenCalled();
+  });
+
   it("associates field help and validation with its control", () => {
     product(
       <FormField

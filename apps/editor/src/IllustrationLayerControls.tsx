@@ -94,6 +94,8 @@ export function IllustrationLayerControls({
       </FormField>
       <div className="field-row">
         <ActionButton
+          size="sm"
+          type="button"
           variant="ghost"
           disabled={index === 0}
           onClick={() => onMove(-1)}
@@ -102,6 +104,8 @@ export function IllustrationLayerControls({
           Move backward
         </ActionButton>
         <ActionButton
+          size="sm"
+          type="button"
           variant="ghost"
           disabled={index === count - 1}
           onClick={() => onMove(1)}
@@ -110,6 +114,9 @@ export function IllustrationLayerControls({
           Move forward
         </ActionButton>
         <ActionButton
+          size="sm"
+          type="button"
+          tone="danger"
           variant="ghost"
           disabled={count <= 1}
           onClick={onRemove}

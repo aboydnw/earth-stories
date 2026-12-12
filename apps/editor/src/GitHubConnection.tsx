@@ -201,6 +201,8 @@ export function GitHubConnection({
           </p>
           {!connected && connection.status !== "connecting" ? (
             <ActionButton
+              size="sm"
+              type="button"
               variant="surface"
               disabled={busy || disabled}
               onClick={() => void perform("connect")}
@@ -221,7 +223,9 @@ export function GitHubConnection({
                 </a>
               ) : null}
               <ActionButton
-                variant="surface"
+                size="sm"
+                type="button"
+                variant="ghost"
                 disabled={busy}
                 onClick={() => void perform("cancel")}
               >
@@ -330,14 +334,19 @@ export function GitHubConnection({
                 , then add it to the app’s selected repositories.
               </p>
               <ActionButton
-                variant="surface"
+                size="sm"
+                type="button"
+                variant="ghost"
                 disabled={disabled || busy || loadingRepositories}
                 onClick={() => void refreshRepositories()}
               >
                 Refresh repositories
               </ActionButton>
               <ActionButton
-                variant="surface"
+                size="sm"
+                type="button"
+                tone="danger"
+                variant="ghost"
                 disabled={disabled || busy || loadingRepositories}
                 onClick={() => void perform("disconnect")}
               >
@@ -363,6 +372,8 @@ export function GitHubConnection({
         <StatusNotice tone="danger">
           {error}{" "}
           <ActionButton
+            size="sm"
+            type="button"
             variant="surface"
             disabled={busy}
             onClick={() => void perform("check")}

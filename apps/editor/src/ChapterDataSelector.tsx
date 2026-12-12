@@ -28,10 +28,20 @@ export function ChapterDataSelector({
             </small>
           </div>
           <div className="chapter-data-selector__actions">
-            <ActionButton type="button" onClick={() => onAddData()}>
+            <ActionButton
+              size="sm"
+              variant="surface"
+              type="button"
+              onClick={() => onAddData()}
+            >
               Change
             </ActionButton>
-            <ActionButton type="button" onClick={() => onEditSource(source.id)}>
+            <ActionButton
+              size="sm"
+              variant="ghost"
+              type="button"
+              onClick={() => onEditSource(source.id)}
+            >
               Edit shared source
             </ActionButton>
           </div>
@@ -42,7 +52,12 @@ export function ChapterDataSelector({
           <span>
             This chapter cannot render until it has a compatible source.
           </span>
-          <ActionButton type="button" onClick={() => onAddData()}>
+          <ActionButton
+            size="sm"
+            variant="surface"
+            type="button"
+            onClick={() => onAddData()}
+          >
             Choose data
           </ActionButton>
         </div>

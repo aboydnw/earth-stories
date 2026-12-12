@@ -1,3 +1,4 @@
+import { IconButton } from "@earth-stories/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
@@ -500,19 +501,21 @@ export function PublishPanel({
               publish them.
             </span>
           </div>
-          <ActionButton
+          <IconButton
+            type="button"
             variant="ghost"
             onClick={onClose}
-            aria-label="Close publication workshop"
+            label="Close publication workshop"
           >
             <X size={20} />
-          </ActionButton>
+          </IconButton>
         </header>
 
         {preflightState.error ? (
           <StatusNotice tone="danger">
             {preflightState.error}
             <ActionButton
+              type="button"
               variant="ghost"
               disabled={unsaved || preflightState.status === "loading"}
               onClick={onRefreshPreflight}
@@ -536,6 +539,7 @@ export function PublishPanel({
               />
             ))}
             <ActionButton
+              type="button"
               variant="ghost"
               disabled={unsaved || preflightState.status === "loading"}
               onClick={onRefreshPreflight}
@@ -558,7 +562,9 @@ export function PublishPanel({
             </span>
           </div>
           <ActionButton
-            className="publish-primary__action button button--primary"
+            type="button"
+            variant="solid"
+            className="publish-primary__action"
             disabled={!canBuild}
             onClick={() => void run(desktop ? "folder" : "zip")}
           >
@@ -624,6 +630,7 @@ export function PublishPanel({
               <div className="publish-output-actions">
                 {directory && desktop ? (
                   <ActionButton
+                    type="button"
                     variant="surface"
                     onClick={() => void showPublication()}
                   >
@@ -650,6 +657,7 @@ export function PublishPanel({
                 ) : null}
                 {lastFormat === "folder" ? (
                   <ActionButton
+                    type="button"
                     variant="surface"
                     disabled={!canBuild}
                     onClick={() => void run("zip")}
@@ -824,6 +832,7 @@ export function PublishPanel({
           <div className="publish-disclosure__body publish-secondary-actions">
             {secondaryFormats.map(({ id, title, description, icon: Icon }) => (
               <ActionButton
+                type="button"
                 variant="surface"
                 key={id}
                 disabled={!canBuild}
@@ -844,9 +853,13 @@ export function PublishPanel({
                   rows={5}
                   onClick={(event) => event.currentTarget.select()}
                 />
-                <button onClick={() => void copySnippet()}>
+                <ActionButton
+                  type="button"
+                  variant="ghost"
+                  onClick={() => void copySnippet()}
+                >
                   <Copy size={16} /> Copy iframe
-                </button>
+                </ActionButton>
               </div>
             ) : null}
           </div>
@@ -859,6 +872,7 @@ export function PublishPanel({
           </summary>
           <div className="publish-disclosure__body publish-secondary-actions">
             <ActionButton
+              type="button"
               variant="surface"
               disabled={loading}
               onClick={() => void downloadStillImages()}
@@ -870,6 +884,7 @@ export function PublishPanel({
               </span>
             </ActionButton>
             <ActionButton
+              type="button"
               variant="surface"
               disabled={loading}
               onClick={() => void downloadAnimatedImages()}

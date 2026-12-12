@@ -63,7 +63,9 @@ export function PublishMenu({
   return (
     <div className="publish-menu" ref={rootRef}>
       <ActionButton
-        className="button button--primary"
+        type="button"
+        variant="solid"
+
         disabled={disabled}
         aria-label="Publish"
         aria-haspopup="menu"

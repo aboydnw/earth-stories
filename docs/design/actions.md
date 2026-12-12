@@ -2,8 +2,8 @@
 
 This is the product action style guide and the required reference for agents
 changing interactive UI. It defines hierarchy, appearance, behavior, and where
-refinements belong. Existing screens have mixed adoption; this document does not
-claim that every current button conforms.
+refinements belong. The editor action migration is recorded in the [control inventory](action-inventory.md).
+Use that inventory to review assignments and intentional native/reader exceptions.
 
 Use the existing design-system [source-of-truth order](README.md#source-of-truth-order).
 These rules apply to editor and workspace chrome. Reader controls follow the
@@ -18,17 +18,17 @@ or discloses content. Then choose its emphasis. **Primary is a priority, not a
 synonym for clickable.** Most controls in a map editor should be secondary or
 tertiary.
 
-| Role                       | When to use                                                                                                            | Appearance                                                                                                                                           | Current implementation                                                                |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Primary                    | The single next step that completes or advances the active workflow: Create story, Publish, Install tools and continue | Filled `action.primary`, `action.onPrimary` label; `action.primaryHover` on hover                                                                    | `ActionButton variant="solid"`                                                        |
-| Secondary                  | A visible alternative or repeatable supporting action: Save, Preview, Add layer, Choose a file, Replace layer          | Raised neutral surface, `fg` label, `border` boundary, subtle elevation; subtle surface and emphasized border on hover                               | `ActionButton variant="surface"`                                                      |
-| Tertiary                   | Low-emphasis utility or dismissal: Cancel, Edit details, Reset to shared defaults                                      | Transparent background, `fg.muted` label; neutral emphasized surface and readable text on hover                                                      | `ActionButton variant="ghost"`                                                        |
-| Destructive                | Removes or irreversibly changes an object: Delete story, Remove source                                                 | Quiet entry point in a row/menu; danger text with a clear verb. Strong danger fill only for the final destructive confirmation                       | `ConfirmDialog` owns the final danger button. No shared `variant="danger"` exists yet |
-| Icon action                | A familiar compact utility: Close, More options, Move layer up/down                                                    | Usually tertiary; secondary when a persistent boundary is needed over content                                                                        | Shared `IconButton`, explicit `variant`, required `label`                             |
-| Navigation link            | Opens a destination, document, or download URL                                                                         | Readable link text with an underline in prose; visible hover and keyboard focus. Use a secondary button-shaped link only for a prominent destination | Semantic `<a href>`; no dedicated shared LinkButton contract yet                      |
-| Selection or toggle        | Chooses a view, tab, layer visibility, or setting                                                                      | Neutral unselected state; `selection` and an explicit indicator for the selected state. Selected is not primary-action orange                        | Established tabs, checkbox/select, or feature-owned pressed-button contract           |
-| Disclosure or menu trigger | Opens Layer settings, advanced fields, or an action menu                                                               | Usually tertiary with a directional chevron or ellipsis; secondary when it is a standalone labelled control                                          | `CollapsibleSection`, native `details/summary`, or an established menu component      |
-| Clickable row/card         | Selects or opens a story, chapter, or source                                                                           | Neutral row, subtle hover, selection indicator and focus boundary. Do not fill the entire collection with primary actions                            | `WorkspaceRow`, `DataSourceRow`, or the established chapter rail                      |
+| Role                       | When to use                                                                                                            | Appearance                                                                                                                                           | Current implementation                                                                                    |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Primary                    | The single next step that completes or advances the active workflow: Create story, Publish, Install tools and continue | Filled `action.primary`, `action.onPrimary` label; `action.primaryHover` on hover                                                                    | `ActionButton variant="solid"`                                                                            |
+| Secondary                  | A visible alternative or repeatable supporting action: Save, Preview, Add layer, Choose a file, Replace layer          | Raised neutral surface, `fg` label, `border` boundary, subtle elevation; subtle surface and emphasized border on hover                               | `ActionButton variant="surface"`                                                                          |
+| Tertiary                   | Low-emphasis utility or dismissal: Cancel, Edit details, Reset to shared defaults                                      | Transparent background, `fg.muted` label; neutral emphasized surface and readable text on hover                                                      | `ActionButton variant="ghost"`                                                                            |
+| Destructive                | Removes or irreversibly changes an object: Delete story, Remove source                                                 | Quiet entry point in a row/menu; danger text with a clear verb. Strong danger fill only for the final destructive confirmation                       | `ActionButton tone="danger" variant="ghost"` for entry; `solid` for final confirmation in `ConfirmDialog` |
+| Icon action                | A familiar compact utility: Close, More options, Move layer up/down                                                    | Usually tertiary; secondary when a persistent boundary is needed over content                                                                        | Shared `IconButton`, explicit `variant`, required `label`                                                 |
+| Navigation link            | Opens a destination, document, or download URL                                                                         | Readable link text with an underline in prose; visible hover and keyboard focus. Use a secondary button-shaped link only for a prominent destination | Semantic `<a href>`; no dedicated shared LinkButton contract yet                                          |
+| Selection or toggle        | Chooses a view, tab, layer visibility, or setting                                                                      | Neutral unselected state; `selection` and an explicit indicator for the selected state. Selected is not primary-action orange                        | Established tabs, checkbox/select, or feature-owned pressed-button contract                               |
+| Disclosure or menu trigger | Opens Layer settings, advanced fields, or an action menu                                                               | Usually tertiary with a directional chevron or ellipsis; secondary when it is a standalone labelled control                                          | `CollapsibleSection`, native `details/summary`, or an established menu component                          |
+| Clickable row/card         | Selects or opens a story, chapter, or source                                                                           | Neutral row, subtle hover, selection indicator and focus boundary. Do not fill the entire collection with primary actions                            | `WorkspaceRow`, `DataSourceRow`, or the established chapter rail                                          |
 
 Role names in this guide are not new component props. Do not write
 `variant="primary"`, `variant="secondary"`, `variant="tertiary"`, or
@@ -61,18 +61,18 @@ The executable owners are [tokens.ts](../../packages/ui/src/tokens.ts),
 [theme.ts](../../packages/ui/src/theme.ts), and the shared components in
 [`@earth-stories/ui`](../../packages/ui/src/index.tsx).
 
-| Property | Standard                                                                                                                                                     |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Heights  | `sm`: 36px for dense inspector utilities; `md`: 40px default; `lg`: 44px for workspace and touch-oriented actions                                            |
-| Shape    | Shared `control` radius (8px); do not invent pill buttons for ordinary actions                                                                               |
-| Type     | Product font, shared small text style and semibold weight; sentence case                                                                                     |
-| Label    | A concrete verb and object where needed: Add layer, Save story, Remove source. Avoid Submit, OK, or icon-only ambiguity                                      |
-| Icons    | Phosphor, consistent weight, normally 16–20px; optional leading icon plus label. Chevron belongs at the trailing edge of disclosure triggers                 |
-| Spacing  | Use recipe padding and icon/label gap. Do not restyle padding per screen to simulate another variant                                                         |
-| Width    | Content-sized by default; allow readable wrapping for long labels. Reserve full width for an intentional stacked layout                                      |
-| Focus    | Shared 2px `focus.ring` outline with 2px offset; visible on every surface, including selected and danger controls                                            |
-| Motion   | Shared fast transition; no layout shift. Honor reduced motion, including suppressing hover/press transforms                                                  |
-| Hit area | Use 44px controls in touch-oriented contexts. Compact desktop controls must retain a usable target and spacing; do not make the icon glyph itself the target |
+| Property        | Standard                                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Minimum heights | `sm`: 36px for dense inspector utilities; `md`: 40px default; `lg`: 44px for workspace and touch-oriented actions                                            |
+| Shape           | Shared `control` radius (8px); do not invent pill buttons for ordinary actions                                                                               |
+| Type            | Product font, shared small text style and semibold weight; sentence case                                                                                     |
+| Label           | A concrete verb and object where needed: Add layer, Save story, Remove source. Avoid Submit, OK, or icon-only ambiguity                                      |
+| Icons           | Phosphor, consistent weight, normally 16–20px; optional leading icon plus label. Chevron belongs at the trailing edge of disclosure triggers                 |
+| Spacing         | Use recipe padding and icon/label gap. Do not restyle padding per screen to simulate another variant                                                         |
+| Width           | Content-sized by default; allow readable wrapping for long labels. Reserve full width for an intentional stacked layout                                      |
+| Focus           | Shared 2px `focus.ring` outline with 2px offset; visible on every surface, including selected and danger controls                                            |
+| Motion          | Shared fast transition; no layout shift. Honor reduced motion, including suppressing hover/press transforms                                                  |
+| Hit area        | Use 44px controls in touch-oriented contexts. Compact desktop controls must retain a usable target and spacing; do not make the icon glyph itself the target |
 
 The previous foundations guide said 32px compact controls; the implemented button
 recipe uses 36px. This guide adopts 36px for buttons; the general
@@ -164,8 +164,9 @@ secondary. Always make the context explicit in review.
 1. Inventory the touched controls: semantic element, purpose, emphasis, current
    component, and required states. Identify the one primary action, or state why
    the area needs none.
-2. Reuse the shared component and explicit variant. The current `ActionButton`
-   default is solid; omitting `variant` can accidentally make every action primary.
+2. Reuse the shared component and explicit variant. The `ActionButton` fallback is neutral `surface`; explicit variants still
+   make intent reviewable. `IconButton` defaults to `ghost`. Both default to
+   `type="button"` so a utility cannot accidentally submit its enclosing form.
 3. Refine reusable appearance in `theme.ts`, tokens, or the owning shared
    component. Application CSS may own placement, width, and grouping, but must not
    override shared button colors, borders, shadows, focus, or typography through
@@ -173,8 +174,7 @@ secondary. Always make the context explicit in review.
 4. When migrating a raw button, remove or narrow the old CSS rule so it no longer
    restyles the shared component. Keep native buttons for specific feature
    interactions only when their complete styling/keyboard contract is documented.
-5. If an existing contract cannot express the need (for example, a reusable quiet
-   danger action or button-shaped link), add it centrally with stories before
+5. If an existing contract cannot express the need (for example, a button-shaped link), add it centrally with stories before
    spreading local overrides. Do not introduce undocumented props or an unrelated
    button library.
 6. Update the guide and executable examples together when changing a rule. Use
@@ -186,18 +186,24 @@ secondary. Always make the context explicit in review.
    relevant, 390px and desktop layouts, keyboard navigation, and reduced motion.
    Use the repository's normal UI checks and relevant tests/builds; report limits.
 
-### Known adoption gaps
+### Adoption and exceptions
 
-- Shared solid/surface/ghost variants exist, but many native buttons and local
-  selectors in `apps/editor/src/editor.css` still define independent treatments.
-- `ActionButton` is currently a thin Chakra wrapper. Explicit intent is a coding
-  rule, not a new runtime-enforced prop or a lint guarantee.
-- `ConfirmDialog` implements the final danger action; quiet destructive controls
-  and button-shaped links do not yet have dedicated shared variants/components.
-- Existing stories demonstrate core variants, but the complete matrix above is
-  an acceptance checklist for subsequent component refinements, not already
-  complete visual regression coverage.
+- Editor actions use explicit shared variants; danger is an independent `tone`.
+  `ActionButton` and `IconButton` own neutral defaults and safe button semantics.
+- Menu entries, workspace/chapter rows, tabs, and the brand destination retain
+  native controls with documented neutral treatments. Their layout and keyboard
+  behavior are not ordinary action-button variants. See the complete inventory.
+- Reader controls remain viewer-owned. Playback, date/speed choices, and motion
+  switches use reader surfaces and explicit selection indicators; image and chart
+  targets preserve their authored visual content.
+- Native selects, file pickers, checkboxes, ranges, video controls, MapLibre
+  controls, and the development-only recording plugin retain their respective
+  platform/library contracts. Do not force them into action buttons.
+- Button-shaped navigation has no dedicated shared component yet. Use a real
+  link and add a shared contract when needed; do not simulate it with a button.
+- `ActionStates` in Storybook demonstrates emphasis, danger, selection, disabled,
+  loading, icon, and long-label states. Keyboard, hover, narrow-layout, and reduced
+  motion verification also belongs in the composed browser experience.
 
-Migrate a coherent surface at a time, beginning with the reported inconsistent
-buttons. Do not bulk-replace controls without checking their form behavior,
-keyboard semantics, local CSS cascade, and reader/product ownership.
+Refine a coherent surface at a time. Check form behavior, keyboard semantics,
+local CSS cascade, and reader/product ownership when changing assignments.

@@ -1,3 +1,4 @@
+import { ActionButton } from "@earth-stories/ui";
 import {
   CaretDown,
   ChartLine,
@@ -54,7 +55,9 @@ export function ChapterAddMenu({
   ];
   return (
     <>
-      <button
+      <ActionButton
+        size="sm"
+        variant="surface"
         className="chapter-add__trigger"
         ref={triggerRef}
         type="button"
@@ -69,7 +72,7 @@ export function ChapterAddMenu({
         }}
       >
         <Plus size={16} /> Add chapter <CaretDown size={14} />
-      </button>
+      </ActionButton>
       {open ? (
         <div
           ref={menuRef}

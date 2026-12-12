@@ -1,13 +1,11 @@
 import type { PropsWithChildren, ReactNode } from "react";
 import {
   Box,
-  Button,
   ChakraProvider,
   Field,
   Heading,
   Text,
   type BoxProps,
-  type ButtonProps,
 } from "@chakra-ui/react";
 import { system } from "./theme.js";
 
@@ -50,9 +48,7 @@ export function EarthStoriesProvider({ children }: PropsWithChildren) {
   return <ChakraProvider value={system}>{children}</ChakraProvider>;
 }
 
-export function ActionButton(props: ButtonProps) {
-  return <Button {...props} />;
-}
+export { ActionButton, type ActionButtonProps } from "./ActionButton.js";
 
 export function SectionHeader({
   eyebrow,

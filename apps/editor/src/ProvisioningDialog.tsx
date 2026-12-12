@@ -1,3 +1,4 @@
+import { ActionButton } from "@earth-stories/ui";
 import type { ConversionJobEvent } from "@earth-stories/story-schema";
 
 type Disclosure = Extract<
@@ -38,12 +39,17 @@ export function ProvisioningDialog(props: {
             .join(", ")}
         </dd>
       </dl>
-      <button type="button" onClick={props.onCancel}>
+      <ActionButton variant="ghost" type="button" onClick={props.onCancel}>
         Cancel preparation
-      </button>
-      <button type="button" onClick={props.onAcknowledge} autoFocus>
+      </ActionButton>
+      <ActionButton
+        variant="solid"
+        type="button"
+        onClick={props.onAcknowledge}
+        autoFocus
+      >
         Install tools and continue
-      </button>
+      </ActionButton>
     </>
   );
 }
