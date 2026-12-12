@@ -230,5 +230,12 @@
     "value": "#ffd18c",
     "context": "stroke=\"#ffd18c\"",
     "reason": "Story Studio's isolated illustrative fjord and source-line legend, not editor interface chrome."
+  },
+  {
+    "file": "apps/editor/src/MapLayerStyleEditor.test.tsx",
+    "value": "#123456",
+    "context": "strokeColor: \"#123456\"",
+    "domain": "authored-data",
+    "reason": "Regression fixture verifies existing authored stroke overrides survive unrelated layer edits after stroke controls are removed."
   }
 ]

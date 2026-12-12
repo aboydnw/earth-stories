@@ -113,3 +113,19 @@ describe("ChapterCanvas", () => {
     expect(screen.queryByText("Using automatic fit")).toBeNull();
   });
 });
+
+it("offers a neutral first-layer action instead of compiler details for a new map", () => {
+  render(
+    <ChapterCanvas
+      selectedChapter={null}
+      focusedManifest={null}
+      focusedError="missing internal id"
+      awaitingLayer
+      onAddLayer={() => undefined}
+      savedCamera={null}
+      onCameraCommit={() => undefined}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Add a layer" })).toBeTruthy();
+  expect(screen.queryByText("missing internal id")).toBeNull();
+});

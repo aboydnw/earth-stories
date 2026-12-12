@@ -130,3 +130,89 @@ it.each(["map", "flyover"] as const)(
       ).toBe(true);
   },
 );
+
+it("preserves authored stroke while editing a local legend title", () => {
+  const onChange = vi.fn();
+  render(
+    <EarthStoriesProvider>
+      <MapLayerStyleEditor
+        chapter={{
+          ...chapter,
+          layerOverrides: {
+            data: { presentation: { strokeColor: "#123456" } },
+          },
+        }}
+        sources={sources}
+        sourceUsage={{}}
+        onChange={onChange}
+        onEditSource={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  expect(screen.queryByLabelText(/stroke/i)).toBeNull();
+  fireEvent.change(screen.getByLabelText("Places legend title"), {
+    target: { value: "Three counties" },
+  });
+  expect(onChange.mock.lastCall?.[0].layerOverrides.data.presentation).toEqual({
+    strokeColor: "#123456",
+    legendTitle: "Three counties",
+  });
+});
+
+it("lets authors remove an unavailable overlay without losing other layers", async () => {
+  const onChange = vi.fn();
+  render(
+    <EarthStoriesProvider>
+      <MapLayerStyleEditor
+        chapter={{
+          ...chapter,
+          overlaySourceIds: ["gone"],
+          layerOverrides: { gone: { visible: false } },
+        }}
+        sources={sources}
+        sourceUsage={{}}
+        onChange={onChange}
+        onEditSource={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Remove unavailable layer" }),
+  );
+  expect(onChange.mock.lastCall?.[0]).toMatchObject({
+    sourceId: "data",
+    overlaySourceIds: [],
+    layerOverrides: {},
+  });
+});
+
+it("preserves the basemap-only flyover option", async () => {
+  const onChange = vi.fn();
+  render(
+    <EarthStoriesProvider>
+      <MapLayerStyleEditor
+        chapter={{
+          id: "flight",
+          type: "flyover",
+          title: "Flight",
+          narrative: "",
+          sourceId: "data",
+          keyframes: [],
+          scrollLength: 200,
+          overlaySourceIds: ["overlay"],
+        }}
+        sources={sources}
+        sourceUsage={{}}
+        onChange={onChange}
+        onEditSource={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Use basemap only" }),
+  );
+  expect(onChange.mock.lastCall?.[0]).toMatchObject({
+    sourceId: null,
+    overlaySourceIds: ["overlay"],
+  });
+});

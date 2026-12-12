@@ -5,7 +5,16 @@ import {
   WorkflowGuide,
   type WorkflowStage,
 } from "@earth-stories/ui";
-import type { GuidanceAction } from "./editorReadiness";
+import type { ReadinessArea } from "@earth-stories/publisher/readiness";
+interface GuidanceAction {
+  id: string;
+  label: string;
+  message: string;
+  destination: "save" | ReadinessArea;
+  tone: "neutral" | "warning" | "danger";
+  chapterId?: string;
+  resourceId?: string;
+}
 
 export function WorkflowStatusMenu({
   stages,

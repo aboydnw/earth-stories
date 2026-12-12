@@ -12,15 +12,14 @@ export function ProvisioningDialog(props: {
 }) {
   const { disclosure } = props;
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="tool-disclosure-title"
-    >
-      <h2 id="tool-disclosure-title">Install {disclosure.capabilityName}?</h2>
+    <>
       <p>
         Earth Stories will download pinned tools when you continue. They are not
         available offline until this installation finishes.
+      </p>
+      <p>
+        Closing this panel leaves preparation awaiting your approval. Reopen
+        Story data to review it later.
       </p>
       <dl>
         <dt>Estimated apparent installed size</dt>
@@ -40,11 +39,11 @@ export function ProvisioningDialog(props: {
         </dd>
       </dl>
       <button type="button" onClick={props.onCancel}>
-        Cancel
+        Cancel preparation
       </button>
       <button type="button" onClick={props.onAcknowledge} autoFocus>
         Install tools and continue
       </button>
-    </div>
+    </>
   );
 }

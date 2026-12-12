@@ -52,7 +52,6 @@ describe("ChapterRail", () => {
             ],
           },
         }}
-        onWorkspace={() => undefined}
         onStory={() => undefined}
         onStoryData={() => undefined}
         onSelectChapter={onSelectChapter}
@@ -93,8 +92,9 @@ describe("ChapterRail", () => {
         chapters={chapters}
         activeChapterId="intro"
         mode="chapter"
-        readiness={{}}
-        onWorkspace={() => undefined}
+        readiness={{
+          map: { tone: "pending", label: "Add a layer before publishing" },
+        }}
         onStory={() => undefined}
         onStoryData={() => undefined}
         onSelectChapter={() => undefined}
@@ -106,6 +106,14 @@ describe("ChapterRail", () => {
       />,
     );
 
+    const pending = screen.getByRole("button", {
+      name: /changing shoreline.*map$/i,
+    });
+    expect(pending.querySelector("[data-tone=pending]")).toBeTruthy();
+    expect(
+      document.getElementById(pending.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe("Add a layer before publishing");
     expect(
       (
         screen.getByRole("button", {

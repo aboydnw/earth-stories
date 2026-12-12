@@ -366,11 +366,13 @@ keyboard focus, and tap, with a visible active-bar outline.
 
 ### Chapter data selection after recorded feedback
 
-Map and guided-tour chapters appear immediately, including a visible missing-data
-state until their source is chosen. Primary-source changes and overlay additions
-use the same inspector data panel: upload, public connection, and a searchable
-library below. The panel states the destination chapter and whether it is adding
-an overlay. Async imports and conversions retain that destination; they must not
+Map and guided-tour chapters appear immediately and remain selected. A new map
+shows a neutral **Add a layer** state and a pending rail marker until its first
+source is chosen; genuine
+missing sources remain errors and publication checks remain authoritative.
+Primary-source changes and overlay additions use the same focus-managed modal:
+upload, public connection, and one searchable library below. The modal identifies
+whether it is choosing data or adding a layer. Escape returns focus to its trigger. Async imports and conversions retain that destination; they must not
 create an unexpected chapter or follow a later selection.
 
 The library combines this story's usable sources, shared workspace data, and
@@ -379,6 +381,20 @@ already have a usable source; the same file is not shown twice. Lists have bound
 scrolling, full readable file names, and search. Deleting a chapter retains data
 for reuse. This does not relocate existing project-local files into shared storage.
 
+Layer cards are grouped under **Data**, in visual top-to-bottom order. Keep
+visibility and order arrows on the compact card; disclose opacity, color, legend
+title, reset, and shared defaults under **Layer settings**. Stroke controls are
+not offered, but existing authored stroke values remain intact. Source defaults
+remain distinct from chapter-local overrides. Tool-install confirmation temporarily replaces
+the chooser contents without losing its destination. Its title names the
+capability. Escape and Close dismiss approval without cancelling the job;
+**Review tool installation** in Story data reopens it. **Cancel preparation** is
+the explicit cancellation action, and failures still allow leaving the dialog.
+
+Story settings belong with the story title in the rail. Avoid repeating chapter
+headings above the canvas or inspector, and keep genuine errors with their
+context instead of a persistent global readiness banner.
+
 The focused map canvas keeps title and narrative above the map, matching ordinary
 reader order. The inspector surface extends through its scroll content. Map
 projection offers Mercator and Globe; globe is disabled for incompatible renderers
@@ -386,3 +402,11 @@ and explicitly resets to Mercator when turned off. Keep 3D buildings with guidan
 about zoom and pitch. New terrain is no longer offered in the ordinary map inspector. Previously
 authored terrain remains in the schema and shared renderer, with a conditional
 Terrain checkbox so authors can switch it off.
+
+The authored stroke preservation test uses an explicit fixture color, recorded in
+`scripts/ui-color-exceptions.json`; it is test data, not a product palette token.
+
+`PanelShell` uses the generated `--es-bg-raised` product token for its portalled
+surface: the Chakra `bg.raised` alias resolved transparent in browser verification.
+This preserves the executable token source, rather than adding a new palette.
+The browser proof checks that the dialog is opaque.

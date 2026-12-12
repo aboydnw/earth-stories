@@ -254,10 +254,8 @@ export const MapChapterInspector: Story = {
     <div style={{ width: 420, minHeight: 900, background: "var(--es-bg)" }}>
       <ChapterInspector
         chapter={editorChapters[1]!}
-        chapterIndex={1}
         sources={[mapSource]}
         sourceUsage={{ floodplain: 2 }}
-        readiness={{ tone: "warning", label: "Add reader text" }}
         currentCamera={
           editorChapters[1] && "camera" in editorChapters[1]
             ? editorChapters[1].camera
@@ -287,7 +285,6 @@ export const ResponsiveChapterShell: Story = {
               intro: { tone: "ready", label: "Ready" },
               extent: { tone: "warning", label: "Add reader text" },
             }}
-            onWorkspace={() => undefined}
             onStory={() => undefined}
             onStoryData={() => undefined}
             onSelectChapter={() => undefined}
@@ -306,10 +303,8 @@ export const ResponsiveChapterShell: Story = {
         inspector={
           <ChapterInspector
             chapter={editorChapters[1]!}
-            chapterIndex={1}
             sources={[mapSource]}
             sourceUsage={{ floodplain: 2 }}
-            readiness={{ tone: "ready", label: "Ready" }}
             currentCamera={null}
             onUpdateChapter={() => undefined}
             onEditSource={() => undefined}

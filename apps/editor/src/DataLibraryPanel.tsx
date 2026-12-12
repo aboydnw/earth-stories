@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ProjectSource, StoryProject } from "@earth-stories/story-schema";
-import { ActionButton } from "@earth-stories/ui";
+import { ActionButton, FormField, TextInput } from "@earth-stories/ui";
 import { Trash } from "@phosphor-icons/react";
 import type { ExampleConnection } from "./api";
 import {
@@ -76,17 +76,19 @@ export function DataLibraryPanel({
         </div>
         <div className="project-data-item__actions">
           {!shared && (
-            <ActionButton onClick={() => onEdit(source.id)}>
+            <ActionButton variant="ghost" onClick={() => onEdit(source.id)}>
               Edit details
             </ActionButton>
           )}
           <ActionButton
+            variant="surface"
             onClick={() => (shared ? onSelectShared : onSelect)(source)}
           >
             {action}
           </ActionButton>
           {!shared && (
             <ActionButton
+              variant="ghost"
               onClick={() => onRemove(source)}
               disabled={count > 0}
               aria-label={`Remove ${source.label} from the project data library`}
@@ -101,23 +103,20 @@ export function DataLibraryPanel({
   return (
     <section>
       <h3>Data library</h3>
-      <label>
-        Search data
-        <input
+      <FormField label="Search data">
+        <TextInput
           type="search"
           value={search}
           onChange={(event) => onSearch(event.target.value)}
           placeholder="Find uploaded data or examples"
         />
-      </label>
+      </FormField>
       <p>Choose from story data, shared workspace data, and public examples.</p>
       {children}
       <div className="project-data-list">
         {project.sources.filter(accepts).map((source) => row(source, false))}
-      </div>
-      {loading && <p role="status">Loading shared data…</p>}
-      {error && <p role="status">{error}</p>}
-      <div className="project-data-list">
+        {loading && <p role="status">Loading shared data…</p>}
+        {error && <p role="status">{error}</p>}
         {workspaceSources
           .filter(
             (source) =>
@@ -125,11 +124,8 @@ export function DataLibraryPanel({
               accepts(source),
           )
           .map((source) => row(source, true))}
-      </div>
-      {connections.length > 0 && (
-        <div>
-          <h4>Example connections</h4>
-          <div className="example-data-list">
+        {connections.length > 0 && (
+          <>
             {connections
               .filter(
                 (example) =>
@@ -143,19 +139,24 @@ export function DataLibraryPanel({
                       ["map", "scrolly", "flyover"].includes(chapter.type))),
               )
               .map((example) => (
-                <button
-                  key={example.id}
-                  type="button"
-                  onClick={() => onSelectExample(example)}
-                >
-                  <span>{example.kind}</span>
-                  <strong>{example.title}</strong>
-                  <small>{example.description}</small>
-                </button>
+                <article className="project-data-item" key={example.id}>
+                  <div>
+                    <span>{example.kind}</span>
+                    <strong>{example.title}</strong>
+                    <small>{example.description}</small>
+                  </div>
+                  <ActionButton
+                    variant="surface"
+                    aria-label={`${action}: ${example.title}`}
+                    onClick={() => onSelectExample(example)}
+                  >
+                    {action}
+                  </ActionButton>
+                </article>
               ))}
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </section>
   );
 }

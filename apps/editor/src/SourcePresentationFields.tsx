@@ -80,13 +80,7 @@ export function SourcePresentationFields({
               onChange={(event) => update({ color: event.target.value })}
             />
           </FormField>
-          <FormField label="Stroke color">
-            <TextInput
-              type="color"
-              value={value.strokeColor}
-              onChange={(event) => update({ strokeColor: event.target.value })}
-            />
-          </FormField>
+
           <FormField label="Point radius">
             <NumberInput
               min={1}

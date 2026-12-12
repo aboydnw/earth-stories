@@ -1,0 +1,21 @@
+{
+  "newMapImmediate": true,
+  "dataModalOpaqueAndNarrow": true,
+  "escapeRestoresFocus": true,
+  "legendTitleInEditor": {
+    "text": "Three counties",
+    "width": 86.484375,
+    "height": 19.1875,
+    "display": "block",
+    "visibility": "visible"
+  },
+  "legendTitleInPublication": "Three counties",
+  "overlayRetainsChapter": true,
+  "deduplicatedLibrary": true,
+  "unsavedExampleLoaded": true,
+  "narrativeBeforeMap": {
+    "text": 105,
+    "map": 270.59375
+  },
+  "exceptions": []
+}

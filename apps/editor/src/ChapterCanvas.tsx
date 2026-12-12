@@ -24,7 +24,11 @@ export function ChapterCanvas({
   commitInitialFit = false,
   snapshotMode = false,
   registerCameraFlush,
+  awaitingLayer = false,
+  onAddLayer,
 }: {
+  awaitingLayer?: boolean;
+  onAddLayer?: () => void;
   selectedChapter: ProjectChapter | null;
   focusedManifest: PublicationManifest | null;
   focusedError?: string | null;
@@ -69,12 +73,15 @@ export function ChapterCanvas({
 
   return (
     <section className="chapter-canvas" aria-label="Chapter canvas">
-      <header className="chapter-canvas__header">
-        <span>{selectedChapter?.title || "No chapter selected"}</span>
-      </header>
-
       <div className="chapter-canvas__viewport">
-        {focusedManifest && selectedChapter ? (
+        {awaitingLayer ? (
+          <div className="chapter-canvas__state" role="status">
+            <p>Add a layer to start your map.</p>
+            <button type="button" onClick={onAddLayer}>
+              Add a layer
+            </button>
+          </div>
+        ) : focusedManifest && selectedChapter ? (
           <FocusedChapterViewer
             snapshotMode={snapshotMode}
             key={selectedChapter.id}
@@ -105,7 +112,7 @@ export function ChapterCanvas({
         )}
       </div>
 
-      {mapBound ? (
+      {mapBound && !awaitingLayer ? (
         <div
           className="chapter-canvas__map-tools"
           aria-label="Map view actions"

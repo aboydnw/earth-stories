@@ -7,12 +7,9 @@ import {
   CheckboxField,
   CollapsibleSection,
   FormField,
-  InspectorSection,
   NumberInput,
   SelectInput,
 } from "@earth-stories/ui";
-import { ChapterDataSelector } from "../ChapterDataSelector";
-import { OverlayListEditor } from "../OverlayListEditor";
 import { ChapterContentSection } from "./ChapterContentSection";
 
 type MapChapter = Extract<ProjectChapter, { type: "map" | "scrolly" }>;
@@ -20,21 +17,12 @@ type MapChapter = Extract<ProjectChapter, { type: "map" | "scrolly" }>;
 export function MapChapterEditor({
   chapter,
   sources,
-  sourceUsage,
   onChange,
-  onEditSource,
-  onAddData,
 }: {
   chapter: MapChapter;
   sources: ProjectSource[];
-  sourceUsage: Record<string, number>;
   onChange: (next: MapChapter) => void;
-  onEditSource: (sourceId: string) => void;
-  onAddData: (mode?: "primary" | "overlay") => void;
 }) {
-  const compatible = sources.filter(
-    (source) => source.kind !== "image" && source.kind !== "csv",
-  );
   const source = sources.find(({ id }) => id === chapter.sourceId);
   const overlays = chapter.overlaySourceIds ?? [];
   const updateCamera = (partial: Partial<MapChapter["camera"]>) =>
@@ -45,18 +33,7 @@ export function MapChapterEditor({
         chapter={chapter}
         onChange={(next) => onChange(next as MapChapter)}
       />
-      <InspectorSection
-        title="Data"
-        description="The primary source shown in this chapter."
-      >
-        <ChapterDataSelector
-          sourceId={chapter.sourceId}
-          sources={compatible}
-          usageCount={sourceUsage[chapter.sourceId] ?? 0}
-          onEditSource={onEditSource}
-          onAddData={onAddData}
-        />
-      </InspectorSection>
+
       <CollapsibleSection
         title="Reader behavior"
         summary={
@@ -119,21 +96,7 @@ export function MapChapterEditor({
           ) : null}
         </div>
       </CollapsibleSection>
-      <CollapsibleSection
-        title="Layers"
-        summary={`${overlays.length} overlay${overlays.length === 1 ? "" : "s"}`}
-      >
-        <OverlayListEditor
-          primarySourceId={chapter.sourceId}
-          overlaySourceIds={overlays}
-          sources={compatible}
-          onChange={(overlaySourceIds) =>
-            onChange({ ...chapter, overlaySourceIds })
-          }
-          onEditSource={onEditSource}
-          onAddData={onAddData}
-        />
-      </CollapsibleSection>
+
       <CollapsibleSection
         title="Map projection"
         summary={chapter.camera.globe ? "Globe" : "Mercator"}

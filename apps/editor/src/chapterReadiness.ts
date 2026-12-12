@@ -1,3 +1,4 @@
+import { awaitsFirstMapLayer } from "./chapterDataTarget";
 import {
   referencedSourceIds,
   type ReadinessFinding,
@@ -6,7 +7,7 @@ import type { ProjectChapter, StoryProject } from "@earth-stories/story-schema";
 import { rankReadinessFindings } from "./readinessPriority";
 
 export interface ChapterReadinessState {
-  tone: "ready" | "warning" | "error";
+  tone: "ready" | "pending" | "warning" | "error";
   label: string;
   findings: ReadinessFinding[];
 }
@@ -28,6 +29,27 @@ export function deriveChapterReadiness(
               )),
         ),
       );
+      if (awaitsFirstMapLayer(chapter, project.sources)) {
+        const placeholderId = "sourceId" in chapter ? chapter.sourceId : null;
+        const actionable = relevant.filter(
+          (finding) =>
+            !(
+              finding.area === "data" &&
+              finding.chapterId === chapter.id &&
+              finding.resourceId === placeholderId
+            ),
+        );
+        if (!actionable.some((finding) => finding.severity === "error"))
+          return [
+            chapter.id,
+            {
+              tone: "pending",
+              label: "Add a layer before publishing",
+              findings: actionable,
+            },
+          ];
+        relevant.splice(0, relevant.length, ...actionable);
+      }
       const primary = relevant[0];
       return [
         chapter.id,

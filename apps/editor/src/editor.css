@@ -3271,12 +3271,10 @@ nav {
   flex-wrap: wrap;
   gap: 7px;
 }
-.chapter-source-picker,
 .overlay-picker {
   display: grid;
   gap: 8px;
 }
-.chapter-source-picker > button,
 .overlay-picker > button {
   min-height: 48px;
   padding: 10px 12px;
@@ -3675,4 +3673,74 @@ nav {
   height: auto;
   min-height: 36px;
   white-space: normal;
+}
+
+/* Chapter editing: one padded inspector, one compact layer list. */
+.chapter-inspector {
+  padding: 20px;
+  display: grid;
+  gap: 24px;
+}
+.chapter-inspector .chapter-type-editor {
+  padding: 0;
+}
+.chapter-inspector > .es-inspector-section {
+  min-width: 0;
+}
+.chapter-canvas {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.project-label .rail-mode {
+  margin: 12px 0 0;
+  width: 100%;
+}
+.map-layer-style {
+  position: relative;
+  min-width: 0;
+  padding: 12px;
+}
+.map-layer-style__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.map-layer-style__row > * {
+  min-width: 0;
+}
+.map-layer-style__actions {
+  display: flex;
+  gap: 4px;
+}
+.map-layer-style__actions button {
+  width: auto;
+}
+.map-layer-style__settings > summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+  color: var(--es-fg-muted);
+  padding-block: 8px;
+}
+.map-layer-style__settings > summary:focus-visible {
+  outline: 2px solid var(--es-action);
+  outline-offset: 2px;
+}
+.data-panel {
+  min-width: 0;
+}
+.data-panel .project-data-list {
+  max-height: 360px;
+}
+.data-panel .project-data-item {
+  flex-wrap: wrap;
+}
+.data-panel .project-data-item > div {
+  min-width: 0;
+}
+
+.chapter-item__readiness[data-tone="pending"] {
+  color: var(--es-fg-muted);
 }

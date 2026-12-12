@@ -1,4 +1,4 @@
-import { MapChapterEditor } from "./chapter-editors/MapChapterEditor";
+import { ChapterInspector } from "./ChapterInspector";
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
@@ -85,15 +85,18 @@ export const TourStops: StoryObj<typeof meta> = {
 };
 
 function MapDataControls({ missing = false }: { missing?: boolean }) {
-  const [value, setValue] = useState(chapter);
+  const [value, setValue] = useState(
+    missing ? { ...chapter, sourceId: "missing-map" } : chapter,
+  );
   const [destination, setDestination] = useState<string | null>(null);
   return (
     <div className="author-panel" style={{ width: 360, display: "block" }}>
-      <MapChapterEditor
+      <ChapterInspector
+        currentCamera={null}
         chapter={value}
         sources={missing ? [] : [source]}
         sourceUsage={{ places: 2 }}
-        onChange={(next) => setValue(next as typeof chapter)}
+        onUpdateChapter={(next) => setValue(next as typeof chapter)}
         onEditSource={() => setDestination("Shared source settings")}
         onAddData={(mode) =>
           setDestination(

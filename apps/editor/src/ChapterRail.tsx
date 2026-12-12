@@ -2,11 +2,10 @@ import type { ReactNode, Ref } from "react";
 import {
   ArrowDown,
   ArrowUp,
-  CheckCircle,
+  CircleDashed,
   Copy,
   Database,
   GearSix,
-  House,
   Trash,
   WarningCircle,
 } from "@phosphor-icons/react";
@@ -15,7 +14,7 @@ import type { EditorRegion } from "./EditorViewTabs";
 
 export type ChapterRailMode = "chapter" | "story" | "data";
 export interface ChapterRailReadiness {
-  tone: "ready" | "warning" | "error";
+  tone: "ready" | "pending" | "warning" | "error";
   label: string;
   findings?: Array<{ message: string }>;
 }
@@ -26,7 +25,6 @@ export function ChapterRail({
   activeChapterId,
   mode,
   readiness,
-  onWorkspace,
   onStory,
   onStoryData,
   onSelectChapter,
@@ -42,7 +40,6 @@ export function ChapterRail({
   activeChapterId: string;
   mode: ChapterRailMode;
   readiness: Record<string, ChapterRailReadiness | undefined>;
-  onWorkspace: () => void;
   onStory: () => void;
   onStoryData: () => void;
   onSelectChapter: (chapterId: string) => void;
@@ -56,36 +53,32 @@ export function ChapterRail({
   return (
     <aside className="editor-rail">
       <div className="project-label">
-        <button type="button" onClick={onWorkspace}>
-          <House size={15} /> Workspace
-        </button>
-        <span>Editing</span>
         <strong>{projectTitle || "Untitled story"}</strong>
+        <button
+          className={mode === "story" ? "rail-mode is-active" : "rail-mode"}
+          type="button"
+          onClick={onStory}
+        >
+          <GearSix size={16} />
+          <span>
+            <strong>Story settings</strong>
+            <small>Title, theme, basemap and credits</small>
+          </span>
+        </button>
       </div>
-      <button
-        className={mode === "story" ? "rail-mode is-active" : "rail-mode"}
-        type="button"
-        onClick={onStory}
-      >
-        <GearSix size={16} />
-        <span>
-          <strong>Story settings</strong>
-          <small>Title, theme, basemap and credits</small>
-        </span>
-      </button>
       <nav aria-label="Story chapters">
         <div className="rail-section-heading">
           <p>Chapters</p>
-          <span>{chapters.length}</span>
         </div>
         {chapters.map((chapter, index) => {
-          const active = chapter.id === activeChapterId && mode === "chapter";
-          const status =
-            readiness[chapter.id]?.tone === "error"
-              ? readiness[chapter.id]
-              : undefined;
+          const active = chapter.id === activeChapterId && mode !== "story";
+          const status = ["error", "pending"].includes(
+            readiness[chapter.id]?.tone ?? "",
+          )
+            ? readiness[chapter.id]
+            : undefined;
           const StatusIcon =
-            status?.tone === "ready" ? CheckCircle : WarningCircle;
+            status?.tone === "pending" ? CircleDashed : WarningCircle;
           const readinessText = status
             ? [
                 status.label,

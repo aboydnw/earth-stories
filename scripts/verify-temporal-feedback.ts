@@ -211,6 +211,7 @@ try {
     throw new Error(`Timed out: ${expression}`);
   };
   const shot = async (name: string) => {
+    await delay(450);
     const r = await cdp!.send("Page.captureScreenshot", { format: "png" });
     await writeFile(
       join(
@@ -235,7 +236,7 @@ try {
     const click = async (text: string, exact = true) => {
       const expression = `Array.from(document.querySelectorAll('button')).find(b => ${exact ? "b.textContent.trim() ===" : "b.textContent.trim().includes("} ${JSON.stringify(text)}${exact ? "" : ")"})`;
       await until(`!!(${expression})`);
-      await evaluate(`(${expression}).click()`);
+      await evaluate(`(${expression}).focus(); (${expression}).click()`);
       await delay(150);
     };
     const save = async () => {
@@ -266,16 +267,90 @@ try {
         selector: ".file-import input[type=file]",
       });
       await cdp!.send("DOM.setFileInputFiles", { nodeId, files: [path] });
-      await until('!!document.querySelector(".chapter-inspector")');
+      await until(
+        '!document.querySelector("[role=dialog]") && !!document.querySelector(".chapter-inspector")',
+      );
     };
     await click("Add chapter");
     await click("Map", false);
-    await until('!!document.querySelector(".chapter-creation-intent")');
+    await until(
+      'document.querySelector(".chapter-canvas__state")?.textContent.includes("Add a layer")',
+    );
+    assert.equal(
+      await evaluate('!!document.querySelector(".editor-blocking-guidance")'),
+      false,
+    );
+    assert.equal(
+      await evaluate(
+        'document.querySelector(".chapter-item.is-active .chapter-link strong")?.textContent',
+      ),
+      "Map",
+    );
+    assert.equal(
+      await evaluate(
+        '!!document.querySelector(".chapter-canvas__header, .chapter-inspector__heading")',
+      ),
+      false,
+    );
     let saved = await save();
     const map = saved.chapters.find((c) => c.type === "map")!;
     assert(map, "New map did not appear before choosing data");
     const chapterCount = saved.chapters.length;
+    assert.equal(
+      await evaluate(
+        '!!document.querySelector(".chapter-item.is-active [data-tone=pending]")',
+      ),
+      true,
+    );
     await shot("new-map-data");
+    await click("Add layer");
+    await until('!!document.querySelector("[role=dialog]")');
+    await shot("data-modal");
+    const modalBackground = await evaluate(
+      'getComputedStyle(document.querySelector("[role=dialog]")).backgroundColor',
+    );
+    assert.notEqual(modalBackground, "rgba(0, 0, 0, 0)");
+    await cdp!.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 760,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await cdp!.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+    });
+    await shot("data-modal-narrow");
+    assert.equal(
+      await evaluate(
+        '(()=>{const r=document.querySelector("[role=dialog]").getBoundingClientRect();return r.width <= innerWidth && r.height <= innerHeight})()',
+      ),
+      true,
+    );
+    await cdp!.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await cdp!.send("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      key: "Escape",
+      code: "Escape",
+      windowsVirtualKeyCode: 27,
+    });
+    await cdp!.send("Input.dispatchKeyEvent", {
+      type: "keyUp",
+      key: "Escape",
+      code: "Escape",
+      windowsVirtualKeyCode: 27,
+    });
+    await until('!document.querySelector("[role=dialog]")');
+    assert.equal(
+      await evaluate("document.activeElement?.textContent.trim()"),
+      "Add layer",
+    );
+    await click("Add layer");
+    await until('!!document.querySelector("[role=dialog]")');
     await upload("feedback-primary.geojson", [-81.69, 41.5]);
     await until(
       'document.querySelector(".story-map")?.dataset.mapReady === "true"',
@@ -290,11 +365,27 @@ try {
     const primary = saved.sources[0]!;
     assert.equal(saved.chapters.length, chapterCount);
     await shot("map-content-order");
-    await click("Layers", false);
-    await click("Add overlay");
+    await evaluate(
+      'document.querySelector(".map-layer-style__settings").open = true',
+    );
+    await evaluate(
+      `(()=>{const input=Array.from(document.querySelectorAll('input')).find(e=>e.getAttribute('aria-label')?.includes('legend title'));Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Three counties');input.dispatchEvent(new Event('input',{bubbles:true}));})()`,
+    );
+    await until(
+      'document.querySelector(".story-map__legend strong")?.textContent === "Three counties"',
+    );
+    const legend = await evaluate(
+      `(()=>{const el=document.querySelector('.story-map__legend strong');const r=el.getBoundingClientRect();return {text:el.textContent,width:r.width,height:r.height,display:getComputedStyle(el).display,visibility:getComputedStyle(el).visibility}})()`,
+    );
+    assert(
+      legend.width > 0 && legend.height > 0 && legend.visibility === "visible",
+      JSON.stringify(legend),
+    );
+    await shot("legend-title");
+    await click("Add layer");
     assert.equal(
       await evaluate('!!document.querySelector("[role=dialog]")'),
-      false,
+      true,
     );
     await upload("feedback-overlay.geojson", [-81.68, 41.51]);
     saved = await save();
@@ -304,7 +395,7 @@ try {
       "overlaySourceIds" in selected && selected.overlaySourceIds?.length === 1,
     );
     assert.equal(saved.chapters.length, chapterCount);
-    await click("Change");
+    await click("Add layer");
     await until('!!document.querySelector("input[type=search]")');
     const count = await evaluate(
       "Array.from(document.querySelectorAll('.project-data-item strong')).filter(e=>e.textContent==='feedback-overlay.geojson').length",
@@ -314,8 +405,12 @@ try {
       "document.querySelector('input[type=search]').scrollIntoView({block:'center'})",
     );
     await shot("searchable-library");
-    await click("States and provinces", false);
-    await until('!!document.querySelector(".chapter-inspector")');
+    await evaluate(
+      `Array.from(document.querySelectorAll('button')).find(b=>b.getAttribute('aria-label')?.includes('States and provinces')).click()`,
+    );
+    await until(
+      '!document.querySelector("[role=dialog]") && !!document.querySelector(".chapter-inspector")',
+    );
     await until(
       'document.querySelector(".story-map")?.dataset.mapReady === "true"',
       600,
@@ -347,11 +442,30 @@ try {
       ),
       false,
     );
+    // The saved local-only story includes the edited legend and uploaded overlay.
+    await buildPublication({
+      projectDirectory: join(root, "projects", story.id),
+      outputDirectory: join(root, "publication"),
+      viewerDirectory: resolve("dist/viewer"),
+    });
+    await go(`${origin}/publication/`);
+    await until(
+      'document.querySelector(".story-map__legend strong")?.textContent === "Three counties"',
+      600,
+    );
+    await evaluate(
+      'document.querySelector(".story-map__legend").scrollIntoView({block:"center"})',
+    );
+    await shot("published-legend");
     await writeFile(
       join(evidence, `authoring-${width}-results.json`),
       JSON.stringify(
         {
           newMapImmediate: true,
+          dataModalOpaqueAndNarrow: true,
+          escapeRestoresFocus: true,
+          legendTitleInEditor: legend,
+          legendTitleInPublication: "Three counties",
           overlayRetainsChapter: true,
           deduplicatedLibrary: true,
           unsavedExampleLoaded: true,
