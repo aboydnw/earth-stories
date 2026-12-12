@@ -494,7 +494,7 @@ try {
     mapEditor:
       "expand, canvas continuity, drag then immediate Save, Escape focus return and local visibility verified",
   });
-  // Real editor save through the loopback service, then saved-draft fallback.
+  // Real editor save through the loopback service, then same-tab reader preview.
   await evaluate(
     `(()=>{const b=Array.from(document.querySelectorAll('button')).find(b=>b.getAttribute('aria-label')?.includes('Story settings')||b.textContent.trim().startsWith('Story settings'));if(!b)throw Error('Missing story settings');b.click()})()`,
   );
@@ -504,10 +504,12 @@ try {
     'Array.from(document.querySelectorAll("button")).some(b=>b.textContent.trim()==="Enhance with AI")',
   );
   await evaluate(
-    `(()=>{const input=Array.from(document.querySelectorAll('input')).find(i=>i.value==='Forests, viewed closely');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'A saved manual story');input.dispatchEvent(new Event('input',{bubbles:true}));window.open=()=>null;})()`,
+    `(()=>{const input=Array.from(document.querySelectorAll('input')).find(i=>i.value==='Forests, viewed closely');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'A saved manual story');input.dispatchEvent(new Event('input',{bubbles:true}));})()`,
   );
   await click("Preview");
-  await until('!!document.querySelector(".reader-preview-link a")');
+  await until(
+    'location.pathname.endsWith("/preview") && !!document.querySelector("h1")',
+  );
   const saved = parseStoryProject(
     JSON.parse(
       await readFile(join(root, "projects/manual-article/story.json"), "utf8"),
@@ -523,7 +525,7 @@ try {
   await screenshot("saved-preview-1440");
   results.push({
     editor:
-      "Labs, edit, save, blocked-tab fallback and current preview verified",
+      "Labs, edit, save, same-tab navigation and current preview verified",
   });
   await buildPublication({
     projectDirectory: join(root, "projects/manual-article"),

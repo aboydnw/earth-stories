@@ -35,7 +35,11 @@ const sources = [
   },
 ] as unknown as ProjectSource[];
 
-function renderInspector(chapter: ProjectChapter, onUpdateChapter = vi.fn()) {
+function renderInspector(
+  chapter: ProjectChapter,
+  onUpdateChapter = vi.fn(),
+  onAddData = vi.fn(),
+) {
   render(
     <EarthStoriesProvider>
       <ChapterInspector
@@ -46,7 +50,7 @@ function renderInspector(chapter: ProjectChapter, onUpdateChapter = vi.fn()) {
         readiness={{ tone: "ready", label: "Ready" }}
         onUpdateChapter={onUpdateChapter}
         onEditSource={() => undefined}
-        onAddData={() => undefined}
+        onAddData={onAddData}
         currentCamera={null}
       />
     </EarthStoriesProvider>,
@@ -84,8 +88,9 @@ describe("ChapterInspector", () => {
     expect(screen.queryByRole("spinbutton", { name: "Longitude" })).toBeNull();
   });
 
-  it("adds an overlay from a focused picker instead of rendering every source", async () => {
+  it("opens the shared data panel with an overlay destination", async () => {
     const update = vi.fn();
+    const addData = vi.fn();
     renderInspector(
       {
         id: "map",
@@ -97,17 +102,14 @@ describe("ChapterInspector", () => {
         camera: { center: [0, 20], zoom: 1.5, bearing: 0, pitch: 0 },
       },
       update,
+      addData,
     );
     await userEvent.click(screen.getByRole("button", { name: /layers/i }));
     expect(screen.queryByText("Road network")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Add overlay" }));
-    const dialog = screen.getByRole("dialog");
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: /road network/i }),
-    );
-    expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ overlaySourceIds: ["roads"] }),
-    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(addData).toHaveBeenCalledWith("overlay");
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("reconciles a video from one URL atomically", async () => {
@@ -191,4 +193,34 @@ describe("ChapterInspector", () => {
       ).disabled,
     ).toBe(true);
   });
+});
+
+it("offers supported projections and keeps buildings with a pitch hint", async () => {
+  const update = vi.fn();
+  renderInspector(
+    {
+      id: "map",
+      type: "map",
+      title: "Map",
+      narrative: "",
+      sourceId: "coast",
+      camera: { center: [0, 0], zoom: 2, bearing: 0, pitch: 0 },
+    },
+    update,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Map projection/ }));
+  const select = await screen.findByRole("combobox", { name: "Projection" });
+  expect(
+    within(select)
+      .getAllByRole("option")
+      .map((o) => o.textContent),
+  ).toEqual(["Mercator", "Globe"]);
+  await userEvent.selectOptions(select, "globe");
+  expect(update).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      camera: expect.objectContaining({ globe: true }),
+    }),
+  );
+  expect(screen.getByRole("checkbox", { name: "3D buildings" })).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: "Terrain" })).toBeNull();
 });

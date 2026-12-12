@@ -9,11 +9,14 @@ import { ScrollytellingBlock } from "./ScrollytellingBlock.js";
 vi.mock("./MapChapter.js", () => ({
   MapChapter: ({
     chapter,
+    interactive,
   }: {
+    interactive?: boolean;
     chapter: { id: string; transition?: string; layerOverrides?: unknown };
   }) => (
     <div
       data-testid="shared-map"
+      data-interactive={String(interactive)}
       data-chapter={chapter.id}
       data-transition={chapter.transition}
       data-overrides={JSON.stringify(chapter.layerOverrides)}
@@ -240,6 +243,7 @@ it("updates stop appearance and camera props without remounting the shared scene
     />,
   );
   const original = screen.getByTestId("shared-map");
+  expect(original.dataset.interactive).toBe("true");
   act(() =>
     intersect!(
       [

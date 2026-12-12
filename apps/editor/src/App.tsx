@@ -1,3 +1,8 @@
+import {
+  assignChapterSource,
+  acceptsChapterSource,
+  type ChapterDataTarget,
+} from "./chapterDataTarget";
 import { tourStops } from "./guidedStops";
 import { GuidedStopsEditor } from "./GuidedStopsEditor";
 import { StoryPresentationEditor } from "./StoryPresentationEditor";
@@ -89,6 +94,7 @@ import {
   getExamples,
   importAsset,
   listProjects,
+  listWorkspaceData,
   openProject,
   saveProject,
   startConversion,
@@ -189,6 +195,8 @@ export function App() {
     parseRoute(window.location.pathname),
   );
   const [activeChapter, setActiveChapter] = useState("");
+  const activeChapterRef = useRef(activeChapter);
+  activeChapterRef.current = activeChapter;
   const [artworkSelection, setArtworkSelection] =
     useState<ArtworkSelection | null>(null);
   const [artworkError, setArtworkError] = useState<string | null>(null);
@@ -225,6 +233,39 @@ export function App() {
   const [inspectorMode, setInspectorMode] = useState<InspectorMode>("chapter");
   const [editorRegion, setEditorRegion] = useState<EditorRegion>("edit");
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
+  const [dataTarget, setDataTarget] = useState<ChapterDataTarget | null>(null);
+  const [dataSearch, setDataSearch] = useState("");
+  const [workspaceSources, setWorkspaceSources] = useState<ProjectSource[]>([]);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+  useEffect(() => {
+    if (inspectorMode !== "data") return;
+    let active = true;
+    setLibraryLoading(true);
+    setLibraryError(null);
+    listWorkspaceData()
+      .then((result) => {
+        if (!active) return;
+        setWorkspaceSources(result.sources);
+        if (result.invalidEntries.length)
+          setLibraryError(
+            `${result.invalidEntries.length} library entries could not be opened.`,
+          );
+      })
+      .catch(() => {
+        if (active)
+          setLibraryError(
+            "Shared data could not be loaded. Story data and examples remain available.",
+          );
+      })
+      .finally(() => {
+        if (active) setLibraryLoading(false);
+      });
+    document.getElementById("editor-region-edit")?.scrollTo?.({ top: 0 });
+    return () => {
+      active = false;
+    };
+  }, [inspectorMode]);
   const [pendingChapterType, setPendingChapterType] =
     useState<PendingChapterType | null>(null);
   const [initialFitScopes, setInitialFitScopes] = useState<Set<string>>(
@@ -249,6 +290,7 @@ export function App() {
         operation: "inspect" | "prepare";
         capability: ConversionCapability;
         targetChapterId?: string;
+        targetMode?: "primary" | "overlay";
         pendingChapterType: PendingChapterType | null;
       }
     >
@@ -257,7 +299,6 @@ export function App() {
     Record<string, MultidimChoice>
   >({});
   const [previewReceiptVersion, setPreviewReceiptVersion] = useState(0);
-  const [previewLink, setPreviewLink] = useState<string | null>(null);
   const previewOpening = useRef(false);
   const cameraFlush = useRef<(() => void) | null>(null);
   const registerCameraFlush = useCallback((flush: (() => void) | null) => {
@@ -406,7 +447,6 @@ export function App() {
   function activate(next: StoryProject) {
     artworkHistory.reset();
     setArtworkSelection(null);
-    setPreviewLink(null);
     setProject(next);
     persistedProjectRef.current = structuredClone(next);
     setBasemapStyleDraft(next.basemap.styleUrl);
@@ -414,6 +454,8 @@ export function App() {
     setInspectorMode("chapter");
     setEditorRegion("edit");
     setPendingChapterType(null);
+    setDataTarget(null);
+    setDataSearch("");
     setAddChapterOpen(false);
     setSaveState("saved");
   }
@@ -600,7 +642,11 @@ export function App() {
       };
     return {
       error: null,
-      manifest: resolvePreviewManifest(project, localReadiness.manifest),
+      manifest: resolvePreviewManifest(
+        project,
+        localReadiness.manifest,
+        persistedProjectRef.current ?? project,
+      ),
     };
   }, [localReadiness, project]);
   const publication = publicationResult.manifest;
@@ -628,7 +674,11 @@ export function App() {
     const result = compileFocusedChapter(project, selectedChapter.id);
     return result.status === "ready"
       ? {
-          manifest: resolvePreviewManifest(project, result.manifest),
+          manifest: resolvePreviewManifest(
+            project,
+            result.manifest,
+            persistedProjectRef.current ?? project,
+          ),
           error: null,
         }
       : { manifest: null, error: result.message };
@@ -812,6 +862,8 @@ export function App() {
         ? [...current.artworkScenes, artwork]
         : current.artworkScenes,
     }));
+    setDataTarget(null);
+    setPendingChapterType(null);
     setActiveChapter(chapter.id);
     setInspectorMode("chapter");
     setAddChapterOpen(false);
@@ -840,7 +892,46 @@ export function App() {
       return next;
     });
   }
+  function selectWorkspaceSource(source: ProjectSource) {
+    changeProject((current) => ({
+      ...current,
+      sources: current.sources.some((item) => item.id === source.id)
+        ? current.sources
+        : [...current.sources, source],
+    }));
+    addChapterFromSource(source);
+  }
+  function finishDataSelection(
+    target: ChapterDataTarget,
+    source: ProjectSource,
+  ) {
+    if (
+      activeChapterRef.current !== target.chapterId ||
+      !projectRef.current?.chapters.some(
+        (chapter) => chapter.id === target.chapterId,
+      )
+    )
+      return;
+    setActiveChapter(target.chapterId);
+    setInspectorMode("chapter");
+    setDataTarget(null);
+    setPendingChapterType(null);
+    if (
+      target.mode === "primary" &&
+      source.kind !== "image" &&
+      source.kind !== "csv"
+    )
+      requestInitialFit(target.chapterId, source.id);
+  }
   function addChapterFromSource(source: ProjectSource) {
+    if (dataTarget) {
+      changeProject((current) => ({
+        ...current,
+        chapters: assignChapterSource(current.chapters, source, dataTarget),
+      }));
+      finishDataSelection(dataTarget, source);
+      return;
+    }
     const id = crypto.randomUUID();
     const title = source.label.replace(/\.[^.]+$/, "") || "New chapter";
     const chapter: ProjectChapter =
@@ -908,22 +999,24 @@ export function App() {
     const source = project.sources.find(
       (item) => item.kind !== "image" && item.kind !== "csv",
     );
-    if (!source) {
-      showError("Add or connect map data before creating a map chapter.");
-      return;
-    }
+    const chapterId = crypto.randomUUID();
     addChapter({
-      id: crypto.randomUUID(),
+      id: chapterId,
       type,
       title: type === "scrolly" ? "Guided tour" : "Map",
       narrative: "",
-      sourceId: source.id,
+      sourceId: source?.id ?? `missing-${chapterId}`,
       overlaySourceIds: [],
       camera,
       ...(type === "scrolly"
         ? { transition: "fly-to" as const, overlayPosition: "left" as const }
         : {}),
     });
+    if (!source) {
+      setDataTarget({ chapterId, mode: "primary" });
+      setInspectorMode("data");
+      setSelectedSourceId(null);
+    }
   }
   function addImage() {
     if (!project) return;
@@ -1036,28 +1129,19 @@ export function App() {
       const chapters = current.chapters.filter(
         (chapter) => chapter.id !== selectedChapter.id,
       );
-      const sourceId =
-        "sourceId" in selectedChapter ? selectedChapter.sourceId : undefined;
-      const sourceStillUsed =
-        sourceId !== undefined &&
-        chapters.some(
-          (chapter) => "sourceId" in chapter && chapter.sourceId === sourceId,
-        );
-      return {
-        ...current,
-        chapters,
-        sources:
-          sourceId !== undefined && !sourceStillUsed
-            ? current.sources.filter((source) => source.id !== sourceId)
-            : current.sources,
-      };
+      return { ...current, chapters };
     });
     setActiveChapter(next?.id ?? "");
   }
   async function handleFile(file: File, targetChapterId?: string) {
     if (!project) return;
+    const target = targetChapterId
+      ? { chapterId: targetChapterId, mode: "primary" as const }
+      : dataTarget;
+    targetChapterId = target?.chapterId;
     try {
       const uploaded = await importAsset(project.id, file);
+      if (projectRef.current?.id !== project.id) return;
       const id = crypto.randomUUID();
       const extension = uploaded.filename.split(".").pop()?.toLowerCase();
       const rawFormat: ProjectDataAsset["format"] | null =
@@ -1253,19 +1337,20 @@ export function App() {
                 },
               ]
             : current.dataAssets,
-        chapters: targetChapterId
-          ? current.chapters.map((item) =>
-              item.id === targetChapterId &&
-              (item.type === "map" || item.type === "scrolly") &&
-              source.kind !== "image" &&
-              source.kind !== "csv"
-                ? { ...item, sourceId: source.id }
-                : item,
-            )
+        chapters: target
+          ? assignChapterSource(current.chapters, source, target)
           : fulfillsCreationIntent
             ? [...current.chapters, intendedChapter]
             : current.chapters,
       }));
+      if (
+        target &&
+        acceptsChapterSource(
+          project.chapters.find((c) => c.id === target.chapterId)!,
+          source,
+        )
+      )
+        finishDataSelection(target, source);
       if (!targetChapterId && fulfillsCreationIntent) {
         setActiveChapter(intendedChapter.id);
         setInspectorMode("chapter");
@@ -1365,17 +1450,26 @@ export function App() {
         ? current.sources
         : [...current.sources, source],
       chapters: intent.targetChapterId
-        ? current.chapters.map((chapter) =>
-            chapter.id === intent.targetChapterId &&
-            (chapter.type === "map" || chapter.type === "scrolly")
-              ? { ...chapter, sourceId }
-              : chapter,
-          )
+        ? assignChapterSource(current.chapters, source, {
+            chapterId: intent.targetChapterId,
+            mode: intent.targetMode ?? "primary",
+          })
         : intendedChapter &&
             !current.chapters.some(({ id }) => id === intendedChapter.id)
           ? [...current.chapters, intendedChapter]
           : current.chapters,
     }));
+    if (
+      intent.targetChapterId &&
+      dataTarget?.chapterId === intent.targetChapterId
+    )
+      finishDataSelection(
+        {
+          chapterId: intent.targetChapterId,
+          mode: intent.targetMode ?? "primary",
+        },
+        source,
+      );
     if (intendedChapter) {
       setActiveChapter(intendedChapter.id);
       setInspectorMode("chapter");
@@ -1520,7 +1614,8 @@ export function App() {
       conversionIntents.current[asset.id] = {
         operation,
         capability,
-        targetChapterId,
+        targetChapterId: targetChapterId ?? dataTarget?.chapterId,
+        targetMode: targetChapterId ? "primary" : dataTarget?.mode,
         pendingChapterType,
       };
       setConversionJobs((current) => ({ ...current, [asset.id]: started }));
@@ -1532,6 +1627,10 @@ export function App() {
   function addConnected(event: React.FormEvent, targetChapterId?: string) {
     event.preventDefault();
     if (!project || !connectedUrl.trim()) return;
+    const target = targetChapterId
+      ? { chapterId: targetChapterId, mode: "primary" as const }
+      : dataTarget;
+    targetChapterId = target?.chapterId;
     let url: URL;
     try {
       url = new URL(connectedUrl.trim());
@@ -1590,6 +1689,16 @@ export function App() {
                   pointSize: 2,
                 }
               : { ...common, kind: resolvedKind };
+    if (
+      target &&
+      !acceptsChapterSource(
+        project.chapters.find((c) => c.id === target.chapterId),
+        source,
+      )
+    ) {
+      showError("Choose a source compatible with this chapter.");
+      return;
+    }
     const chapter: ProjectChapter = {
       id: crypto.randomUUID(),
       type: pendingChapterType === "scrolly" ? "scrolly" : "map",
@@ -1604,15 +1713,11 @@ export function App() {
     changeProject((current) => ({
       ...current,
       sources: [...current.sources, source],
-      chapters: targetChapterId
-        ? current.chapters.map((item) =>
-            item.id === targetChapterId &&
-            (item.type === "map" || item.type === "scrolly")
-              ? { ...item, sourceId: source.id }
-              : item,
-          )
+      chapters: target
+        ? assignChapterSource(current.chapters, source, target)
         : [...current.chapters, chapter],
     }));
+    if (target) finishDataSelection(target, source);
     if (!targetChapterId) {
       setActiveChapter(chapter.id);
       setInspectorMode("chapter");
@@ -1726,9 +1831,12 @@ export function App() {
     changeProject((current) => ({
       ...current,
       sources: [...current.sources, source],
-      chapters: [...current.chapters, chapter],
+      chapters: dataTarget
+        ? assignChapterSource(current.chapters, source, dataTarget)
+        : [...current.chapters, chapter],
     }));
-    setActiveChapter(chapter.id);
+    if (dataTarget) finishDataSelection(dataTarget, source);
+    else setActiveChapter(chapter.id);
     setInspectorMode("chapter");
     if (pendingChapterType === "map" || pendingChapterType === "scrolly")
       setPendingChapterType(null);
@@ -1757,18 +1865,8 @@ export function App() {
   async function openReaderPreview() {
     if (!project || !publication || previewOpening.current) return;
     previewOpening.current = true;
-    setPreviewLink(null);
     try {
       await openSavedReaderPreview({
-        reserveTab: () => {
-          const tab = window.open("about:blank", "_blank");
-          if (!tab) return null;
-          tab.opener = null;
-          return {
-            navigate: (url) => tab.location.replace(url),
-            close: () => tab.close(),
-          };
-        },
         saveDraft: async () => {
           cameraFlush.current?.();
           const saved =
@@ -1784,10 +1882,9 @@ export function App() {
             );
           return { id: saved.id, revision: saved.metadata.updated };
         },
-        previewUrl: (id) =>
-          routePath({ page: "story", storyId: id, preview: true }),
+        navigate: (id) =>
+          navigate({ page: "story", storyId: id, preview: true }),
         showError,
-        showFallbackLink: setPreviewLink,
       });
     } finally {
       previewOpening.current = false;
@@ -1830,6 +1927,15 @@ export function App() {
     if (destination === "story") setInspectorMode("story");
     if (destination === "chapters") setInspectorMode("chapter");
     if (destination === "data") {
+      setDataTarget(
+        selectedChapter &&
+          "sourceId" in selectedChapter &&
+          !project?.sources.some(
+            (source) => source.id === selectedChapter.sourceId,
+          )
+          ? { chapterId: selectedChapter.id, mode: "primary" }
+          : null,
+      );
       setSelectedSourceId(
         resourceId && project?.sources.some(({ id }) => id === resourceId)
           ? resourceId
@@ -2107,16 +2213,6 @@ export function App() {
         }
         region={editorRegion}
         onRegionChange={setEditorRegion}
-        guidance={
-          previewLink ? (
-            <p className="reader-preview-link" role="status">
-              Your draft is saved.{" "}
-              <a href={previewLink} target="_blank" rel="noopener noreferrer">
-                Open saved reader preview
-              </a>
-            </p>
-          ) : null
-        }
         error={
           error ? (
             <p className="error-message" role="alert">
@@ -2137,6 +2233,8 @@ export function App() {
               setEditorRegion("edit");
             }}
             onStoryData={() => {
+              setDataTarget(null);
+              setDataSearch("");
               setSelectedSourceId(null);
               setPendingChapterType(null);
               setInspectorMode("data");
@@ -2145,6 +2243,7 @@ export function App() {
             onSelectChapter={(chapterId) => {
               cameraFlush.current?.();
               setActiveChapter(chapterId);
+              setDataTarget(null);
               setInspectorMode("chapter");
             }}
             onRequestRegion={setEditorRegion}
@@ -2170,6 +2269,11 @@ export function App() {
                 onAddChart={addChart}
                 onAddFlyover={addFlyover}
                 onAddDataForType={(type) => {
+                  if (type === "map" || type === "scrolly") {
+                    addMapChapter(type);
+                    return;
+                  }
+                  setDataTarget(null);
                   setPendingChapterType(type);
                   setSelectedSourceId(null);
                   setInspectorMode("data");
@@ -2231,6 +2335,30 @@ export function App() {
             ) : null}
             {inspectorMode === "data" && !selectedSourceDetails ? (
               <div className="data-panel">
+                {dataTarget ? (
+                  <div className="chapter-creation-intent" role="status">
+                    <strong>
+                      {dataTarget.mode === "overlay"
+                        ? "Add a layer"
+                        : "Choose chapter data"}
+                    </strong>
+                    <span>
+                      For{" "}
+                      {project.chapters.find(
+                        (c) => c.id === dataTarget.chapterId,
+                      )?.title || "this chapter"}
+                      . Upload, connect, or choose from the library below.
+                    </span>
+                    <ActionButton
+                      onClick={() => {
+                        setDataTarget(null);
+                        setInspectorMode("chapter");
+                      }}
+                    >
+                      Back to chapter
+                    </ActionButton>
+                  </div>
+                ) : null}
                 {pendingChapterType ? (
                   <div className="chapter-creation-intent" role="status">
                     <strong>
@@ -2254,324 +2382,11 @@ export function App() {
                     </button>
                   </div>
                 ) : null}
-                <section>
-                  <h3>Project data library</h3>
-                  <p>
-                    Prepare or connect data once, then reuse it across chapters
-                    in this story project.
-                  </p>
-                  {project.dataAssets.length ? (
-                    <div className="project-data-list project-data-list--raw">
-                      {project.dataAssets.map((asset) => {
-                        const job = conversionJobs[asset.id];
-                        const progress = job
-                          ? [...job.events]
-                              .reverse()
-                              .find((event) => event.type === "progress")
-                          : undefined;
-                        const inspection = job
-                          ? [...job.events]
-                              .reverse()
-                              .find((event) => event.type === "result")
-                          : undefined;
-                        const detectedColumns =
-                          inspection?.type === "result" &&
-                          Array.isArray(inspection.output.columns)
-                            ? inspection.output.columns
-                                .filter(
-                                  (column): column is string =>
-                                    typeof column === "string",
-                                )
-                                .join(", ")
-                            : "";
-                        const multidimVariables =
-                          inspection?.type === "result" &&
-                          Array.isArray(inspection.output.variables)
-                            ? inspection.output.variables.flatMap(
-                                (variable) => {
-                                  if (!variable || typeof variable !== "object")
-                                    return [];
-                                  const candidate = variable as {
-                                    name?: unknown;
-                                    dimensions?: unknown;
-                                    shape?: unknown;
-                                  };
-                                  return typeof candidate.name === "string" &&
-                                    Array.isArray(candidate.dimensions) &&
-                                    candidate.dimensions.every(
-                                      (dimension) =>
-                                        typeof dimension === "string",
-                                    ) &&
-                                    Array.isArray(candidate.shape) &&
-                                    candidate.shape.every(
-                                      (size) => typeof size === "number",
-                                    )
-                                    ? [
-                                        {
-                                          name: candidate.name,
-                                          dimensions:
-                                            candidate.dimensions as string[],
-                                          shape: candidate.shape as number[],
-                                        },
-                                      ]
-                                    : [];
-                                },
-                              )
-                            : [];
-                        const multidimChoice = multidimChoices[asset.id];
-                        const selectedVariable =
-                          multidimVariables.find(
-                            (variable) =>
-                              variable.name === multidimChoice?.variable,
-                          ) ?? multidimVariables[0];
-                        const spatialDimensions = selectedVariable
-                          ? selectedVariable.dimensions.filter((dimension) =>
-                              [
-                                "x",
-                                "y",
-                                "lon",
-                                "lat",
-                                "longitude",
-                                "latitude",
-                                "easting",
-                                "northing",
-                              ].includes(dimension.toLowerCase()),
-                            )
-                          : [];
-                        const sliceDimensions = selectedVariable
-                          ? selectedVariable.dimensions.filter(
-                              (dimension, index) =>
-                                spatialDimensions.length >= 2
-                                  ? !spatialDimensions.includes(dimension)
-                                  : index <
-                                    selectedVariable.dimensions.length - 2,
-                            )
-                          : [];
-                        const isMultidim =
-                          asset.format === "netcdf" || asset.format === "hdf5";
-                        return (
-                          <article
-                            key={asset.id}
-                            className={
-                              isMultidim && multidimVariables.length
-                                ? "project-data-item project-data-item--configurable"
-                                : "project-data-item"
-                            }
-                          >
-                            <div>
-                              <span>{asset.format} · source file</span>
-                              <strong>{asset.label}</strong>
-                              <small>
-                                {asset.preparedSourceId
-                                  ? "Prepared and ready to use"
-                                  : progress?.type === "progress"
-                                    ? progress.message
-                                    : detectedColumns
-                                      ? `Columns: ${detectedColumns}`
-                                      : "Stored in this project"}
-                              </small>
-                            </div>
-                            <div className="project-data-item__actions">
-                              <button
-                                type="button"
-                                disabled={
-                                  job?.status === "queued" ||
-                                  job?.status === "running" ||
-                                  job?.status === "awaiting-approval"
-                                }
-                                onClick={() =>
-                                  void runDataAssetJob(asset, "inspect")
-                                }
-                              >
-                                Inspect
-                              </button>
-                              {!asset.preparedSourceId ? (
-                                <button
-                                  type="button"
-                                  disabled={
-                                    job?.status === "queued" ||
-                                    job?.status === "running" ||
-                                    job?.status === "awaiting-approval"
-                                  }
-                                  onClick={() =>
-                                    void runDataAssetJob(asset, "prepare")
-                                  }
-                                >
-                                  Prepare
-                                </button>
-                              ) : null}
-                              {job?.status === "failed" ||
-                              job?.status === "cancelled" ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    void actOnConversionJob(job.id, "retry")
-                                      .then(async (retried) => {
-                                        setConversionJobs((current) => ({
-                                          ...current,
-                                          [asset.id]: retried,
-                                        }));
-                                        await continueDataAssetJob(
-                                          asset,
-                                          retried,
-                                        );
-                                      })
-                                      .catch(showError);
-                                  }}
-                                >
-                                  Retry tool installation
-                                </button>
-                              ) : null}
-                            </div>
-                            {isMultidim && multidimVariables.length ? (
-                              <div className="multidim-controls">
-                                <label>
-                                  Variable
-                                  <select
-                                    value={selectedVariable?.name ?? ""}
-                                    onChange={(event) =>
-                                      setMultidimChoices((current) => ({
-                                        ...current,
-                                        [asset.id]: {
-                                          variable: event.target.value,
-                                          selection: {},
-                                        },
-                                      }))
-                                    }
-                                  >
-                                    {multidimVariables.map((variable) => (
-                                      <option
-                                        key={variable.name}
-                                        value={variable.name}
-                                      >
-                                        {variable.name} (
-                                        {variable.dimensions.join(" × ")})
-                                      </option>
-                                    ))}
-                                  </select>
-                                </label>
-                                {sliceDimensions.map((dimension) => {
-                                  const dimensionIndex =
-                                    selectedVariable.dimensions.indexOf(
-                                      dimension,
-                                    );
-                                  const maximum =
-                                    selectedVariable.shape[dimensionIndex] - 1;
-                                  return (
-                                    <label key={dimension}>
-                                      {dimension} index
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        max={maximum}
-                                        value={
-                                          multidimChoice?.selection[
-                                            dimension
-                                          ] ?? 0
-                                        }
-                                        onChange={(event) =>
-                                          setMultidimChoices((current) => ({
-                                            ...current,
-                                            [asset.id]: {
-                                              variable: selectedVariable.name,
-                                              selection: {
-                                                ...(current[asset.id]
-                                                  ?.selection ?? {}),
-                                                [dimension]: Math.max(
-                                                  0,
-                                                  Math.min(
-                                                    maximum,
-                                                    Number(event.target.value),
-                                                  ),
-                                                ),
-                                              },
-                                            },
-                                          }))
-                                        }
-                                      />
-                                      <small>0–{maximum}</small>
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            ) : null}
-                          </article>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                  {project.sources.length ? (
-                    <div className="project-data-list">
-                      {project.sources.map((source) => {
-                        const chapterCount = project.chapters.filter(
-                          (chapter) =>
-                            ("sourceId" in chapter &&
-                              chapter.sourceId === source.id) ||
-                            ("overlaySourceIds" in chapter &&
-                              chapter.overlaySourceIds?.includes(source.id)),
-                        ).length;
-                        return (
-                          <article
-                            key={source.id}
-                            className="project-data-item"
-                          >
-                            <div>
-                              <span>{source.kind}</span>
-                              <strong>{source.label}</strong>
-                              <small>
-                                {source.delivery} · used by {chapterCount}{" "}
-                                chapter
-                                {chapterCount === 1 ? "" : "s"}
-                              </small>
-                            </div>
-                            <div className="project-data-item__actions">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedSourceId(source.id)}
-                              >
-                                Edit details
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => addChapterFromSource(source)}
-                              >
-                                <Plus size={14} /> Add to story
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => removeSource(source)}
-                                disabled={chapterCount > 0}
-                                aria-label={`Remove ${source.label} from the project data library`}
-                              >
-                                <Trash size={14} />
-                              </button>
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  ) : project.dataAssets.length === 0 ? (
-                    <StatePanel
-                      compact
-                      title="Data is optional until a visualization needs it"
-                      description="Prose and video stories can publish without data. Add a source when you create a map, chart, or image chapter."
-                      actionLabel="Add data"
-                      onAction={() =>
-                        document
-                          .getElementById("story-data-import")
-                          ?.scrollIntoView({
-                            behavior: "smooth",
-                            block: "center",
-                          })
-                      }
-                    />
-                  ) : null}
-                </section>
                 <section id="story-data-import">
-                  <h3>Add data</h3>
+                  <h3>Upload from computer</h3>
                   <p>
-                    The file becomes an included project asset and is also added
-                    to the current story.
+                    Choose a file to use in this chapter and keep in your data
+                    library.
                   </p>
                   <label className="file-import">
                     <FileArrowUp size={18} /> Choose a file
@@ -2699,29 +2514,444 @@ export function App() {
                         )
                       }
                     >
-                      <Link size={16} /> Connect and add chapter
+                      <Link size={16} />{" "}
+                      {dataTarget?.mode === "overlay"
+                        ? "Connect and add overlay"
+                        : dataTarget
+                          ? "Connect to chapter"
+                          : "Connect and add chapter"}
                     </button>
                   </form>
                 </section>
-                {examples?.connections.length ? (
-                  <section>
-                    <h3>Example data</h3>
-                    <p>Add a ready-to-use public connection and map chapter.</p>
-                    <div className="example-data-list">
-                      {examples.connections.map((example) => (
-                        <button
-                          key={example.id}
-                          type="button"
-                          onClick={() => addExampleConnection(example)}
-                        >
-                          <span>{example.kind}</span>
-                          <strong>{example.title}</strong>
-                          <small>{example.description}</small>
-                        </button>
-                      ))}
+                <section>
+                  <h3>Data library</h3>
+                  <label>
+                    Search data
+                    <input
+                      type="search"
+                      value={dataSearch}
+                      onChange={(event) => setDataSearch(event.target.value)}
+                      placeholder="Find uploaded data or examples"
+                    />
+                  </label>
+                  <p>
+                    Choose from story data, shared workspace data, and public
+                    examples.
+                  </p>
+                  {project.dataAssets.length ? (
+                    <div className="project-data-list project-data-list--raw">
+                      {project.dataAssets
+                        .filter(
+                          (asset) =>
+                            ![...project.sources, ...workspaceSources].some(
+                              (source) =>
+                                source.id === asset.preparedSourceId ||
+                                ("path" in source &&
+                                  source.path === asset.path) ||
+                                ("locator" in source &&
+                                  source.locator === asset.path),
+                            ),
+                        )
+                        .filter((asset) =>
+                          asset.label
+                            .toLowerCase()
+                            .includes(dataSearch.toLowerCase()),
+                        )
+                        .map((asset) => {
+                          const job = conversionJobs[asset.id];
+                          const progress = job
+                            ? [...job.events]
+                                .reverse()
+                                .find((event) => event.type === "progress")
+                            : undefined;
+                          const inspection = job
+                            ? [...job.events]
+                                .reverse()
+                                .find((event) => event.type === "result")
+                            : undefined;
+                          const detectedColumns =
+                            inspection?.type === "result" &&
+                            Array.isArray(inspection.output.columns)
+                              ? inspection.output.columns
+                                  .filter(
+                                    (column): column is string =>
+                                      typeof column === "string",
+                                  )
+                                  .join(", ")
+                              : "";
+                          const multidimVariables =
+                            inspection?.type === "result" &&
+                            Array.isArray(inspection.output.variables)
+                              ? inspection.output.variables.flatMap(
+                                  (variable) => {
+                                    if (
+                                      !variable ||
+                                      typeof variable !== "object"
+                                    )
+                                      return [];
+                                    const candidate = variable as {
+                                      name?: unknown;
+                                      dimensions?: unknown;
+                                      shape?: unknown;
+                                    };
+                                    return typeof candidate.name === "string" &&
+                                      Array.isArray(candidate.dimensions) &&
+                                      candidate.dimensions.every(
+                                        (dimension) =>
+                                          typeof dimension === "string",
+                                      ) &&
+                                      Array.isArray(candidate.shape) &&
+                                      candidate.shape.every(
+                                        (size) => typeof size === "number",
+                                      )
+                                      ? [
+                                          {
+                                            name: candidate.name,
+                                            dimensions:
+                                              candidate.dimensions as string[],
+                                            shape: candidate.shape as number[],
+                                          },
+                                        ]
+                                      : [];
+                                  },
+                                )
+                              : [];
+                          const multidimChoice = multidimChoices[asset.id];
+                          const selectedVariable =
+                            multidimVariables.find(
+                              (variable) =>
+                                variable.name === multidimChoice?.variable,
+                            ) ?? multidimVariables[0];
+                          const spatialDimensions = selectedVariable
+                            ? selectedVariable.dimensions.filter((dimension) =>
+                                [
+                                  "x",
+                                  "y",
+                                  "lon",
+                                  "lat",
+                                  "longitude",
+                                  "latitude",
+                                  "easting",
+                                  "northing",
+                                ].includes(dimension.toLowerCase()),
+                              )
+                            : [];
+                          const sliceDimensions = selectedVariable
+                            ? selectedVariable.dimensions.filter(
+                                (dimension, index) =>
+                                  spatialDimensions.length >= 2
+                                    ? !spatialDimensions.includes(dimension)
+                                    : index <
+                                      selectedVariable.dimensions.length - 2,
+                              )
+                            : [];
+                          const isMultidim =
+                            asset.format === "netcdf" ||
+                            asset.format === "hdf5";
+                          return (
+                            <article
+                              key={asset.id}
+                              className={
+                                isMultidim && multidimVariables.length
+                                  ? "project-data-item project-data-item--configurable"
+                                  : "project-data-item"
+                              }
+                            >
+                              <div>
+                                <span>{asset.format} · source file</span>
+                                <strong>{asset.label}</strong>
+                                <small>
+                                  {asset.preparedSourceId
+                                    ? "Prepared and ready to use"
+                                    : progress?.type === "progress"
+                                      ? progress.message
+                                      : detectedColumns
+                                        ? `Columns: ${detectedColumns}`
+                                        : "Stored in this project"}
+                                </small>
+                              </div>
+                              <div className="project-data-item__actions">
+                                <button
+                                  type="button"
+                                  disabled={
+                                    job?.status === "queued" ||
+                                    job?.status === "running" ||
+                                    job?.status === "awaiting-approval"
+                                  }
+                                  onClick={() =>
+                                    void runDataAssetJob(asset, "inspect")
+                                  }
+                                >
+                                  Inspect
+                                </button>
+                                {!asset.preparedSourceId ? (
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      job?.status === "queued" ||
+                                      job?.status === "running" ||
+                                      job?.status === "awaiting-approval"
+                                    }
+                                    onClick={() =>
+                                      void runDataAssetJob(asset, "prepare")
+                                    }
+                                  >
+                                    Prepare
+                                  </button>
+                                ) : null}
+                                {job?.status === "failed" ||
+                                job?.status === "cancelled" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      void actOnConversionJob(job.id, "retry")
+                                        .then(async (retried) => {
+                                          setConversionJobs((current) => ({
+                                            ...current,
+                                            [asset.id]: retried,
+                                          }));
+                                          await continueDataAssetJob(
+                                            asset,
+                                            retried,
+                                          );
+                                        })
+                                        .catch(showError);
+                                    }}
+                                  >
+                                    Retry tool installation
+                                  </button>
+                                ) : null}
+                              </div>
+                              {isMultidim && multidimVariables.length ? (
+                                <div className="multidim-controls">
+                                  <label>
+                                    Variable
+                                    <select
+                                      value={selectedVariable?.name ?? ""}
+                                      onChange={(event) =>
+                                        setMultidimChoices((current) => ({
+                                          ...current,
+                                          [asset.id]: {
+                                            variable: event.target.value,
+                                            selection: {},
+                                          },
+                                        }))
+                                      }
+                                    >
+                                      {multidimVariables.map((variable) => (
+                                        <option
+                                          key={variable.name}
+                                          value={variable.name}
+                                        >
+                                          {variable.name} (
+                                          {variable.dimensions.join(" × ")})
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                  {sliceDimensions.map((dimension) => {
+                                    const dimensionIndex =
+                                      selectedVariable.dimensions.indexOf(
+                                        dimension,
+                                      );
+                                    const maximum =
+                                      selectedVariable.shape[dimensionIndex] -
+                                      1;
+                                    return (
+                                      <label key={dimension}>
+                                        {dimension} index
+                                        <input
+                                          type="number"
+                                          min={0}
+                                          max={maximum}
+                                          value={
+                                            multidimChoice?.selection[
+                                              dimension
+                                            ] ?? 0
+                                          }
+                                          onChange={(event) =>
+                                            setMultidimChoices((current) => ({
+                                              ...current,
+                                              [asset.id]: {
+                                                variable: selectedVariable.name,
+                                                selection: {
+                                                  ...(current[asset.id]
+                                                    ?.selection ?? {}),
+                                                  [dimension]: Math.max(
+                                                    0,
+                                                    Math.min(
+                                                      maximum,
+                                                      Number(
+                                                        event.target.value,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                },
+                                              },
+                                            }))
+                                          }
+                                        />
+                                        <small>0–{maximum}</small>
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                              ) : null}
+                            </article>
+                          );
+                        })}
                     </div>
-                  </section>
-                ) : null}
+                  ) : null}
+                  {project.sources.length ? (
+                    <div className="project-data-list">
+                      {project.sources
+                        .filter(
+                          (source) =>
+                            source.label
+                              .toLowerCase()
+                              .includes(dataSearch.toLowerCase()) &&
+                            (!dataTarget ||
+                              acceptsChapterSource(
+                                project.chapters.find(
+                                  (c) => c.id === dataTarget.chapterId,
+                                )!,
+                                source,
+                              )),
+                        )
+                        .map((source) => {
+                          const chapterCount = project.chapters.filter(
+                            (chapter) =>
+                              ("sourceId" in chapter &&
+                                chapter.sourceId === source.id) ||
+                              ("overlaySourceIds" in chapter &&
+                                chapter.overlaySourceIds?.includes(source.id)),
+                          ).length;
+                          return (
+                            <article
+                              key={source.id}
+                              className="project-data-item"
+                            >
+                              <div>
+                                <span>{source.kind}</span>
+                                <strong>{source.label}</strong>
+                                <small>
+                                  {source.delivery} · used by {chapterCount}{" "}
+                                  chapter
+                                  {chapterCount === 1 ? "" : "s"}
+                                </small>
+                              </div>
+                              <div className="project-data-item__actions">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedSourceId(source.id)}
+                                >
+                                  Edit details
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => addChapterFromSource(source)}
+                                >
+                                  <Plus size={14} />{" "}
+                                  {dataTarget?.mode === "overlay"
+                                    ? "Add overlay"
+                                    : dataTarget
+                                      ? "Use for chapter"
+                                      : "Add to story"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => removeSource(source)}
+                                  disabled={chapterCount > 0}
+                                  aria-label={`Remove ${source.label} from the project data library`}
+                                >
+                                  <Trash size={14} />
+                                </button>
+                              </div>
+                            </article>
+                          );
+                        })}
+                    </div>
+                  ) : null}
+                  {libraryLoading ? (
+                    <p role="status">Loading shared data…</p>
+                  ) : null}
+                  {libraryError ? <p role="status">{libraryError}</p> : null}
+                  <div className="project-data-list">
+                    {workspaceSources
+                      .filter(
+                        (source) =>
+                          !project.sources.some(
+                            (existing) => existing.id === source.id,
+                          ) &&
+                          source.label
+                            .toLowerCase()
+                            .includes(dataSearch.toLowerCase()) &&
+                          (!dataTarget ||
+                            acceptsChapterSource(
+                              project.chapters.find(
+                                (c) => c.id === dataTarget.chapterId,
+                              ),
+                              source,
+                            )),
+                      )
+                      .map((source) => (
+                        <article className="project-data-item" key={source.id}>
+                          <div>
+                            <span>{source.kind} · shared data</span>
+                            <strong>{source.label}</strong>
+                          </div>
+                          <ActionButton
+                            onClick={() => void selectWorkspaceSource(source)}
+                          >
+                            {dataTarget?.mode === "overlay"
+                              ? "Add overlay"
+                              : dataTarget
+                                ? "Use for chapter"
+                                : "Add to story"}
+                          </ActionButton>
+                        </article>
+                      ))}
+                  </div>
+                  {examples?.connections.length ? (
+                    <div>
+                      <h4>Example connections</h4>
+
+                      <div className="example-data-list">
+                        {examples.connections
+                          .filter(
+                            (example) =>
+                              `${example.title} ${example.kind}`
+                                .toLowerCase()
+                                .includes(dataSearch.toLowerCase()) &&
+                              !project.sources.some(
+                                (source) =>
+                                  "locator" in source &&
+                                  source.locator === example.locator,
+                              ) &&
+                              (!dataTarget ||
+                                project.chapters.some(
+                                  (c) =>
+                                    c.id === dataTarget.chapterId &&
+                                    (c.type === "map" ||
+                                      c.type === "scrolly" ||
+                                      c.type === "flyover"),
+                                )),
+                          )
+                          .map((example) => (
+                            <button
+                              key={example.id}
+                              type="button"
+                              onClick={() => addExampleConnection(example)}
+                            >
+                              <span>{example.kind}</span>
+                              <strong>{example.title}</strong>
+                              <small>{example.description}</small>
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </section>
               </div>
             ) : null}
             {inspectorMode === "story" ? (
@@ -3050,7 +3280,13 @@ export function App() {
                     setInspectorMode("data");
                     setEditorRegion("edit");
                   }}
-                  onAddData={() => {
+                  onAddData={(mode = "primary") => {
+                    setDataTarget(
+                      selectedChapter
+                        ? { chapterId: selectedChapter.id, mode }
+                        : null,
+                    );
+                    setDataSearch("");
                     setSelectedSourceId(null);
                     setInspectorMode("data");
                     setEditorRegion("edit");

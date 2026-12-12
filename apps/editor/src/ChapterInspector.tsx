@@ -52,7 +52,7 @@ export function ChapterInspector({
   currentCamera: Camera | null;
   onUpdateChapter: (next: ProjectChapter) => void;
   onEditSource: (sourceId: string) => void;
-  onAddData: () => void;
+  onAddData: (mode?: "primary" | "overlay") => void;
   onPreviewCamera?: (camera: Camera) => void;
   projectId?: string;
   allowLayout?: boolean;

@@ -1,3 +1,4 @@
+import { MapChapterEditor } from "./chapter-editors/MapChapterEditor";
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
@@ -81,4 +82,34 @@ export const TourStops: StoryObj<typeof meta> = {
       </div>
     );
   },
+};
+
+function MapDataControls({ missing = false }: { missing?: boolean }) {
+  const [value, setValue] = useState(chapter);
+  const [destination, setDestination] = useState<string | null>(null);
+  return (
+    <div className="author-panel" style={{ width: 360, display: "block" }}>
+      <MapChapterEditor
+        chapter={value}
+        sources={missing ? [] : [source]}
+        sourceUsage={{ places: 2 }}
+        onChange={(next) => setValue(next as typeof chapter)}
+        onEditSource={() => setDestination("Shared source settings")}
+        onAddData={(mode) =>
+          setDestination(
+            mode === "overlay"
+              ? "Data library: add overlay to Survey map"
+              : "Data library: choose data for Survey map",
+          )
+        }
+      />
+      {destination && <p role="status">{destination}</p>}
+    </div>
+  );
+}
+export const MapDataAndProjection: StoryObj<typeof meta> = {
+  render: () => <MapDataControls />,
+};
+export const EmptyMapData: StoryObj<typeof meta> = {
+  render: () => <MapDataControls missing />,
 };

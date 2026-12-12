@@ -474,8 +474,9 @@ describe("desktop editor controls", () => {
       ]),
     });
 
-    expect(await screen.findByText("Prepared and ready to use")).toBeTruthy();
-    expect(screen.getByText("relief")).toBeTruthy();
+    expect(await screen.findByText("relief")).toBeTruthy();
+    expect(screen.queryByText("relief.tif")).toBeNull();
+    expect(screen.getByRole("button", { name: /Add to story/ })).toBeTruthy();
     expect(api.startConversion).toHaveBeenCalledOnce();
   });
 });

@@ -29,7 +29,7 @@ export function MapChapterEditor({
   sourceUsage: Record<string, number>;
   onChange: (next: MapChapter) => void;
   onEditSource: (sourceId: string) => void;
-  onAddData: () => void;
+  onAddData: (mode?: "primary" | "overlay") => void;
 }) {
   const compatible = sources.filter(
     (source) => source.kind !== "image" && source.kind !== "csv",
@@ -52,28 +52,6 @@ export function MapChapterEditor({
           sourceId={chapter.sourceId}
           sources={compatible}
           usageCount={sourceUsage[chapter.sourceId] ?? 0}
-          onSelect={(sourceId) => {
-            const nextSource = sources.find(({ id }) => id === sourceId);
-            const terrainUnsupported =
-              nextSource?.kind === "cog" ||
-              nextSource?.kind === "geoparquet" ||
-              nextSource?.kind === "zarr" ||
-              nextSource?.kind === "copc";
-            onChange({
-              ...chapter,
-              sourceId,
-              overlaySourceIds: overlays.filter((id) => id !== sourceId),
-              camera: terrainUnsupported
-                ? {
-                    ...chapter.camera,
-                    terrain: {
-                      enabled: false,
-                      exaggeration: chapter.camera.terrain?.exaggeration ?? 1,
-                    },
-                  }
-                : chapter.camera,
-            });
-          }}
           onEditSource={onEditSource}
           onAddData={onAddData}
         />
@@ -156,53 +134,35 @@ export function MapChapterEditor({
         />
       </CollapsibleSection>
       <CollapsibleSection
-        title="Map environment"
-        summary={
-          [
-            chapter.camera.globe ? "Globe" : null,
-            chapter.camera.terrain?.enabled ? "Terrain" : null,
-            chapter.camera.buildings ? "3D buildings" : null,
-          ]
-            .filter(Boolean)
-            .join(" · ") || "Flat map"
-        }
+        title="Map projection"
+        summary={chapter.camera.globe ? "Globe" : "Mercator"}
       >
         <div className="chapter-editor-fields">
-          <CheckboxField
-            label="Globe"
-            checked={chapter.camera.globe ?? false}
-            onChange={(event) => updateCamera({ globe: event.target.checked })}
-          />
-          <CheckboxField
-            label="Terrain"
-            checked={chapter.camera.terrain?.enabled ?? false}
-            onChange={(event) =>
-              updateCamera({
-                terrain: {
-                  enabled: event.target.checked,
-                  exaggeration: chapter.camera.terrain?.exaggeration ?? 1,
-                },
-              })
-            }
-          />
-          {chapter.camera.terrain?.enabled ? (
-            <FormField label="Terrain exaggeration">
-              <NumberInput
-                min={0}
-                max={10}
-                step={0.1}
-                value={chapter.camera.terrain.exaggeration}
-                onChange={(event) =>
-                  updateCamera({
-                    terrain: {
-                      enabled: true,
-                      exaggeration: Number(event.target.value),
-                    },
-                  })
-                }
-              />
-            </FormField>
-          ) : null}
+          <FormField
+            label="Projection"
+            hint="Globe is available for GeoJSON, PMTiles, and XYZ layers. Zoom out to see the whole Earth."
+          >
+            <SelectInput
+              value={chapter.camera.globe ? "globe" : "mercator"}
+              onChange={(event) =>
+                updateCamera({ globe: event.target.value === "globe" })
+              }
+            >
+              <option value="mercator">Mercator</option>
+              <option
+                value="globe"
+                disabled={[chapter.sourceId, ...overlays].some((id) => {
+                  const item = sources.find((s) => s.id === id);
+                  return (
+                    !item ||
+                    !["local-geojson", "pmtiles", "xyz"].includes(item.kind)
+                  );
+                })}
+              >
+                Globe
+              </option>
+            </SelectInput>
+          </FormField>
           <CheckboxField
             label="3D buildings"
             checked={chapter.camera.buildings ?? false}
@@ -210,6 +170,10 @@ export function MapChapterEditor({
               updateCamera({ buildings: event.target.checked })
             }
           />
+          <p className="empty-copy">
+            Zoom in and increase Pitch under Starting view to see building
+            heights.
+          </p>
         </div>
       </CollapsibleSection>
       <CollapsibleSection

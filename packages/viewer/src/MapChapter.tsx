@@ -787,7 +787,7 @@ export function MapChapter({
         interactive={interaction.interactive}
         scrollZoom={scrollZoom}
         cooperativeGestures={!scrollZoom && interaction.interactive}
-        projection={globeEnabled ? { type: "globe" } : undefined}
+        projection={{ type: globeEnabled ? "globe" : "mercator" }}
         terrain={
           terrainLocator
             ? {
@@ -974,7 +974,7 @@ export function MapChapter({
               ? "This dataset could not be displayed in the snapshot."
               : "This dataset could not be displayed. The rest of the story is still available."}
           </span>
-          {asset ? (
+          {asset && /^https?:\/\//i.test(asset.href) ? (
             <a href={asset.href} target="_blank" rel="noreferrer">
               Open source
             </a>

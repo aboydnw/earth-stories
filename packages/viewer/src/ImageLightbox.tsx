@@ -27,7 +27,11 @@ export function ImageLightbox({
       ref={dialog}
       className="story-lightbox"
       aria-label={alt}
-      onClose={onClose}
+      onClose={(event) => {
+        // StrictMode closes and reopens the modal during effect replay. Its
+        // queued close event must not dismiss the newly opened dialog.
+        if (!event.currentTarget.open) onClose();
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

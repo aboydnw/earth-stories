@@ -102,7 +102,17 @@ export function ZarrOverlay({
     const fillValue = opened.fillValue;
     return [
       new ZarrLayer({
-        id: `${asset.id}-zarr`,
+        // The raster dependency forwards renderTile triggers only to drawing,
+        // not tile fetching. A new slice/level needs a fresh data cache.
+        id: `${asset.id}-zarr-${JSON.stringify([
+          asset.href,
+          opened.node.path,
+          opened.variable,
+          Object.entries(selection).sort(([a], [b]) => a.localeCompare(b)),
+          asset.presentation.rescale,
+          asset.presentation.colormap,
+          asset.presentation.colormapReversed,
+        ])}`,
         node: opened.node,
         variable: opened.variable,
         selection,

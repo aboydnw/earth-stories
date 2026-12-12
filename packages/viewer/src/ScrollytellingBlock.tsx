@@ -149,6 +149,7 @@ export function ScrollytellingBlock({
                 basemapStyle={basemapStyle}
                 runtimePolicy={runtimePolicy}
                 controlled
+                interactive={!snapshotMode}
                 snapshotMode={snapshotMode}
               />
             </StoryMapHydrationBoundary>
@@ -229,6 +230,7 @@ export function ScrollytellingBlock({
                   basemapStyle={basemapStyle}
                   runtimePolicy={runtimePolicy}
                   controlled
+                  interactive={!snapshotMode && !scene.pending}
                   snapshotMode={snapshotMode}
                   onReady={
                     scene.pending

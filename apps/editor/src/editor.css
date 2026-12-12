@@ -3162,7 +3162,8 @@ nav {
 }
 .chapter-editor-shell .author-panel {
   width: 100%;
-  height: 100%;
+  min-height: 100%;
+  height: auto;
   padding: 0;
   overflow: visible;
   border: 0;
@@ -3645,4 +3646,33 @@ nav {
   .editor-topbar .publish-menu > button {
     padding-inline: 8px;
   }
+}
+
+.data-panel .project-data-list,
+.data-panel .example-data-list {
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chapter-data-selector__summary strong,
+.overlay-list-editor__row strong {
+  overflow-wrap: anywhere;
+}
+.data-panel .project-data-item {
+  flex-direction: column;
+  align-items: stretch;
+}
+.data-panel .project-data-item strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.data-panel .project-data-item__actions {
+  flex-wrap: wrap;
+}
+.map-layer-style button {
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  white-space: normal;
 }

@@ -7,6 +7,7 @@ import {
   type SourcePresentation,
 } from "@earth-stories/story-schema";
 import {
+  ActionButton,
   CheckboxField,
   FormField,
   InspectorSection,
@@ -177,22 +178,22 @@ export function MapLayerStyleEditor({
               />
             </FormField>
             <div className="map-layer-style__actions">
-              <button
+              <ActionButton
                 type="button"
                 disabled={index <= primaryCount}
                 onClick={() => move(index, -1)}
               >
                 Move {source.label} down
-              </button>
-              <button
+              </ActionButton>
+              <ActionButton
                 type="button"
                 disabled={index < primaryCount || index === ids.length - 1}
                 onClick={() => move(index, 1)}
               >
                 Move {source.label} up
-              </button>
+              </ActionButton>
             </div>
-            <button
+            <ActionButton
               type="button"
               disabled={!chapter.layerOverrides?.[id]}
               onClick={() => {
@@ -204,16 +205,16 @@ export function MapLayerStyleEditor({
               }}
             >
               Reset {source.label} to shared defaults
-            </button>
+            </ActionButton>
             <details>
               <summary>Shared source defaults</summary>
               <p>
                 Used in {sourceUsage[id] ?? 1} chapters. Shared changes affect
                 uses that inherit these settings; local overrides remain.
               </p>
-              <button type="button" onClick={() => onEditSource(id)}>
+              <ActionButton type="button" onClick={() => onEditSource(id)}>
                 Edit shared source defaults
-              </button>
+              </ActionButton>
             </details>
           </fieldset>
         );

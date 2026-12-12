@@ -32,7 +32,7 @@ export function FlyoverChapterEditor({
   currentCamera: Camera | null;
   onChange: (next: FlyoverChapter) => void;
   onEditSource: (id: string) => void;
-  onAddData: () => void;
+  onAddData: (mode?: "primary" | "overlay") => void;
   onPreviewCamera: (camera: Camera) => void;
 }) {
   const compatible = sources.filter(
@@ -52,7 +52,6 @@ export function FlyoverChapterEditor({
           usageCount={
             chapter.sourceId ? (sourceUsage[chapter.sourceId] ?? 0) : 0
           }
-          onSelect={(sourceId) => onChange({ ...chapter, sourceId })}
           onEditSource={onEditSource}
           onAddData={onAddData}
         />

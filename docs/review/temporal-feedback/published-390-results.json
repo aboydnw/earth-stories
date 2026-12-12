@@ -1,0 +1,24 @@
+{
+  "mode": "publication",
+  "sameTab": null,
+  "imageDialog": true,
+  "chartFocus": true,
+  "textWidth": {
+    "copy": 280,
+    "section": 336
+  },
+  "temporalRequests": [
+    "https://data.source.coop/ftw/global-data/predictions/zarr/alpha/global.zarr/.zmetadata",
+    "https://data.source.coop/ftw/global-data/predictions/zarr/alpha/global.zarr/zarr.json",
+    "https://data.source.coop/ftw/global-data/predictions/zarr/alpha/global.zarr/.zattrs",
+    "https://data.source.coop/ftw/global-data/predictions/zarr/alpha/global.zarr/.zarray",
+    "https://data.source.coop/ftw/global-data/predictions/zarr/alpha/global.zarr/.zgroup",
+    "https://data.source.coop/ftw/global-data/predictions/zarr/alpha/global.zarr/1024x/variables/c/0/0/0/0",
+    "https://data.source.coop/ftw/global-data/predictions/zarr/alpha/global.zarr/8x/variables/c/1/0/14/29",
+    "https://data.source.coop/ftw/global-data/predictions/zarr/alpha/global.zarr/8x/variables/c/1/0/14/28",
+    "https://data.source.coop/ftw/global-data/predictions/zarr/alpha/global.zarr/1024x/variables/c/1/0/0/0",
+    "https://data.source.coop/ftw/global-data/predictions/zarr/alpha/global.zarr/8x/variables/c/1/0/13/29"
+  ],
+  "errors": [],
+  "exceptions": []
+}

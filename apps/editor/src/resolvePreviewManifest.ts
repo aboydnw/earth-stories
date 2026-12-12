@@ -32,6 +32,7 @@ function sourcePath(source: ProjectSource) {
 export function resolvePreviewManifest(
   project: StoryProject,
   manifest: PublicationManifest,
+  savedProject: StoryProject = project,
 ): PublicationManifest {
   const sources = new Map(project.sources.map((source) => [source.id, source]));
   return {
@@ -47,7 +48,16 @@ export function resolvePreviewManifest(
       )
         return {
           ...asset,
-          href: `/api/projects/${encodeURIComponent(project.id)}/sources/${encodeURIComponent(source.id)}/content`,
+          href:
+            savedProject.id === project.id &&
+            savedProject.sources.some(
+              (saved) =>
+                saved.id === source.id &&
+                saved.delivery === "connected" &&
+                sourcePath(saved) === path,
+            )
+              ? `/api/projects/${encodeURIComponent(project.id)}/sources/${encodeURIComponent(source.id)}/content`
+              : asset.href,
         };
       if (asset.delivery !== "included" || !path) return asset;
       const pathSegments = path.split("/");

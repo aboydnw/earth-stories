@@ -1,9 +1,7 @@
-import { useState } from "react";
+import { ActionButton } from "@earth-stories/ui";
 import type { ProjectSource } from "@earth-stories/story-schema";
-import { OverlayPickerPanel } from "./OverlayPickerPanel";
 
 export function OverlayListEditor({
-  primarySourceId,
   overlaySourceIds,
   sources,
   onChange,
@@ -15,12 +13,8 @@ export function OverlayListEditor({
   sources: ProjectSource[];
   onChange: (ids: string[]) => void;
   onEditSource: (id: string) => void;
-  onAddData: () => void;
+  onAddData: (mode?: "primary" | "overlay") => void;
 }) {
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const candidates = sources.filter(
-    ({ id }) => id !== primarySourceId && !overlaySourceIds.includes(id),
-  );
   return (
     <div className="overlay-list-editor">
       {overlaySourceIds.map((id) => {
@@ -32,34 +26,27 @@ export function OverlayListEditor({
               <small>{source?.kind ?? id}</small>
             </div>
             {source ? (
-              <button type="button" onClick={() => onEditSource(id)}>
+              <ActionButton type="button" onClick={() => onEditSource(id)}>
                 Shared settings
-              </button>
+              </ActionButton>
             ) : null}
-            <button
+            <ActionButton
               type="button"
               onClick={() =>
                 onChange(overlaySourceIds.filter((sourceId) => sourceId !== id))
               }
             >
               Remove
-            </button>
+            </ActionButton>
           </div>
         );
       })}
       {!overlaySourceIds.length ? (
         <p className="empty-copy">No overlays selected.</p>
       ) : null}
-      <button type="button" onClick={() => setPickerOpen(true)}>
+      <ActionButton type="button" onClick={() => onAddData("overlay")}>
         Add overlay
-      </button>
-      <OverlayPickerPanel
-        open={pickerOpen}
-        sources={candidates}
-        onOpenChange={setPickerOpen}
-        onSelect={(id) => onChange([...overlaySourceIds, id])}
-        onAddData={onAddData}
-      />
+      </ActionButton>
     </div>
   );
 }
