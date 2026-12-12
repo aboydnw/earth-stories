@@ -90,6 +90,7 @@ it("reveals complete bar values on hover, focus and touch activation", async () 
     name: "Month: 2026-01; Value: 100",
   });
   fireEvent.mouseEnter(bar);
+  expect(screen.getByRole("status").getAttribute("aria-live")).toBe("off");
   expect(screen.getByRole("status").textContent).toContain("2026-01");
   fireEvent.mouseLeave(bar);
   fireEvent.focus(bar);

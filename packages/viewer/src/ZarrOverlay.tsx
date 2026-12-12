@@ -104,20 +104,24 @@ export function ZarrOverlay({
       new ZarrLayer({
         // The raster dependency forwards renderTile triggers only to drawing,
         // not tile fetching. A new slice/level needs a fresh data cache.
+        // Rescale also changes the normalized texture built in getTileData.
         id: `${asset.id}-zarr-${JSON.stringify([
           asset.href,
           opened.node.path,
           opened.variable,
           Object.entries(selection).sort(([a], [b]) => a.localeCompare(b)),
           asset.presentation.rescale,
-          asset.presentation.colormap,
-          asset.presentation.colormapReversed,
         ])}`,
         node: opened.node,
         variable: opened.variable,
         selection,
         opacity: asset.presentation.opacity,
-        updateTriggers: { renderTile: [timeIndex] },
+        updateTriggers: {
+          renderTile: [
+            asset.presentation.colormap,
+            asset.presentation.colormapReversed,
+          ],
+        },
         metadata:
           opened.metadata ??
           (asset.zarr.geozarr
@@ -147,22 +151,6 @@ export function ZarrOverlay({
                     )
                   : 0;
             }
-            let lutTexture = colormapTextures.byDevice.get(
-              options.device as object,
-            );
-            if (!lutTexture) {
-              lutTexture = createColormapTexture(
-                options.device,
-                asset.presentation.colormap,
-                asset.presentation.colormapReversed,
-                { alphaRamp: true },
-              );
-              colormapTextures.byDevice.set(
-                options.device as object,
-                lutTexture,
-              );
-              colormapTextures.textures.add(lutTexture);
-            }
             return {
               texture: options.device.createTexture({
                 data: normalized,
@@ -176,7 +164,7 @@ export function ZarrOverlay({
                   addressModeV: "clamp-to-edge",
                 },
               }) as Texture,
-              lutTexture,
+              device: options.device,
               width: options.width,
               height: options.height,
             };
@@ -189,12 +177,26 @@ export function ZarrOverlay({
             throw cause;
           }
         },
-        renderTile: (data) => ({
-          renderPipeline: [
-            { module: CreateTexture, props: { textureName: data.texture } },
-            { module: Colormap, props: { colormapTexture: data.lutTexture } },
-          ],
-        }),
+        renderTile: (data) => {
+          let lutTexture = colormapTextures.byDevice.get(data.device as object);
+          if (!lutTexture) {
+            lutTexture = createColormapTexture(
+              data.device,
+              asset.presentation.colormap,
+              asset.presentation.colormapReversed,
+              { alphaRamp: true },
+            );
+            colormapTextures.byDevice.set(data.device as object, lutTexture);
+            colormapTextures.textures.add(lutTexture);
+          }
+
+          return {
+            renderPipeline: [
+              { module: CreateTexture, props: { textureName: data.texture } },
+              { module: Colormap, props: { colormapTexture: lutTexture } },
+            ],
+          };
+        },
       }),
     ];
   }, [asset, colormapTextures, opened, onError, timeIndex]);

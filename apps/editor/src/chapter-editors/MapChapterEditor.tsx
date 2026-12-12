@@ -1,3 +1,4 @@
+import { supportsGlobeSourceKind } from "@earth-stories/story-schema";
 import type {
   ProjectChapter,
   ProjectSource,
@@ -153,16 +154,24 @@ export function MapChapterEditor({
                 value="globe"
                 disabled={[chapter.sourceId, ...overlays].some((id) => {
                   const item = sources.find((s) => s.id === id);
-                  return (
-                    !item ||
-                    !["local-geojson", "pmtiles", "xyz"].includes(item.kind)
-                  );
+                  return !item || !supportsGlobeSourceKind(item.kind);
                 })}
               >
                 Globe
               </option>
             </SelectInput>
           </FormField>
+          {chapter.camera.terrain?.enabled ? (
+            <CheckboxField
+              label="Terrain"
+              checked
+              onChange={() =>
+                updateCamera({
+                  terrain: { ...chapter.camera.terrain!, enabled: false },
+                })
+              }
+            />
+          ) : null}
           <CheckboxField
             label="3D buildings"
             checked={chapter.camera.buildings ?? false}

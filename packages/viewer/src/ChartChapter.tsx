@@ -37,6 +37,8 @@ export function ChartChapter({ chapter, asset }: Props) {
     return () => controller.abort();
   }, [asset, chapter]);
   const points = series[0]?.points ?? [];
+  const describePoint = (point: { label: string; value: number }) =>
+    `${chapter.xLabel || chapter.xColumn}: ${point.label}; ${chapter.yLabel || chapter.yColumn}: ${point.value}`;
   const seriesColor = (index: number) =>
     index === 0
       ? asset.presentation.color
@@ -228,7 +230,7 @@ export function ChartChapter({ chapter, asset }: Props) {
         {points.map((point, index) => (
           <button
             type="button"
-            aria-label={`${chapter.xLabel || chapter.xColumn}: ${point.label}; ${chapter.yLabel || chapter.yColumn}: ${point.value}`}
+            aria-label={describePoint(point)}
             data-active={activeBar === index}
             onMouseEnter={() => setActiveBar(index)}
             onMouseLeave={(event) => {
@@ -253,9 +255,9 @@ export function ChartChapter({ chapter, asset }: Props) {
           </button>
         ))}
       </div>
-      <p className="story-chart__readout" role="status" aria-live="polite">
+      <p className="story-chart__readout" role="status" aria-live="off">
         {activeBar !== null && points[activeBar]
-          ? `${chapter.xLabel || chapter.xColumn}: ${points[activeBar].label}; ${chapter.yLabel || chapter.yColumn}: ${points[activeBar].value}`
+          ? describePoint(points[activeBar])
           : points.length
             ? "Hover, focus or tap a bar to inspect its value."
             : "No chart samples available."}

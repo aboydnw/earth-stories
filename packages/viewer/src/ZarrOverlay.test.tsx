@@ -5,6 +5,7 @@ import { publicationAsset } from "./testFixtures.js";
 const mocks = vi.hoisted(() => ({
   layer: vi.fn(),
   open: vi.fn(),
+  texture: vi.fn(() => ({ destroy: vi.fn() })),
   map: { getZoom: () => 2, on: vi.fn(), off: vi.fn() },
 }));
 vi.mock("@developmentseed/deck.gl-zarr", () => ({
@@ -19,7 +20,7 @@ vi.mock("@developmentseed/deck.gl-raster/gpu-modules", () => ({
 }));
 vi.mock("./colormapTexture.js", () => ({
   Colormap: {},
-  createColormapTexture: vi.fn(),
+  createColormapTexture: mocks.texture,
 }));
 vi.mock("./DeckOverlay.js", () => ({ DeckOverlay: () => null }));
 vi.mock("react-map-gl/maplibre", () => ({
@@ -79,4 +80,35 @@ it("gives each year slice a separate tile cache, including nonconsecutive indice
     />,
   );
   expect(mocks.layer.mock.lastCall![0].id).not.toBe(last.id);
+  const rescaled = mocks.layer.mock.lastCall![0];
+  view.rerender(
+    <ZarrOverlay
+      asset={{
+        ...asset,
+        presentation: {
+          ...asset.presentation,
+          rescale: [0, 1],
+          colormapReversed: true,
+        },
+      }}
+      position={1}
+      onError={onError}
+    />,
+  );
+  const recolored = mocks.layer.mock.lastCall![0];
+  expect(recolored.id).toBe(rescaled.id);
+  expect(recolored.updateTriggers.renderTile).not.toEqual(
+    rescaled.updateTriggers.renderTile,
+  );
+  const cachedTile = { device: {}, texture: {} };
+  const rendered = recolored.renderTile(cachedTile);
+  expect(mocks.texture).toHaveBeenCalledWith(
+    cachedTile.device,
+    asset.presentation.colormap,
+    true,
+    { alphaRamp: true },
+  );
+  expect(rendered.renderPipeline[0].props.textureName).toBe(cachedTile.texture);
+  recolored.renderTile(cachedTile);
+  expect(mocks.texture).toHaveBeenCalledTimes(1);
 });

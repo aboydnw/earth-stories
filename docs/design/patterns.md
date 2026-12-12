@@ -383,5 +383,6 @@ The focused map canvas keeps title and narrative above the map, matching ordinar
 reader order. The inspector surface extends through its scroll content. Map
 projection offers Mercator and Globe; globe is disabled for incompatible renderers
 and explicitly resets to Mercator when turned off. Keep 3D buildings with guidance
-about zoom and pitch. Terrain is no longer offered in the ordinary map inspector;
-previously authored terrain remains in the schema and shared renderer.
+about zoom and pitch. New terrain is no longer offered in the ordinary map inspector. Previously
+authored terrain remains in the schema and shared renderer, with a conditional
+Terrain checkbox so authors can switch it off.

@@ -1,3 +1,4 @@
+import { DataLibraryPanel } from "./DataLibraryPanel";
 import {
   assignChapterSource,
   acceptsChapterSource,
@@ -185,6 +186,7 @@ export function App() {
   const [workspacePath, setWorkspacePath] = useState<string | null>(null);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const persistedProjectRef = useRef<StoryProject | null>(null);
+  const [savedProject, setSavedProject] = useState<StoryProject | null>(null);
   const prePublishViewRef = useRef<{
     editorRegion: EditorRegion;
   } | null>(null);
@@ -449,6 +451,7 @@ export function App() {
     setArtworkSelection(null);
     setProject(next);
     persistedProjectRef.current = structuredClone(next);
+    setSavedProject(persistedProjectRef.current);
     setBasemapStyleDraft(next.basemap.styleUrl);
     setActiveChapter(next.chapters[0]?.id ?? "");
     setInspectorMode("chapter");
@@ -645,10 +648,10 @@ export function App() {
       manifest: resolvePreviewManifest(
         project,
         localReadiness.manifest,
-        persistedProjectRef.current ?? project,
+        savedProject ?? project,
       ),
     };
-  }, [localReadiness, project]);
+  }, [localReadiness, project, savedProject]);
   const publication = publicationResult.manifest;
   useEffect(() => {
     if (project && route.page === "story" && route.preview && publication)
@@ -677,12 +680,12 @@ export function App() {
           manifest: resolvePreviewManifest(
             project,
             result.manifest,
-            persistedProjectRef.current ?? project,
+            savedProject ?? project,
           ),
           error: null,
         }
       : { manifest: null, error: result.message };
-  }, [project, publication, selectedChapter]);
+  }, [project, publication, selectedChapter, savedProject]);
   const savedChapter = persistedProjectRef.current?.chapters.find(
     (chapter) => chapter.id === selectedChapter?.id,
   );
@@ -830,6 +833,7 @@ export function App() {
         setProject(current);
         if (current?.id === submitted.id) {
           persistedProjectRef.current = saved;
+          setSavedProject(saved);
           setSaveState(current === saved ? "saved" : "changed");
           publicationReadiness.invalidate();
         }
@@ -1343,14 +1347,17 @@ export function App() {
             ? [...current.chapters, intendedChapter]
             : current.chapters,
       }));
-      if (
-        target &&
-        acceptsChapterSource(
-          project.chapters.find((c) => c.id === target.chapterId)!,
-          source,
+      if (target) {
+        if (
+          acceptsChapterSource(
+            projectRef.current?.chapters.find((c) => c.id === target.chapterId),
+            source,
+          )
         )
-      )
-        finishDataSelection(target, source);
+          finishDataSelection(target, source);
+        else
+          showError(new Error("Choose a source compatible with this chapter."));
+      }
       if (!targetChapterId && fulfillsCreationIntent) {
         setActiveChapter(intendedChapter.id);
         setInspectorMode("chapter");
@@ -2523,27 +2530,27 @@ export function App() {
                     </button>
                   </form>
                 </section>
-                <section>
-                  <h3>Data library</h3>
-                  <label>
-                    Search data
-                    <input
-                      type="search"
-                      value={dataSearch}
-                      onChange={(event) => setDataSearch(event.target.value)}
-                      placeholder="Find uploaded data or examples"
-                    />
-                  </label>
-                  <p>
-                    Choose from story data, shared workspace data, and public
-                    examples.
-                  </p>
+                <DataLibraryPanel
+                  project={project}
+                  workspaceSources={workspaceSources}
+                  connections={examples?.connections ?? []}
+                  target={dataTarget}
+                  search={dataSearch}
+                  onSearch={setDataSearch}
+                  loading={libraryLoading}
+                  error={libraryError}
+                  onSelect={addChapterFromSource}
+                  onSelectShared={selectWorkspaceSource}
+                  onSelectExample={addExampleConnection}
+                  onEdit={setSelectedSourceId}
+                  onRemove={removeSource}
+                >
                   {project.dataAssets.length ? (
                     <div className="project-data-list project-data-list--raw">
                       {project.dataAssets
                         .filter(
                           (asset) =>
-                            ![...project.sources, ...workspaceSources].some(
+                            !project.sources.some(
                               (source) =>
                                 source.id === asset.preparedSourceId ||
                                 ("path" in source &&
@@ -2802,156 +2809,7 @@ export function App() {
                         })}
                     </div>
                   ) : null}
-                  {project.sources.length ? (
-                    <div className="project-data-list">
-                      {project.sources
-                        .filter(
-                          (source) =>
-                            source.label
-                              .toLowerCase()
-                              .includes(dataSearch.toLowerCase()) &&
-                            (!dataTarget ||
-                              acceptsChapterSource(
-                                project.chapters.find(
-                                  (c) => c.id === dataTarget.chapterId,
-                                )!,
-                                source,
-                              )),
-                        )
-                        .map((source) => {
-                          const chapterCount = project.chapters.filter(
-                            (chapter) =>
-                              ("sourceId" in chapter &&
-                                chapter.sourceId === source.id) ||
-                              ("overlaySourceIds" in chapter &&
-                                chapter.overlaySourceIds?.includes(source.id)),
-                          ).length;
-                          return (
-                            <article
-                              key={source.id}
-                              className="project-data-item"
-                            >
-                              <div>
-                                <span>{source.kind}</span>
-                                <strong>{source.label}</strong>
-                                <small>
-                                  {source.delivery} · used by {chapterCount}{" "}
-                                  chapter
-                                  {chapterCount === 1 ? "" : "s"}
-                                </small>
-                              </div>
-                              <div className="project-data-item__actions">
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedSourceId(source.id)}
-                                >
-                                  Edit details
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => addChapterFromSource(source)}
-                                >
-                                  <Plus size={14} />{" "}
-                                  {dataTarget?.mode === "overlay"
-                                    ? "Add overlay"
-                                    : dataTarget
-                                      ? "Use for chapter"
-                                      : "Add to story"}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => removeSource(source)}
-                                  disabled={chapterCount > 0}
-                                  aria-label={`Remove ${source.label} from the project data library`}
-                                >
-                                  <Trash size={14} />
-                                </button>
-                              </div>
-                            </article>
-                          );
-                        })}
-                    </div>
-                  ) : null}
-                  {libraryLoading ? (
-                    <p role="status">Loading shared data…</p>
-                  ) : null}
-                  {libraryError ? <p role="status">{libraryError}</p> : null}
-                  <div className="project-data-list">
-                    {workspaceSources
-                      .filter(
-                        (source) =>
-                          !project.sources.some(
-                            (existing) => existing.id === source.id,
-                          ) &&
-                          source.label
-                            .toLowerCase()
-                            .includes(dataSearch.toLowerCase()) &&
-                          (!dataTarget ||
-                            acceptsChapterSource(
-                              project.chapters.find(
-                                (c) => c.id === dataTarget.chapterId,
-                              ),
-                              source,
-                            )),
-                      )
-                      .map((source) => (
-                        <article className="project-data-item" key={source.id}>
-                          <div>
-                            <span>{source.kind} · shared data</span>
-                            <strong>{source.label}</strong>
-                          </div>
-                          <ActionButton
-                            onClick={() => void selectWorkspaceSource(source)}
-                          >
-                            {dataTarget?.mode === "overlay"
-                              ? "Add overlay"
-                              : dataTarget
-                                ? "Use for chapter"
-                                : "Add to story"}
-                          </ActionButton>
-                        </article>
-                      ))}
-                  </div>
-                  {examples?.connections.length ? (
-                    <div>
-                      <h4>Example connections</h4>
-
-                      <div className="example-data-list">
-                        {examples.connections
-                          .filter(
-                            (example) =>
-                              `${example.title} ${example.kind}`
-                                .toLowerCase()
-                                .includes(dataSearch.toLowerCase()) &&
-                              !project.sources.some(
-                                (source) =>
-                                  "locator" in source &&
-                                  source.locator === example.locator,
-                              ) &&
-                              (!dataTarget ||
-                                project.chapters.some(
-                                  (c) =>
-                                    c.id === dataTarget.chapterId &&
-                                    (c.type === "map" ||
-                                      c.type === "scrolly" ||
-                                      c.type === "flyover"),
-                                )),
-                          )
-                          .map((example) => (
-                            <button
-                              key={example.id}
-                              type="button"
-                              onClick={() => addExampleConnection(example)}
-                            >
-                              <span>{example.kind}</span>
-                              <strong>{example.title}</strong>
-                              <small>{example.description}</small>
-                            </button>
-                          ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </section>
+                </DataLibraryPanel>
               </div>
             ) : null}
             {inspectorMode === "story" ? (
@@ -3420,6 +3278,7 @@ export function App() {
             const saved = await saveProject(next);
             setProject(saved);
             persistedProjectRef.current = structuredClone(saved);
+            setSavedProject(persistedProjectRef.current);
             setSaveState("saved");
             publicationReadiness.invalidate();
             await refreshProjects();

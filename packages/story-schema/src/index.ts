@@ -36,3 +36,5 @@ export * from "./compositionEditing.js";
 export * from "./publicationComposition.js";
 
 export * from "./manualStorytelling.js";
+
+export * from "./mapCapabilities.js";

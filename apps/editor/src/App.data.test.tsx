@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -13,11 +14,18 @@ import {
   storyProjectSchema,
   createDefaultSourceProvenance,
   type StoryProject,
+  type PublicationManifest,
 } from "@earth-stories/story-schema";
 import { readFile } from "node:fs/promises";
 import { App } from "./App";
 vi.mock("./ChapterCanvas", () => ({
-  ChapterCanvas: () => <div>Map canvas</div>,
+  ChapterCanvas: ({
+    focusedManifest,
+  }: {
+    focusedManifest: PublicationManifest | null;
+  }) => (
+    <div data-testid="canvas">{JSON.stringify(focusedManifest?.assets)}</div>
+  ),
 }));
 const api = vi.hoisted(() => ({
   openProject: vi.fn(),
@@ -188,4 +196,94 @@ it("uses shared workspace data in the pending chapter without overwriting draft 
   expect(saved.sources).toContainEqual(source);
   expect(saved.chapters).toHaveLength(2);
   expect(saved.chapters[1]).toMatchObject({ type: "map", sourceId: "shared" });
+});
+
+it("keeps raw project files visible when shared data has the same relative path", async () => {
+  project.dataAssets = [
+    {
+      id: "raw",
+      label: "rainfall.nc",
+      path: "assets/rainfall.nc",
+      format: "netcdf",
+      sizeBytes: 30,
+      createdAt: new Date().toISOString(),
+      preparedSourceId: null,
+    },
+  ];
+  api.listWorkspaceData.mockResolvedValue({
+    sources: [
+      {
+        id: "shared-rain",
+        kind: "local-geojson",
+        label: "Shared rain",
+        path: "assets/rainfall.nc",
+        delivery: "included",
+        attribution: null,
+        sizeBytes: 30,
+        provenance: createDefaultSourceProvenance(),
+      },
+    ],
+    invalidEntries: [],
+  });
+  await openEditor();
+  fireEvent.click(screen.getByRole("button", { name: /Add chapter/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Map/ }));
+  await screen.findByText("Shared rain");
+  expect(screen.getByText("rainfall.nc")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Inspect" })).toBeTruthy();
+});
+
+it("explains an incompatible upload without changing the target chapter", async () => {
+  project.chapters = [
+    {
+      id: "image",
+      type: "image",
+      title: "Photo",
+      narrative: "",
+      sourceId: "missing-image",
+      alt: "",
+      caption: "",
+    },
+  ];
+  await openEditor();
+  fireEvent.click(screen.getByRole("button", { name: /Choose data/ }));
+  fireEvent.change(screen.getByLabelText(/Choose a file/), {
+    target: {
+      files: [new File(["{}"], "roads.geojson", { type: "application/json" })],
+    },
+  });
+  await screen.findByText("Choose a source compatible with this chapter.");
+  const saved = await save();
+  expect(saved.chapters[0]).toMatchObject({ sourceId: "missing-image" });
+  expect(saved.sources).toHaveLength(1);
+});
+
+it("refreshes saved preview routing even when the draft changes during save", async () => {
+  await openEditor();
+  fireEvent.click(screen.getByRole("button", { name: /Add chapter/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Map/ }));
+  fireEvent.click(screen.getByRole("button", { name: /States and provinces/ }));
+  expect(screen.getByTestId("canvas").textContent).toContain(
+    "https://example.org/admin.pmtiles",
+  );
+  let finish!: (value: StoryProject) => void;
+  api.saveProject.mockImplementationOnce(
+    () =>
+      new Promise<StoryProject>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+  await waitFor(() => expect(api.saveProject).toHaveBeenCalled());
+  fireEvent.change(screen.getByLabelText("Chapter title"), {
+    target: { value: "Edited while saving" },
+  });
+  const submitted = api.saveProject.mock.calls.at(-1)![0] as StoryProject;
+  await act(async () => finish(structuredClone(submitted)));
+  await waitFor(() =>
+    expect(screen.getByTestId("canvas").textContent).toContain("/content"),
+  );
+  expect(
+    (screen.getByLabelText("Chapter title") as HTMLInputElement).value,
+  ).toBe("Edited while saving");
 });

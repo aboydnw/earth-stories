@@ -224,3 +224,33 @@ it("offers supported projections and keeps buildings with a pitch hint", async (
   expect(screen.getByRole("checkbox", { name: "3D buildings" })).toBeTruthy();
   expect(screen.queryByRole("checkbox", { name: "Terrain" })).toBeNull();
 });
+
+it("lets authors disable terrain preserved on an existing map", async () => {
+  const update = vi.fn();
+  renderInspector(
+    {
+      id: "map",
+      type: "map",
+      title: "Map",
+      narrative: "",
+      sourceId: "coast",
+      camera: {
+        center: [0, 0],
+        zoom: 2,
+        bearing: 0,
+        pitch: 0,
+        terrain: { enabled: true, exaggeration: 2 },
+      },
+    },
+    update,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Map projection/ }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "Terrain" }));
+  expect(update).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      camera: expect.objectContaining({
+        terrain: { enabled: false, exaggeration: 2 },
+      }),
+    }),
+  );
+});

@@ -1,3 +1,4 @@
+import { supportsGlobeSourceKind } from "@earth-stories/story-schema";
 import { resolveMapAsset } from "./resolveMapAppearance.js";
 import {
   lazy,
@@ -152,7 +153,7 @@ const terrainCompatible = (asset: PublicationAsset) =>
   asset.kind === "xyz";
 
 export const supportsGlobeProjection = (asset: PublicationAsset) =>
-  asset.kind === "pmtiles" || asset.kind === "geojson" || asset.kind === "xyz";
+  supportsGlobeSourceKind(asset.kind);
 
 const ignoreTimeBounds = () => undefined;
 

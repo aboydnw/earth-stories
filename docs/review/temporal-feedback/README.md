@@ -68,7 +68,7 @@ screen video**. Findings were corroborated against code and fresh browser runs.
 | 110–239 s; 586–648 s | Adding data jumps between panels; library duplicates files and omits examples.                                     | One side-panel destination, upload/connect/library sections, searchable bounded lists, workspace sources and examples, no duplicate raw/usable entries.                                                                                                                                   |
 | 254–276 s            | Map precedes title/narrative in the editor.                                                                        | Remove the editor-only CSS reordering.                                                                                                                                                                                                                                                    |
 | 287–418 s            | Layer controls look unstyled; overlay upload creates another map.                                                  | Use shared buttons, readable source rows, and preserve a primary/overlay destination across upload, library selection, connection, and conversion.                                                                                                                                        |
-| 424–574 s            | Projection controls are confusing; first asks to remove buildings, then retracts that request after finding pitch. | Keep buildings and pitch. Offer the two supported projections with compatibility guidance; explicitly reset Mercator when globe is disabled. Remove terrain from this inspector without deleting authored terrain support.                                                                |
+| 424–574 s            | Projection controls are confusing; first asks to remove buildings, then retracts that request after finding pitch. | Keep buildings and pitch. Offer the two supported projections with compatibility guidance; explicitly reset Mercator when globe is disabled. Remove new terrain authoring from this inspector; existing enabled terrain has a switch to turn it off.                                      |
 
 The source failure, accidental chapter creation, layout mismatch, and surface
 height are defects. The simpler library, immediate chapter creation, and projection
@@ -101,3 +101,15 @@ Type checking, UI contracts, repository independence, editor/reader build,
 publication build, Storybook build, and offline runtime verification passed.
 Desktop preview and authoring evidence use a 1440px viewport; static-reader
 evidence uses 390px. The complete browser scripts assert no runtime exceptions.
+
+## Review follow-up
+
+- Preserve raw project files when a shared-library source has the same relative path.
+- Refresh both preview manifests when saved state changes, including edits made during a save.
+- Explain incompatible uploads and validate against the current chapter state.
+- Share globe capability checks between authoring and publication.
+- Extract library search and source rows into `DataLibraryPanel`; conversion job controls remain with their owner in `App`.
+- Keep exact chart values accessible on bar buttons without hover-driven live announcements.
+- Reuse Zarr tiles for colormap changes by creating lookup textures during rendering. Rescale remains part of the cache identity because `getTileData` normalizes the pixel values before creating the texture.
+
+Follow-up validation: all 1,764 tests across 246 files, type checking, UI and independence checks, editor/publication/Storybook builds, offline runtime (28 same-origin paths), and the desktop reader browser proof passed. Changed files pass formatting; the same four baseline formatting failures remain. The first full test attempt lacked local-server permission; the authorized rerun passed.
