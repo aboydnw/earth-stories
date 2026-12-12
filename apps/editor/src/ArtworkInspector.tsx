@@ -207,7 +207,6 @@ export function ArtworkInspector({
             size="sm"
             type="button"
             variant="surface"
-            aria-pressed={shared}
             onClick={() => onSharedChange(!shared)}
           >
             {shared ? "Stop shared editing" : "Edit shared scene"}

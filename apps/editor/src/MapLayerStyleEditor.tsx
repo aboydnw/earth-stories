@@ -1,4 +1,13 @@
-import { IconButton } from "@earth-stories/ui";
+import {
+  IconButton,
+  ActionButton,
+  CheckboxField,
+  FormField,
+  InspectorSection,
+  NumberInput,
+  SelectInput,
+  TextInput,
+} from "@earth-stories/ui";
 import { awaitsFirstMapLayer } from "./chapterDataTarget";
 import { ArrowDown, ArrowUp, DotsThree, Plus } from "@phosphor-icons/react";
 import {
@@ -9,15 +18,7 @@ import {
   type ProjectSource,
   type SourcePresentation,
 } from "@earth-stories/story-schema";
-import {
-  ActionButton,
-  CheckboxField,
-  FormField,
-  InspectorSection,
-  NumberInput,
-  SelectInput,
-  TextInput,
-} from "@earth-stories/ui";
+
 type MapChapter = Extract<
   ProjectChapter,
   { type: "map" | "scrolly" | "flyover" }

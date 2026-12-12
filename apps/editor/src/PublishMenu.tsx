@@ -67,7 +67,6 @@ export function PublishMenu({
       <ActionButton
         type="button"
         variant={subdued ? "surface" : "solid"}
-
         disabled={disabled}
         aria-label="Publish"
         aria-haspopup="menu"

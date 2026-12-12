@@ -295,19 +295,21 @@ export function IconButton({
   variant = "ghost",
   size = "md",
   ...props
-}: PropsWithChildren<{ label: string } & ActionButtonProps>) {
+}: PropsWithChildren<
+  { label: string; size?: "sm" | "md" | "lg" } & Omit<ActionButtonProps, "size">
+>) {
+  const dimension = { sm: "9", md: "10", lg: "11" }[size];
   return (
     <Button
-      {...props}
       variant={variant}
       size={size}
       aria-label={label}
       title={label}
-      minW={size === "sm" ? "9" : size === "lg" ? "11" : "10"}
-      w={size === "sm" ? "9" : size === "lg" ? "11" : "10"}
-      h={size === "sm" ? "9" : size === "lg" ? "11" : "10"}
-      alignSelf="start"
+      minW={dimension}
+      w={dimension}
+      h={dimension}
       px="0"
+      {...props}
     >
       {children}
     </Button>

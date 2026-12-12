@@ -3454,7 +3454,7 @@ nav {
   width: 100%;
   justify-content: space-between;
 }
-.workspace-create > button {
+.workspace-create__controls > button {
   min-width: 154px;
 }
 .embed-result > button {
@@ -3609,4 +3609,9 @@ nav {
   .workspace-data-form__modes button {
     padding: 8px;
   }
+}
+
+.project-list__open:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }

@@ -1,7 +1,11 @@
-import { IconButton } from "@earth-stories/ui";
+import {
+  IconButton,
+  ActionButton,
+  FormField,
+  TextInput,
+} from "@earth-stories/ui";
 import type { ReactNode } from "react";
 import type { ProjectSource, StoryProject } from "@earth-stories/story-schema";
-import { ActionButton, FormField, TextInput } from "@earth-stories/ui";
 import { Trash } from "@phosphor-icons/react";
 import type { ExampleConnection } from "./api";
 import {

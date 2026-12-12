@@ -1,4 +1,10 @@
-import { IconButton } from "@earth-stories/ui";
+import {
+  IconButton,
+  ActionButton,
+  ProgressPresentation,
+  PublicationFinding,
+  StatusNotice,
+} from "@earth-stories/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
@@ -15,12 +21,6 @@ import type { StoryProject } from "@earth-stories/story-schema";
 import type { AuthoringReadiness } from "@earth-stories/publisher/readiness";
 import { compileProject } from "@earth-stories/publisher/compile";
 import { geolibreContinuationStatus } from "@earth-stories/publisher/geolibre";
-import {
-  ActionButton,
-  ProgressPresentation,
-  PublicationFinding,
-  StatusNotice,
-} from "@earth-stories/ui";
 import {
   exportProject,
   shareCardUrl,

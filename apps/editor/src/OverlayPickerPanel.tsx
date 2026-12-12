@@ -1,7 +1,6 @@
-import { ActionButton } from "@earth-stories/ui";
+import { ActionButton, PanelShell } from "@earth-stories/ui";
 import { useMemo, useState } from "react";
 import type { ProjectSource } from "@earth-stories/story-schema";
-import { PanelShell } from "@earth-stories/ui";
 
 export function OverlayPickerPanel({
   open,

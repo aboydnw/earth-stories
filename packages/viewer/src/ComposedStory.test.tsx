@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { StoryViewer } from "./StoryViewer.js";
 import { readFileSync } from "node:fs";
@@ -136,4 +136,25 @@ it("preserves authored sections when the theme is Atlas", () => {
   expect(
     screen.getAllByRole("img", { name: "Supplied fjord" }).length,
   ).toBeGreaterThan(0);
+});
+
+it("uses action labels without a contradictory pressed state for motion", () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const { container } = render(<StoryViewer manifest={fixture()} />);
+  const stop = screen.getByRole("button", { name: "Turn motion off" });
+  expect(stop.hasAttribute("aria-pressed")).toBe(false);
+  fireEvent.click(stop);
+  const enable = screen.getByRole("button", { name: "Enable motion" });
+  expect(enable.hasAttribute("aria-pressed")).toBe(false);
+  expect(
+    container.querySelector('[data-composition-mode="static"]'),
+  ).toBeTruthy();
+  fireEvent.click(enable);
+  expect(
+    container.querySelector('[data-composition-mode="motion"]'),
+  ).toBeTruthy();
 });

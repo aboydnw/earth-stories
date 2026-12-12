@@ -50,6 +50,8 @@ Role names in this guide are not new component props. Do not write
   and visual order. Keep destructive confirmation visually distinct. Cancel is
   normally tertiary; a neutral secondary Cancel is acceptable for destructive
   confirmation when it makes the safe exit easier to find.
+- A toggle with `aria-pressed` keeps a fixed label. If the label changes to the
+  next action (Enable motion / Turn motion off), use an ordinary button instead.
 - Use an 8px gap within an action group and 12px between groups, through the
   shared spacing scale. Keep adjacent controls the same height. Separate Delete
   from routine editing actions; do not make it the default focused action.

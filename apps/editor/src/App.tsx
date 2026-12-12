@@ -704,6 +704,7 @@ export function App() {
       : null;
   const selectedSourceDetails =
     project?.sources.find(({ id }) => id === selectedSourceId) ?? null;
+  const dataDialogOpen = inspectorMode === "data" && !selectedSourceDetails;
   async function handleCreate(event: React.FormEvent) {
     event.preventDefault();
     try {
@@ -2170,7 +2171,6 @@ export function App() {
         <ActionButton
           type="button"
           variant="surface"
-
           disabled={saveState !== "changed" && saveState !== "save-error"}
           onClick={() => void persist()}
         >
@@ -2186,9 +2186,7 @@ export function App() {
         </ActionButton>
         <PublishMenu
           subdued={
-            publishOpen ||
-            Boolean(pendingProvisioning) ||
-            (inspectorMode === "data" && !selectedSourceDetails)
+            publishOpen || Boolean(pendingProvisioning) || dataDialogOpen
           }
           open={publishMenuOpen}
           onOpenChange={setPublishMenuOpen}
@@ -2277,7 +2275,7 @@ export function App() {
         canvas={editorCanvas}
         inspector={
           <div className="author-panel" id="top">
-            {error && !(inspectorMode === "data" && !selectedSourceDetails) ? (
+            {error && !dataDialogOpen ? (
               <p className="error-message" role="alert">
                 {error}
               </p>
@@ -2591,8 +2589,7 @@ export function App() {
                 </details>
               </div>
             ) : null}
-            {inspectorMode === "chapter" ||
-            (inspectorMode === "data" && !selectedSourceDetails) ? (
+            {inspectorMode === "chapter" || dataDialogOpen ? (
               <>
                 {selectedChapter?.type === "scrolly" && (
                   <GuidedStopsEditor
@@ -2772,10 +2769,7 @@ export function App() {
         }
       />
       <PanelShell
-        open={
-          Boolean(pendingProvisioning) ||
-          (inspectorMode === "data" && !selectedSourceDetails)
-        }
+        open={Boolean(pendingProvisioning) || dataDialogOpen}
         closeOnInteractOutside={!pendingProvisioning}
         title={
           provisioningDisclosure

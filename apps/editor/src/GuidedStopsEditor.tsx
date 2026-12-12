@@ -1,6 +1,5 @@
-import { ActionButton } from "@earth-stories/ui";
+import { ActionButton, InspectorSection } from "@earth-stories/ui";
 import type { Camera, ProjectChapter } from "@earth-stories/story-schema";
-import { InspectorSection } from "@earth-stories/ui";
 import { captureStop, moveStop, tourStops } from "./guidedStops";
 export function GuidedStopsEditor({
   chapters,

@@ -75,6 +75,20 @@ const buttonRecipe = defineRecipe({
         color: "fg",
         borderColor: "border",
         shadow: "xs",
+        "&[data-tone=danger]": {
+          color: "status.danger.fg",
+          borderColor: "status.danger.border",
+          _hover: {
+            bg: "status.danger.subtle",
+            color: "status.danger.hover",
+            borderColor: "status.danger.fg",
+          },
+          _expanded: {
+            bg: "status.danger.subtle",
+            color: "status.danger.hover",
+            borderColor: "status.danger.fg",
+          },
+        },
         _hover: { bg: "bg.subtle", borderColor: "border.emphasized" },
         _expanded: { bg: "bg.subtle", borderColor: "border.emphasized" },
       },

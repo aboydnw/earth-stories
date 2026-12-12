@@ -62,6 +62,9 @@ export const ActionStates: Story = {
       <ActionButton variant="ghost" tone="danger">
         Remove layer
       </ActionButton>
+      <ActionButton variant="surface" tone="danger">
+        Discard pending changes
+      </ActionButton>
       <ActionButton variant="solid" tone="danger">
         Delete story
       </ActionButton>

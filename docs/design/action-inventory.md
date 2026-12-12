@@ -1,6 +1,8 @@
-# Interactive control assignments
+# Interactive control audit — PR #60
 
-Assessment and implementation: PR #60. This inventory covers authored controls in
+Point-in-time assessment and implementation: PR #60 (December 12, 2026).
+This is a historical audit, not a living registry or an enforcement mechanism.
+Use [the style guide](actions.md) for future changes. This inventory covers authored controls in
 the browser editor, shared product UI, and the single reader used by preview and
 publication. Each row represents a source control; repeated data rows, dates,
 chapters, and menu options inherit that assignment. Labels in braces are dynamic.
@@ -56,19 +58,19 @@ not a claim that every remote-service or platform-specific state was rendered.
 
 | Control                                                                   | Assignment          | Source                                      |
 | ------------------------------------------------------------------------- | ------------------- | ------------------------------------------- |
-| Back to editor                                                            | Secondary           | [2015](../../apps/editor/src/App.tsx#L2015) |
-| Skip to story editor                                                      | Navigation link     | [2165](../../apps/editor/src/App.tsx#L2165) |
-| Save                                                                      | Secondary           | [2170](../../apps/editor/src/App.tsx#L2170) |
+| Back to editor                                                            | Secondary           | [2016](../../apps/editor/src/App.tsx#L2016) |
+| Skip to story editor                                                      | Navigation link     | [2166](../../apps/editor/src/App.tsx#L2166) |
+| Save                                                                      | Secondary           | [2171](../../apps/editor/src/App.tsx#L2171) |
 | Preview                                                                   | Secondary           | [2179](../../apps/editor/src/App.tsx#L2179) |
-| Labs                                                                      | Tertiary disclosure | [2357](../../apps/editor/src/App.tsx#L2357) |
-| Enhance with AI                                                           | Secondary           | [2362](../../apps/editor/src/App.tsx#L2362) |
-| Add illustrated scene                                                     | Secondary           | [2387](../../apps/editor/src/App.tsx#L2387) |
-| Basemap and credits                                                       | Tertiary disclosure | [2541](../../apps/editor/src/App.tsx#L2541) |
-| Undo artwork                                                              | Tertiary            | [2685](../../apps/editor/src/App.tsx#L2685) |
-| Redo artwork                                                              | Tertiary            | [2693](../../apps/editor/src/App.tsx#L2693) |
-| Cancel                                                                    | Tertiary            | [2825](../../apps/editor/src/App.tsx#L2825) |
-| {discoveringConnection ? "Inspecting connection…" : "Inspect connection"} | Secondary           | [2894](../../apps/editor/src/App.tsx#L2894) |
-| {" "} {dynamic label}                                                     | Secondary           | [2956](../../apps/editor/src/App.tsx#L2956) |
+| Labs                                                                      | Tertiary disclosure | [2355](../../apps/editor/src/App.tsx#L2355) |
+| Enhance with AI                                                           | Secondary           | [2360](../../apps/editor/src/App.tsx#L2360) |
+| Add illustrated scene                                                     | Secondary           | [2385](../../apps/editor/src/App.tsx#L2385) |
+| Basemap and credits                                                       | Tertiary disclosure | [2539](../../apps/editor/src/App.tsx#L2539) |
+| Undo artwork                                                              | Tertiary            | [2682](../../apps/editor/src/App.tsx#L2682) |
+| Redo artwork                                                              | Tertiary            | [2690](../../apps/editor/src/App.tsx#L2690) |
+| Cancel                                                                    | Tertiary            | [2819](../../apps/editor/src/App.tsx#L2819) |
+| {discoveringConnection ? "Inspecting connection…" : "Inspect connection"} | Secondary           | [2888](../../apps/editor/src/App.tsx#L2888) |
+| {" "} {dynamic label}                                                     | Secondary           | [2950](../../apps/editor/src/App.tsx#L2950) |
 
 ### apps/editor/src/ArtworkChangeReview.tsx
 
@@ -80,27 +82,27 @@ not a claim that every remote-service or platform-specific state was rendered.
 
 | Control                                                | Assignment                     | Source                                                 |
 | ------------------------------------------------------ | ------------------------------ | ------------------------------------------------------ |
-| {shared ? "Stop shared editing" : "Edit shared scene"} | Secondary; selection indicator | [206](../../apps/editor/src/ArtworkInspector.tsx#L206) |
-| Make a copy here                                       | Secondary                      | [217](../../apps/editor/src/ArtworkInspector.tsx#L217) |
-| {Select group ${group.name}}                           | Secondary; selection indicator | [229](../../apps/editor/src/ArtworkInspector.tsx#L229) |
-| {Select ${object.name}}                                | Secondary; selection indicator | [245](../../apps/editor/src/ArtworkInspector.tsx#L245) |
-| {dynamic label}                                        | Tertiary                       | [308](../../apps/editor/src/ArtworkInspector.tsx#L308) |
-| {dynamic label}                                        | Tertiary                       | [325](../../apps/editor/src/ArtworkInspector.tsx#L325) |
-| Bring forward                                          | Tertiary                       | [521](../../apps/editor/src/ArtworkInspector.tsx#L521) |
-| Send backward                                          | Tertiary                       | [535](../../apps/editor/src/ArtworkInspector.tsx#L535) |
-| Replace motion                                         | Secondary                      | [564](../../apps/editor/src/ArtworkInspector.tsx#L564) |
-| Duplicate object                                       | Secondary                      | [579](../../apps/editor/src/ArtworkInspector.tsx#L579) |
-| Group selected objects                                 | Secondary                      | [602](../../apps/editor/src/ArtworkInspector.tsx#L602) |
-| Ungroup {g.name}                                       | Tertiary                       | [624](../../apps/editor/src/ArtworkInspector.tsx#L624) |
-| Remove selected objects                                | Quiet destructive              | [634](../../apps/editor/src/ArtworkInspector.tsx#L634) |
-| Add label                                              | Secondary                      | [650](../../apps/editor/src/ArtworkInspector.tsx#L650) |
-| Add shape                                              | Secondary                      | [659](../../apps/editor/src/ArtworkInspector.tsx#L659) |
-| Add image                                              | Secondary                      | [668](../../apps/editor/src/ArtworkInspector.tsx#L668) |
-| Beginning                                              | Tertiary                       | [699](../../apps/editor/src/ArtworkInspector.tsx#L699) |
-| End                                                    | Tertiary                       | [707](../../apps/editor/src/ArtworkInspector.tsx#L707) |
-| Scene settings                                         | Tertiary disclosure            | [716](../../apps/editor/src/ArtworkInspector.tsx#L716) |
-| Use existing scene                                     | Tertiary disclosure            | [741](../../apps/editor/src/ArtworkInspector.tsx#L741) |
-| Use selected scene here                                | Secondary                      | [758](../../apps/editor/src/ArtworkInspector.tsx#L758) |
+| {shared ? "Stop shared editing" : "Edit shared scene"} | Secondary                      | [206](../../apps/editor/src/ArtworkInspector.tsx#L206) |
+| Make a copy here                                       | Secondary                      | [216](../../apps/editor/src/ArtworkInspector.tsx#L216) |
+| {Select group ${group.name}}                           | Secondary; selection indicator | [228](../../apps/editor/src/ArtworkInspector.tsx#L228) |
+| {Select ${object.name}}                                | Secondary; selection indicator | [244](../../apps/editor/src/ArtworkInspector.tsx#L244) |
+| {dynamic label}                                        | Tertiary                       | [307](../../apps/editor/src/ArtworkInspector.tsx#L307) |
+| {dynamic label}                                        | Tertiary                       | [324](../../apps/editor/src/ArtworkInspector.tsx#L324) |
+| Bring forward                                          | Tertiary                       | [520](../../apps/editor/src/ArtworkInspector.tsx#L520) |
+| Send backward                                          | Tertiary                       | [534](../../apps/editor/src/ArtworkInspector.tsx#L534) |
+| Replace motion                                         | Secondary                      | [563](../../apps/editor/src/ArtworkInspector.tsx#L563) |
+| Duplicate object                                       | Secondary                      | [578](../../apps/editor/src/ArtworkInspector.tsx#L578) |
+| Group selected objects                                 | Secondary                      | [601](../../apps/editor/src/ArtworkInspector.tsx#L601) |
+| Ungroup {g.name}                                       | Tertiary                       | [623](../../apps/editor/src/ArtworkInspector.tsx#L623) |
+| Remove selected objects                                | Quiet destructive              | [633](../../apps/editor/src/ArtworkInspector.tsx#L633) |
+| Add label                                              | Secondary                      | [649](../../apps/editor/src/ArtworkInspector.tsx#L649) |
+| Add shape                                              | Secondary                      | [658](../../apps/editor/src/ArtworkInspector.tsx#L658) |
+| Add image                                              | Secondary                      | [667](../../apps/editor/src/ArtworkInspector.tsx#L667) |
+| Beginning                                              | Tertiary                       | [698](../../apps/editor/src/ArtworkInspector.tsx#L698) |
+| End                                                    | Tertiary                       | [706](../../apps/editor/src/ArtworkInspector.tsx#L706) |
+| Scene settings                                         | Tertiary disclosure            | [715](../../apps/editor/src/ArtworkInspector.tsx#L715) |
+| Use existing scene                                     | Tertiary disclosure            | [740](../../apps/editor/src/ArtworkInspector.tsx#L740) |
+| Use selected scene here                                | Secondary                      | [757](../../apps/editor/src/ArtworkInspector.tsx#L757) |
 
 ### apps/editor/src/ArtworkLayerEditor.tsx
 
@@ -173,24 +175,24 @@ not a claim that every remote-service or platform-specific state was rendered.
 
 | Control                                                | Assignment             | Source                                                 |
 | ------------------------------------------------------ | ---------------------- | ------------------------------------------------------ |
-| Edit details                                           | Tertiary               | [80](../../apps/editor/src/DataLibraryPanel.tsx#L80)   |
-| {action}                                               | Secondary              | [89](../../apps/editor/src/DataLibraryPanel.tsx#L89)   |
-| {Remove ${source.label} from the project data library} | Quiet destructive icon | [98](../../apps/editor/src/DataLibraryPanel.tsx#L98)   |
-| {${action}: ${example.title}}                          | Secondary              | [159](../../apps/editor/src/DataLibraryPanel.tsx#L159) |
+| Edit details                                           | Tertiary               | [84](../../apps/editor/src/DataLibraryPanel.tsx#L84)   |
+| {action}                                               | Secondary              | [93](../../apps/editor/src/DataLibraryPanel.tsx#L93)   |
+| {Remove ${source.label} from the project data library} | Quiet destructive icon | [102](../../apps/editor/src/DataLibraryPanel.tsx#L102) |
+| {${action}: ${example.title}}                          | Secondary              | [163](../../apps/editor/src/DataLibraryPanel.tsx#L163) |
 
 ### apps/editor/src/DataWorkspace.tsx
 
 | Control                                             | Assignment                                  | Source                                              |
 | --------------------------------------------------- | ------------------------------------------- | --------------------------------------------------- |
 | Add data                                            | Neutral selection toggle                    | [327](../../apps/editor/src/DataWorkspace.tsx#L327) |
-| Upload local file                                   | Neutral native control; selection indicator | [460](../../apps/editor/src/DataWorkspace.tsx#L460) |
-| Connect source                                      | Neutral native control; selection indicator | [468](../../apps/editor/src/DataWorkspace.tsx#L468) |
-| {addPending ? "Inspecting…" : "Inspect connection"} | Secondary                                   | [520](../../apps/editor/src/DataWorkspace.tsx#L520) |
-| Cancel                                              | Tertiary                                    | [557](../../apps/editor/src/DataWorkspace.tsx#L557) |
-| {addPending ? "Adding…" : "Add data"}               | Primary                                     | [564](../../apps/editor/src/DataWorkspace.tsx#L564) |
-| Back to data                                        | Tertiary                                    | [668](../../apps/editor/src/DataWorkspace.tsx#L668) |
-| Open story                                          | Secondary                                   | [682](../../apps/editor/src/DataWorkspace.tsx#L682) |
-| {attaching ? "Adding…" : "Add to story"}            | Primary                                     | [735](../../apps/editor/src/DataWorkspace.tsx#L735) |
+| Upload local file                                   | Neutral native control; selection indicator | [459](../../apps/editor/src/DataWorkspace.tsx#L459) |
+| Connect source                                      | Neutral native control; selection indicator | [467](../../apps/editor/src/DataWorkspace.tsx#L467) |
+| {addPending ? "Inspecting…" : "Inspect connection"} | Secondary                                   | [519](../../apps/editor/src/DataWorkspace.tsx#L519) |
+| Cancel                                              | Tertiary                                    | [556](../../apps/editor/src/DataWorkspace.tsx#L556) |
+| {addPending ? "Adding…" : "Add data"}               | Primary                                     | [563](../../apps/editor/src/DataWorkspace.tsx#L563) |
+| Back to data                                        | Tertiary                                    | [666](../../apps/editor/src/DataWorkspace.tsx#L666) |
+| Open story                                          | Secondary                                   | [680](../../apps/editor/src/DataWorkspace.tsx#L680) |
+| {attaching ? "Adding…" : "Add to story"}            | Primary                                     | [733](../../apps/editor/src/DataWorkspace.tsx#L733) |
 
 ### apps/editor/src/DesktopDiagnosticsPanel.tsx
 
@@ -272,12 +274,12 @@ not a claim that every remote-service or platform-specific state was rendered.
 
 | Control                           | Assignment                     | Source                                                |
 | --------------------------------- | ------------------------------ | ----------------------------------------------------- |
-| {stop.title // Stop ${index + 1}} | Secondary; selection indicator | [28](../../apps/editor/src/GuidedStopsEditor.tsx#L28) |
-| {Move stop ${index + 1} up}       | Tertiary                       | [38](../../apps/editor/src/GuidedStopsEditor.tsx#L38) |
-| {Move stop ${index + 1} down}     | Tertiary                       | [48](../../apps/editor/src/GuidedStopsEditor.tsx#L48) |
-| {Remove stop ${index + 1}}        | Quiet destructive              | [58](../../apps/editor/src/GuidedStopsEditor.tsx#L58) |
-| Capture new stop                  | Secondary                      | [77](../../apps/editor/src/GuidedStopsEditor.tsx#L77) |
-| Recapture selected stop           | Secondary                      | [91](../../apps/editor/src/GuidedStopsEditor.tsx#L91) |
+| {stop.title // Stop ${index + 1}} | Secondary; selection indicator | [27](../../apps/editor/src/GuidedStopsEditor.tsx#L27) |
+| {Move stop ${index + 1} up}       | Tertiary                       | [37](../../apps/editor/src/GuidedStopsEditor.tsx#L37) |
+| {Move stop ${index + 1} down}     | Tertiary                       | [47](../../apps/editor/src/GuidedStopsEditor.tsx#L47) |
+| {Remove stop ${index + 1}}        | Quiet destructive              | [57](../../apps/editor/src/GuidedStopsEditor.tsx#L57) |
+| Capture new stop                  | Secondary                      | [76](../../apps/editor/src/GuidedStopsEditor.tsx#L76) |
+| Recapture selected stop           | Secondary                      | [90](../../apps/editor/src/GuidedStopsEditor.tsx#L90) |
 
 ### apps/editor/src/IllustrationLayerControls.tsx
 
@@ -291,18 +293,18 @@ not a claim that every remote-service or platform-specific state was rendered.
 
 | Control                                    | Assignment          | Source                                                    |
 | ------------------------------------------ | ------------------- | --------------------------------------------------------- |
-| Replace unavailable layer                  | Secondary           | [98](../../apps/editor/src/MapLayerStyleEditor.tsx#L98)   |
-| Remove unavailable layer                   | Quiet destructive   | [107](../../apps/editor/src/MapLayerStyleEditor.tsx#L107) |
-| {Move ${source.label} down}                | Tertiary icon       | [151](../../apps/editor/src/MapLayerStyleEditor.tsx#L151) |
-| {Move ${source.label} up}                  | Tertiary icon       | [161](../../apps/editor/src/MapLayerStyleEditor.tsx#L161) |
-| {Settings for ${source.label}}             | Tertiary disclosure | [174](../../apps/editor/src/MapLayerStyleEditor.tsx#L174) |
-| {Reset ${source.label} to shared defaults} | Tertiary            | [257](../../apps/editor/src/MapLayerStyleEditor.tsx#L257) |
-| Shared source defaults                     | Tertiary disclosure | [274](../../apps/editor/src/MapLayerStyleEditor.tsx#L274) |
-| Edit shared source defaults                | Tertiary            | [280](../../apps/editor/src/MapLayerStyleEditor.tsx#L280) |
-| Use basemap only                           | Tertiary            | [290](../../apps/editor/src/MapLayerStyleEditor.tsx#L290) |
-| Replace layer                              | Secondary           | [300](../../apps/editor/src/MapLayerStyleEditor.tsx#L300) |
-| Remove layer                               | Quiet destructive   | [309](../../apps/editor/src/MapLayerStyleEditor.tsx#L309) |
-| Add layer                                  | Secondary           | [324](../../apps/editor/src/MapLayerStyleEditor.tsx#L324) |
+| Replace unavailable layer                  | Secondary           | [99](../../apps/editor/src/MapLayerStyleEditor.tsx#L99)   |
+| Remove unavailable layer                   | Quiet destructive   | [108](../../apps/editor/src/MapLayerStyleEditor.tsx#L108) |
+| {Move ${source.label} down}                | Tertiary icon       | [152](../../apps/editor/src/MapLayerStyleEditor.tsx#L152) |
+| {Move ${source.label} up}                  | Tertiary icon       | [162](../../apps/editor/src/MapLayerStyleEditor.tsx#L162) |
+| {Settings for ${source.label}}             | Tertiary disclosure | [175](../../apps/editor/src/MapLayerStyleEditor.tsx#L175) |
+| {Reset ${source.label} to shared defaults} | Tertiary            | [258](../../apps/editor/src/MapLayerStyleEditor.tsx#L258) |
+| Shared source defaults                     | Tertiary disclosure | [275](../../apps/editor/src/MapLayerStyleEditor.tsx#L275) |
+| Edit shared source defaults                | Tertiary            | [281](../../apps/editor/src/MapLayerStyleEditor.tsx#L281) |
+| Use basemap only                           | Tertiary            | [291](../../apps/editor/src/MapLayerStyleEditor.tsx#L291) |
+| Replace layer                              | Secondary           | [301](../../apps/editor/src/MapLayerStyleEditor.tsx#L301) |
+| Remove layer                               | Quiet destructive   | [310](../../apps/editor/src/MapLayerStyleEditor.tsx#L310) |
+| Add layer                                  | Secondary           | [325](../../apps/editor/src/MapLayerStyleEditor.tsx#L325) |
 
 ### apps/editor/src/MarkdownToolbar.tsx
 
@@ -324,8 +326,8 @@ not a claim that every remote-service or platform-specific state was rendered.
 
 | Control                      | Assignment            | Source                                                 |
 | ---------------------------- | --------------------- | ------------------------------------------------------ |
-| {source.label} {source.kind} | Secondary chooser row | [45](../../apps/editor/src/OverlayPickerPanel.tsx#L45) |
-| Add data                     | Secondary             | [58](../../apps/editor/src/OverlayPickerPanel.tsx#L58) |
+| {source.label} {source.kind} | Secondary chooser row | [44](../../apps/editor/src/OverlayPickerPanel.tsx#L44) |
+| Add data                     | Secondary             | [57](../../apps/editor/src/OverlayPickerPanel.tsx#L57) |
 
 ### apps/editor/src/ProvisioningDialog.tsx
 
@@ -349,7 +351,7 @@ not a claim that every remote-service or platform-specific state was rendered.
 | Control                                                      | Assignment             | Source                                          |
 | ------------------------------------------------------------ | ---------------------- | ----------------------------------------------- |
 | Publish                                                      | Neutral native control | [67](../../apps/editor/src/PublishMenu.tsx#L67) |
-| Publish publicly Choose a profile and build your publication | Tertiary menu item     | [86](../../apps/editor/src/PublishMenu.tsx#L86) |
+| Publish publicly Choose a profile and build your publication | Tertiary menu item     | [85](../../apps/editor/src/PublishMenu.tsx#L85) |
 
 ### apps/editor/src/PublishPanel.tsx
 
@@ -510,8 +512,8 @@ not a claim that every remote-service or platform-specific state was rendered.
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------- |
 | {stage.label} {stage.description ?? workflowStateCopy[stage.state]} {workflowStateCopy[stage.state]} | Neutral native control; selection indicator | [45](../../packages/ui/src/ProductPatterns.tsx#L45)   |
 | {actionLabel}                                                                                        | Secondary                                   | [85](../../packages/ui/src/ProductPatterns.tsx#L85)   |
-| {label}                                                                                              | Neutral workflow navigation                 | [300](../../packages/ui/src/ProductPatterns.tsx#L300) |
-| {title} {dynamic label} {dynamic label} {dynamic label}                                              | Tertiary                                    | [354](../../packages/ui/src/ProductPatterns.tsx#L354) |
+| {label}                                                                                              | Neutral workflow navigation                 | [303](../../packages/ui/src/ProductPatterns.tsx#L303) |
+| {title} {dynamic label} {dynamic label} {dynamic label}                                              | Tertiary                                    | [356](../../packages/ui/src/ProductPatterns.tsx#L356) |
 
 ### packages/ui/src/StatePanel.tsx
 
@@ -542,9 +544,9 @@ not a claim that every remote-service or platform-specific state was rendered.
 
 ### packages/viewer/src/ComposedStory.tsx
 
-| Control                                        | Assignment              | Source                                                  |
-| ---------------------------------------------- | ----------------------- | ------------------------------------------------------- |
-| {paused ? "Enable motion" : "Turn motion off"} | Reader selection/toggle | [358](../../packages/viewer/src/ComposedStory.tsx#L358) |
+| Control                                        | Assignment             | Source                                                  |
+| ---------------------------------------------- | ---------------------- | ------------------------------------------------------- |
+| {paused ? "Enable motion" : "Turn motion off"} | Reader neutral utility | [358](../../packages/viewer/src/ComposedStory.tsx#L358) |
 
 ### packages/viewer/src/FlyoverChapter.tsx
 
@@ -618,7 +620,6 @@ not a claim that every remote-service or platform-specific state was rendered.
 - Programmatic download anchors are not visible controls. The application's
   hosted-unavailable screen has no actions.
 
-247 source controls reviewed. This is an implementation snapshot, not an
-automatically enforced registry; update the affected assignments when adding or
-changing controls. Existing state tests and composed browser checks provide
+247 source controls reviewed. This is a point-in-time snapshot for PR #60, not an automatically enforced
+registry. Future changes follow actions.md; this table is retained as audit evidence. Existing state tests and composed browser checks provide
 behavioral evidence; a source inventory alone does not prove visual compliance.

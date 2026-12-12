@@ -326,7 +326,6 @@ export function DataWorkspace({
             <div className="data-workspace__add">
               <ActionButton
                 variant={addOpen ? "surface" : "solid"}
-
                 type="button"
                 onClick={() => openAddPanel("upload")}
               >
@@ -563,7 +562,6 @@ export function DataWorkspace({
             </ActionButton>
             <ActionButton
               variant="solid"
-
               type="submit"
               disabled={
                 addPending ||
