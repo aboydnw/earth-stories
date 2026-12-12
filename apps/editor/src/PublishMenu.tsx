@@ -7,6 +7,7 @@ export function PublishMenu({
   open,
   onOpenChange,
   disabled = false,
+  subdued = false,
   onLoadReadiness,
   onPublish,
 }: {
@@ -17,6 +18,7 @@ export function PublishMenu({
   sourceCount: number;
   previewReviewed: boolean;
   disabled?: boolean;
+  subdued?: boolean;
   unsaved?: boolean;
   onLoadReadiness: () => void;
   onPublish: () => void;
@@ -64,7 +66,7 @@ export function PublishMenu({
     <div className="publish-menu" ref={rootRef}>
       <ActionButton
         type="button"
-        variant="solid"
+        variant={subdued ? "surface" : "solid"}
 
         disabled={disabled}
         aria-label="Publish"

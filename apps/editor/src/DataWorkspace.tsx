@@ -325,7 +325,7 @@ export function DataWorkspace({
             </div>
             <div className="data-workspace__add">
               <ActionButton
-                variant="solid"
+                variant={addOpen ? "surface" : "solid"}
 
                 type="button"
                 onClick={() => openAddPanel("upload")}

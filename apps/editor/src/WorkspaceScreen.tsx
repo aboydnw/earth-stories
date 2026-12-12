@@ -138,7 +138,12 @@ export function WorkspaceScreen({
                     placeholder="Untitled story"
                   />
                 </FormField>
-                <ActionButton variant="solid" type="submit">
+                <ActionButton
+                  variant={
+                    deleteTarget || workspaceSettingsOpen ? "surface" : "solid"
+                  }
+                  type="submit"
+                >
                   <Plus size={17} /> Create story
                 </ActionButton>
               </div>

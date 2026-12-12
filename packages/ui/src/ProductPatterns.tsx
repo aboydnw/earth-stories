@@ -274,7 +274,9 @@ export function StatusBadge({
       as="span"
       display="inline-flex"
       px="2"
-      py="0.5"
+      py="1"
+      width="fit-content"
+      maxW="100%"
       border="1px solid"
       borderColor={colors.border}
       borderRadius="control"
@@ -302,6 +304,9 @@ export function IconButton({
       aria-label={label}
       title={label}
       minW={size === "sm" ? "9" : size === "lg" ? "11" : "10"}
+      w={size === "sm" ? "9" : size === "lg" ? "11" : "10"}
+      h={size === "sm" ? "9" : size === "lg" ? "11" : "10"}
+      alignSelf="start"
       px="0"
     >
       {children}
@@ -316,7 +321,7 @@ export function InspectorSection({
 }: PropsWithChildren<{ title: string; description?: ReactNode }>) {
   return (
     <Box as="section" className="es-inspector-section">
-      <Box mb="3">
+      <Box>
         <Text textStyle="label">{title}</Text>
         {description ? (
           <Text color="fg.muted" fontSize="sm" mt="1">

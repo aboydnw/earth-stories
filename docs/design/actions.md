@@ -39,6 +39,8 @@ Role names in this guide are not new component props. Do not write
 - Use at most one filled primary action in the active task area. A dialog is
   its own task area; the dimmed page behind it does not compete with its action.
   A dense inspector section is not automatically a separate task area.
+- While a modal is open, demote its page-level entry action to secondary so it
+  does not compete visually through the backdrop. Restore it on dismissal.
 - Zero primary actions is valid. A list of layers or data sources usually needs
   neutral actions, not a grid of orange buttons.
 - Choose by context: Add layer can be the main action in an isolated empty
@@ -207,3 +209,20 @@ secondary. Always make the context explicit in review.
 
 Refine a coherent surface at a time. Check form behavior, keyboard semantics,
 local CSS cascade, and reader/product ownership when changing assignments.
+
+## Field and text spacing
+
+- Standard text inputs and adjacent actions share a 40px minimum height. Inputs
+  use 8px vertical and 12px horizontal padding, 14px text, and 20px line height.
+  Text areas grow with content; color/range/checkbox controls keep their own shapes.
+- Use an 8px label/control/hint gap, 12–16px between related fields, and 20px
+  section padding. One container owns each gap; do not combine field margins with
+  the parent's grid gap. Inspector headings use the section gap without extra margins.
+- Keep formatting toolbars attached to their text areas inside a single control
+  group. Space the label and hint outside that group.
+- Dialog bodies own their outer padding. Nested panels must not add a second inset.
+  Status badges fit their text with real vertical padding rather than stretching
+  across the entire form.
+- Inspect composed desktop and narrow screens, including open dialogs, long labels,
+  empty/filled fields, disabled actions, and expanded sections. The
+  `Components/Forms/FormRhythm` fixture records the shared field/action pattern.

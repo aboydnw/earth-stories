@@ -2185,6 +2185,11 @@ export function App() {
           <Eye size={17} /> Preview
         </ActionButton>
         <PublishMenu
+          subdued={
+            publishOpen ||
+            Boolean(pendingProvisioning) ||
+            (inspectorMode === "data" && !selectedSourceDetails)
+          }
           open={publishMenuOpen}
           onOpenChange={setPublishMenuOpen}
           serverReadiness={publicationReadiness.state}

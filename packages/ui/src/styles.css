@@ -64,7 +64,9 @@ select:focus-visible {
   min-height: var(--es-control-standard);
   border: 1px solid var(--es-border-emphasized);
   border-radius: var(--es-radius-control);
-  padding: 8px 11px;
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 20px;
   background: var(--es-bg-raised);
   color: var(--es-fg);
 }

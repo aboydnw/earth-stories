@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Stack } from "@chakra-ui/react";
+import { Box, Flex, Stack } from "@chakra-ui/react";
 import {
+  ActionButton,
   CheckboxField,
   FileInput,
   FormField,
@@ -66,6 +67,29 @@ export const Checkboxes: Story = {
         hint="Keyboard focus and the checked state remain visible."
         defaultChecked
       />
+    </Stack>
+  ),
+};
+
+/** Adjacent fields/actions share a baseline and a 40px standard target. */
+export const FormRhythm: Story = {
+  render: () => (
+    <Stack gap="4" maxW="420px">
+      <Flex gap="2" align="end" wrap="wrap">
+        <Box flex="1" minW="160px">
+          <FormField label="New story title">
+            <TextInput placeholder="Untitled story" />
+          </FormField>
+        </Box>
+        <ActionButton variant="solid">Create story</ActionButton>
+      </Flex>
+      <FormField label="Description" hint="Optional context for your readers.">
+        <TextArea rows={3} />
+      </FormField>
+      <Flex gap="2" wrap="wrap">
+        <ActionButton variant="surface">Choose a file</ActionButton>
+        <ActionButton variant="ghost">Reset fields</ActionButton>
+      </Flex>
     </Stack>
   ),
 };

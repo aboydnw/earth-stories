@@ -38,7 +38,7 @@ export function FormField({
     .filter(Boolean)
     .join(" ");
   return (
-    <Field.Root required={required} invalid={Boolean(error)}>
+    <Field.Root gap="2" required={required} invalid={Boolean(error)}>
       <Field.Label htmlFor={controlId}>{label}</Field.Label>
       {cloneElement(children, {
         id: controlId,

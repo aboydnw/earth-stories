@@ -11,8 +11,10 @@ persistent indicator, not primary orange. See [the style guide](actions.md).
 
 ## Context decisions
 
-- Editor toolbar: Publish is primary; Save and Preview are secondary. Inspector
+- Editor toolbar: Publish is primary; Save and Preview are secondary. Publish
+  becomes secondary while data or publication dialogs are open. Inspector
   actions remain supporting or quiet even when their label says Create or Add.
+- The workspace Add data entry becomes secondary while its dialog is open.
 - Workspace creation, Add data dialogs, generation approval, and tool-install
   approval each have their own primary commit. Generated-result and generation
   form states are mutually exclusive. Destructive confirmation uses solid danger.
@@ -25,6 +27,29 @@ persistent indicator, not primary orange. See [the style guide](actions.md).
   dismissal use publication variables. Charts and image targets keep authored
   rendering, with reader focus treatment. Atlas keeps its editorial square edges.
 
+## Visual spacing review
+
+Follow-up review at 1440px and 390px used the running browser editor and disposable
+projects, including an editable copy of Edge of Ice. Checked empty and populated
+fields, wrapped copy, disabled controls, selected rows, open sections, and dialogs.
+
+| Surface                                | Findings and adjustments                                                                                                                      |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace creation                     | Aligned title field and Create story at 40px; removed duplicate label spacing; Create story becomes secondary behind delete/settings dialogs. |
+| Data library upload/connection dialogs | Matched field and action heights; background Add data becomes secondary while the dialog is open.                                             |
+| Story settings                         | Replaced compounded field margins and grid gaps with a consistent 16px field rhythm; separated Labs actions.                                  |
+| Prose and video inspectors             | Joined narrative toolbar to text area; normalized labels/hints and section spacing; badges fit their text.                                    |
+| Populated image and map inspectors     | Checked long labels, replacement actions and expanded layer settings; removed compounded layer-card margins.                                  |
+| Story data chooser                     | Removed double dialog-body padding; made connection fields consistent with shared fields; subdued background Publish.                         |
+| Publication workshop                   | Kept Build publication primary and other outputs secondary; fixed stretched close button at narrow widths and separated status copy.          |
+| Reader/editor canvas                   | Inspected populated prose/image and unavailable-map layouts; authored typography remains in its reader domain.                                |
+
+All inspected screens stayed within the viewport at the tested widths. External
+map rendering was unavailable in this browser run; map controls and the fallback
+were visible, but this review does not establish imagery-rendering coverage.
+The source-control inventory below covers remaining conditional controls; it is
+not a claim that every remote-service or platform-specific state was rendered.
+
 ## Control inventory
 
 ### apps/editor/src/App.tsx
@@ -35,15 +60,15 @@ persistent indicator, not primary orange. See [the style guide](actions.md).
 | Skip to story editor                                                      | Navigation link     | [2165](../../apps/editor/src/App.tsx#L2165) |
 | Save                                                                      | Secondary           | [2170](../../apps/editor/src/App.tsx#L2170) |
 | Preview                                                                   | Secondary           | [2179](../../apps/editor/src/App.tsx#L2179) |
-| Labs                                                                      | Tertiary disclosure | [2352](../../apps/editor/src/App.tsx#L2352) |
-| Enhance with AI                                                           | Secondary           | [2357](../../apps/editor/src/App.tsx#L2357) |
-| Add illustrated scene                                                     | Secondary           | [2382](../../apps/editor/src/App.tsx#L2382) |
-| Basemap and credits                                                       | Tertiary disclosure | [2536](../../apps/editor/src/App.tsx#L2536) |
-| Undo artwork                                                              | Tertiary            | [2680](../../apps/editor/src/App.tsx#L2680) |
-| Redo artwork                                                              | Tertiary            | [2688](../../apps/editor/src/App.tsx#L2688) |
-| Cancel                                                                    | Tertiary            | [2820](../../apps/editor/src/App.tsx#L2820) |
-| {discoveringConnection ? "Inspecting connection…" : "Inspect connection"} | Secondary           | [2889](../../apps/editor/src/App.tsx#L2889) |
-| {" "} {dynamic label}                                                     | Secondary           | [2951](../../apps/editor/src/App.tsx#L2951) |
+| Labs                                                                      | Tertiary disclosure | [2357](../../apps/editor/src/App.tsx#L2357) |
+| Enhance with AI                                                           | Secondary           | [2362](../../apps/editor/src/App.tsx#L2362) |
+| Add illustrated scene                                                     | Secondary           | [2387](../../apps/editor/src/App.tsx#L2387) |
+| Basemap and credits                                                       | Tertiary disclosure | [2541](../../apps/editor/src/App.tsx#L2541) |
+| Undo artwork                                                              | Tertiary            | [2685](../../apps/editor/src/App.tsx#L2685) |
+| Redo artwork                                                              | Tertiary            | [2693](../../apps/editor/src/App.tsx#L2693) |
+| Cancel                                                                    | Tertiary            | [2825](../../apps/editor/src/App.tsx#L2825) |
+| {discoveringConnection ? "Inspecting connection…" : "Inspect connection"} | Secondary           | [2894](../../apps/editor/src/App.tsx#L2894) |
+| {" "} {dynamic label}                                                     | Secondary           | [2956](../../apps/editor/src/App.tsx#L2956) |
 
 ### apps/editor/src/ArtworkChangeReview.tsx
 
@@ -157,7 +182,7 @@ persistent indicator, not primary orange. See [the style guide](actions.md).
 
 | Control                                             | Assignment                                  | Source                                              |
 | --------------------------------------------------- | ------------------------------------------- | --------------------------------------------------- |
-| Add data                                            | Primary                                     | [327](../../apps/editor/src/DataWorkspace.tsx#L327) |
+| Add data                                            | Neutral selection toggle                    | [327](../../apps/editor/src/DataWorkspace.tsx#L327) |
 | Upload local file                                   | Neutral native control; selection indicator | [460](../../apps/editor/src/DataWorkspace.tsx#L460) |
 | Connect source                                      | Neutral native control; selection indicator | [468](../../apps/editor/src/DataWorkspace.tsx#L468) |
 | {addPending ? "Inspecting…" : "Inspect connection"} | Secondary                                   | [520](../../apps/editor/src/DataWorkspace.tsx#L520) |
@@ -321,10 +346,10 @@ persistent indicator, not primary orange. See [the style guide](actions.md).
 
 ### apps/editor/src/PublishMenu.tsx
 
-| Control                                                      | Assignment         | Source                                          |
-| ------------------------------------------------------------ | ------------------ | ----------------------------------------------- |
-| Publish                                                      | Primary            | [65](../../apps/editor/src/PublishMenu.tsx#L65) |
-| Publish publicly Choose a profile and build your publication | Tertiary menu item | [84](../../apps/editor/src/PublishMenu.tsx#L84) |
+| Control                                                      | Assignment             | Source                                          |
+| ------------------------------------------------------------ | ---------------------- | ----------------------------------------------- |
+| Publish                                                      | Neutral native control | [67](../../apps/editor/src/PublishMenu.tsx#L67) |
+| Publish publicly Choose a profile and build your publication | Tertiary menu item     | [86](../../apps/editor/src/PublishMenu.tsx#L86) |
 
 ### apps/editor/src/PublishPanel.tsx
 
@@ -444,14 +469,14 @@ persistent indicator, not primary orange. See [the style guide](actions.md).
 | --------------------------------------- | ------------------------------------------- | ----------------------------------------------------- |
 | Stories                                 | Neutral native control; selection indicator | [93](../../apps/editor/src/WorkspaceScreen.tsx#L93)   |
 | Data                                    | Neutral native control; selection indicator | [101](../../apps/editor/src/WorkspaceScreen.tsx#L101) |
-| Create story                            | Primary                                     | [141](../../apps/editor/src/WorkspaceScreen.tsx#L141) |
-| {Show project folder for ${item.title}} | Tertiary icon                               | [191](../../apps/editor/src/WorkspaceScreen.tsx#L191) |
-| {Rename ${item.title}}                  | Tertiary icon                               | [201](../../apps/editor/src/WorkspaceScreen.tsx#L201) |
-| {Remove ${item.title}}                  | Quiet destructive icon                      | [211](../../apps/editor/src/WorkspaceScreen.tsx#L211) |
-| Workspace settings                      | Tertiary                                    | [262](../../apps/editor/src/WorkspaceScreen.tsx#L262) |
-| Show folder                             | Secondary                                   | [284](../../apps/editor/src/WorkspaceScreen.tsx#L284) |
-| Choose workspace                        | Secondary                                   | [292](../../apps/editor/src/WorkspaceScreen.tsx#L292) |
-| Close                                   | Tertiary                                    | [300](../../apps/editor/src/WorkspaceScreen.tsx#L300) |
+| Create story                            | Neutral navigation tab                      | [141](../../apps/editor/src/WorkspaceScreen.tsx#L141) |
+| {Show project folder for ${item.title}} | Tertiary icon                               | [196](../../apps/editor/src/WorkspaceScreen.tsx#L196) |
+| {Rename ${item.title}}                  | Tertiary icon                               | [206](../../apps/editor/src/WorkspaceScreen.tsx#L206) |
+| {Remove ${item.title}}                  | Quiet destructive icon                      | [216](../../apps/editor/src/WorkspaceScreen.tsx#L216) |
+| Workspace settings                      | Tertiary                                    | [267](../../apps/editor/src/WorkspaceScreen.tsx#L267) |
+| Show folder                             | Secondary                                   | [289](../../apps/editor/src/WorkspaceScreen.tsx#L289) |
+| Choose workspace                        | Secondary                                   | [297](../../apps/editor/src/WorkspaceScreen.tsx#L297) |
+| Close                                   | Tertiary                                    | [305](../../apps/editor/src/WorkspaceScreen.tsx#L305) |
 
 ### packages/ui/src/ActionButton.tsx
 
@@ -485,8 +510,8 @@ persistent indicator, not primary orange. See [the style guide](actions.md).
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------- |
 | {stage.label} {stage.description ?? workflowStateCopy[stage.state]} {workflowStateCopy[stage.state]} | Neutral native control; selection indicator | [45](../../packages/ui/src/ProductPatterns.tsx#L45)   |
 | {actionLabel}                                                                                        | Secondary                                   | [85](../../packages/ui/src/ProductPatterns.tsx#L85)   |
-| {label}                                                                                              | Neutral workflow navigation                 | [298](../../packages/ui/src/ProductPatterns.tsx#L298) |
-| {title} {dynamic label} {dynamic label} {dynamic label}                                              | Tertiary                                    | [349](../../packages/ui/src/ProductPatterns.tsx#L349) |
+| {label}                                                                                              | Neutral workflow navigation                 | [300](../../packages/ui/src/ProductPatterns.tsx#L300) |
+| {title} {dynamic label} {dynamic label} {dynamic label}                                              | Tertiary                                    | [354](../../packages/ui/src/ProductPatterns.tsx#L354) |
 
 ### packages/ui/src/StatePanel.tsx
 
