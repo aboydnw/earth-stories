@@ -1,3 +1,4 @@
+import { acquireWriteLock } from "./writeLock.js";
 import { toComposedProject } from "@earth-stories/story-schema";
 import {
   listArtworkRevisions,
@@ -60,7 +61,6 @@ export interface ProjectSummary {
   invalidReason?: string;
 }
 
-const STALE_LOCK_MS = 2 * 60 * 1000;
 const MAX_BACKUPS = 20;
 const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
@@ -733,67 +733,13 @@ export class ProjectStore {
     }
   }
 
-  private async acquireWriteLock(
-    lockPath: string,
-    recoverDeadOwner = false,
-  ): Promise<import("node:fs/promises").FileHandle> {
-    try {
-      const lock = await open(lockPath, "wx");
-      await lock.writeFile(
-        `${JSON.stringify({ pid: process.pid, created: new Date().toISOString() })}\n`,
-        "utf8",
-      );
-      await lock.sync();
-      return lock;
-    } catch (cause) {
-      if (!(
-        cause instanceof Error &&
-        "code" in cause &&
-        cause.code === "EEXIST"
-      ))
-        throw cause;
-      if (recoverDeadOwner) {
-        const info = await lstat(lockPath);
-        if (!info.isFile() || info.isSymbolicLink())
-          throw new Error("Invalid candidate import lock.");
-        let dead = false;
-        let knownOwner = false;
-        try {
-          const owner = JSON.parse(await readFile(lockPath, "utf8"));
-          if (Number.isInteger(owner.pid) && owner.pid > 0) {
-            knownOwner = true;
-            try {
-              process.kill(owner.pid, 0);
-            } catch (error) {
-              dead = (error as NodeJS.ErrnoException).code === "ESRCH";
-            }
-          }
-        } catch {
-          /* A partial lock is not safe to reclaim immediately. */
-        }
-        const staleUnknownOwner =
-          !knownOwner && Date.now() - info.mtimeMs > STALE_LOCK_MS;
-        if (!dead && !staleUnknownOwner)
-          throw new Error(
-            "This candidate is already being imported. Wait and retry.",
-          );
-        await unlink(lockPath);
-        return this.acquireWriteLock(lockPath, true);
-      }
-      const info = await stat(lockPath).catch(() => null);
-      if (!info || Date.now() - info.mtimeMs <= STALE_LOCK_MS) {
-        throw new Error(
-          "This story is already being saved. Wait a moment and try again.",
-        );
-      }
-      await unlink(lockPath);
-      const lock = await open(lockPath, "wx");
-      await lock.writeFile(
-        `${JSON.stringify({ pid: process.pid, created: new Date().toISOString(), recovered: true })}\n`,
-        "utf8",
-      );
-      await lock.sync();
-      return lock;
-    }
+  private acquireWriteLock(lockPath: string, recoverDeadOwner = false) {
+    return acquireWriteLock(lockPath, {
+      recoverDeadOwner,
+      busyMessage: recoverDeadOwner
+        ? "This candidate is already being imported. Wait and retry."
+        : "This story is already being saved. Wait a moment and try again.",
+      invalidMessage: "Invalid candidate import lock.",
+    });
   }
 }

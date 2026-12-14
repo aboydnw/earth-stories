@@ -62,13 +62,6 @@ export function recordPreviewReceipt(
   }
 }
 
-export function previewMatchesRevision(
-  projectId: string,
-  revision: string,
-): boolean {
-  return readPreviewReceipt(projectId) === revision;
-}
-
 export function clearPreviewReceipt(projectId: string): void {
   const key = `${prefix}${projectId}`;
   memory.delete(key);

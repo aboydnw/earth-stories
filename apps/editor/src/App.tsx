@@ -1095,34 +1095,44 @@ export function App() {
   }
   function duplicateChapter() {
     if (!selectedChapter) return;
-    const chapters = preserveTourGroups(project!.chapters);
-    const group = chapterGroups(chapters).find((items) =>
-      items.some((item) => item.id === selectedChapter.id),
-    )!;
-    const tourId = crypto.randomUUID();
-    const copies = group.map((chapter, index) => ({
-      ...structuredClone(chapter),
-      id: crypto.randomUUID(),
-      title: index === 0 ? `${chapter.title} copy` : chapter.title,
-      ...(chapter.type === "scrolly" ? { tourId } : {}),
-    }));
-    const index = chapters.findIndex(
-      (chapter) => chapter.id === group.at(-1)!.id,
-    );
-    chapters.splice(index + 1, 0, ...copies);
-    changeProject((current) => ({ ...current, chapters }));
-    setActiveChapter(copies[0]!.id);
+    let activeId: string | undefined;
+    changeProject((current) => {
+      const chapters = preserveTourGroups(current.chapters);
+      const group = chapterGroups(chapters).find((items) =>
+        items.some((item) => item.id === selectedChapter.id),
+      );
+      if (!group) return current;
+      const tourId = crypto.randomUUID();
+      const copies = group.map((chapter, index) => ({
+        ...structuredClone(chapter),
+        id: crypto.randomUUID(),
+        title: index === 0 ? `${chapter.title} copy` : chapter.title,
+        ...(chapter.type === "scrolly" ? { tourId } : {}),
+      }));
+      const index = chapters.findIndex(
+        (chapter) => chapter.id === group.at(-1)!.id,
+      );
+      chapters.splice(index + 1, 0, ...copies);
+      activeId = copies[0]!.id;
+      return { ...current, chapters };
+    });
+    if (activeId) setActiveChapter(activeId);
   }
   function deleteChapter() {
-    if (!selectedChapter || !project) return;
-    const groups = chapterGroups(preserveTourGroups(project.chapters));
-    if (groups.length === 1) return;
-    const index = groups.findIndex((group) =>
-      group.some((chapter) => chapter.id === selectedChapter.id),
-    );
-    groups.splice(index, 1);
-    changeProject((current) => ({ ...current, chapters: groups.flat() }));
-    setActiveChapter((groups[index] ?? groups[index - 1])![0]!.id);
+    if (!selectedChapter) return;
+    let activeId: string | undefined;
+    changeProject((current) => {
+      const groups = chapterGroups(preserveTourGroups(current.chapters));
+      if (groups.length <= 1) return current;
+      const index = groups.findIndex((group) =>
+        group.some((chapter) => chapter.id === selectedChapter.id),
+      );
+      if (index < 0) return current;
+      groups.splice(index, 1);
+      activeId = (groups[index] ?? groups[index - 1])![0]!.id;
+      return { ...current, chapters: groups.flat() };
+    });
+    if (activeId) setActiveChapter(activeId);
   }
   async function handleFile(file: File, targetChapterId?: string) {
     if (!project) return;
@@ -2603,16 +2613,15 @@ export function App() {
                   projectId={project.id}
                   sources={project.sources}
                   sourceUsage={Object.fromEntries(
-                    project.sources.map((source) => [
-                      source.id,
-                      chapterGroups(project.chapters).filter((group) =>
-                        group.some((chapter) =>
-                          sourceChapterIds(project, source.id).includes(
-                            chapter.id,
-                          ),
-                        ),
-                      ).length,
-                    ]),
+                    project.sources.map((source) => {
+                      const ids = new Set(sourceChapterIds(project, source.id));
+                      return [
+                        source.id,
+                        chapterGroups(project.chapters).filter((group) =>
+                          group.some((chapter) => ids.has(chapter.id)),
+                        ).length,
+                      ];
+                    }),
                   )}
                   currentCamera={currentCanvasCamera}
                   onUpdateChapter={(nextChapter) => {
