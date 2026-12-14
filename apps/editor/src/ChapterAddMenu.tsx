@@ -26,8 +26,6 @@ export function ChapterAddMenu({
 }: {
   open: boolean;
   canAddMap: boolean;
-  canAddImage: boolean;
-  canAddChart: boolean;
   onToggle: () => void;
   onAddProse: () => void;
   onAddIllustrated?: () => void;

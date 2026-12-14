@@ -406,10 +406,10 @@ Terrain checkbox so authors can switch it off.
 The authored stroke preservation test uses an explicit fixture color, recorded in
 `scripts/ui-color-exceptions.json`; it is test data, not a product palette token.
 
-`PanelShell` uses the generated `--es-bg-raised` product token for its portalled
-surface: the Chakra `bg.raised` alias resolved transparent in browser verification.
-This preserves the executable token source, rather than adding a new palette.
-The browser proof checks that the dialog is opaque.
+The shared dialog recipe uses the `bg.raised` semantic token for portalled
+surfaces. `PanelShell` and `ConfirmDialog` inherit that surface instead of
+overriding it individually. Nested semantic tokens must stay registered alongside
+their defaults; browser checks verify both dialog surfaces remain opaque.
 
 ## Media chapters, map layers, and legends
 

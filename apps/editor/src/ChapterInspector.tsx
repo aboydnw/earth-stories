@@ -84,7 +84,8 @@ export function ChapterInspector({
       ) : null}
       {chapter.type === "image" ? (
         <ImageChapterEditor
-          {...common}
+          sources={sources}
+          onEditSource={onEditSource}
           chapter={chapter}
           projectId={projectId}
           onUploadFile={onUploadFile}

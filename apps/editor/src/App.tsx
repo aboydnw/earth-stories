@@ -1,5 +1,9 @@
 import { RawDataAssets, type MultidimChoice } from "./RawDataAssets";
-import { awaitsFirstMapLayer, emptyMapSourceId } from "./chapterDataTarget";
+import {
+  awaitsFirstSource,
+  emptyChapterSourceId,
+  chartFileAccept,
+} from "./chapterDataTarget";
 import { PanelShell } from "@earth-stories/ui";
 import { DataLibraryPanel } from "./DataLibraryPanel";
 import {
@@ -1018,7 +1022,7 @@ export function App() {
       type,
       title: type === "scrolly" ? "Guided tour" : "Map",
       narrative: "",
-      sourceId: source?.id ?? emptyMapSourceId(chapterId),
+      sourceId: source?.id ?? emptyChapterSourceId(chapterId),
       overlaySourceIds: [],
       camera,
       ...(type === "scrolly"
@@ -1034,7 +1038,7 @@ export function App() {
       type: "image",
       title: "Image",
       narrative: "",
-      sourceId: emptyMapSourceId(id),
+      sourceId: emptyChapterSourceId(id),
       alt: "",
       caption: "",
     });
@@ -1046,7 +1050,7 @@ export function App() {
       type: "chart",
       title: "Chart",
       narrative: "",
-      sourceId: emptyMapSourceId(id),
+      sourceId: emptyChapterSourceId(id),
       series: { kind: "table" },
       chartType: "bar",
       xColumn: "label",
@@ -1147,6 +1151,15 @@ export function App() {
         !/\.(png|jpe?g|webp|gif)$/i.test(file.name)
       )
         throw new Error("Choose a PNG, JPEG, WebP, or GIF image.");
+      if (
+        targetChapter?.type === "chart" &&
+        !chartFileAccept(targetChapter)
+          .split(",")
+          .some((extension) => file.name.toLowerCase().endsWith(extension))
+      )
+        throw new Error(
+          `Choose a compatible chart file (${chartFileAccept(targetChapter)}).`,
+        );
       const uploaded = await importAsset(project.id, file);
       if (projectRef.current?.id !== project.id) return;
       const id = crypto.randomUUID();
@@ -2075,13 +2088,17 @@ export function App() {
           selectedChapter={selectedChapter ?? null}
           focusedManifest={focusedPublicationResult.manifest}
           focusedError={focusedPublicationResult.error}
-          awaitingLayer={awaitsFirstMapLayer(selectedChapter, project.sources)}
+          awaitingLayer={Boolean(
+            selectedChapter &&
+            (selectedChapter.type === "map" ||
+              selectedChapter.type === "scrolly") &&
+            awaitsFirstSource(selectedChapter, project.sources),
+          )}
           awaitingMedia={Boolean(
             selectedChapter &&
             (selectedChapter.type === "image" ||
               selectedChapter.type === "chart") &&
-            selectedChapter.sourceId === emptyMapSourceId(selectedChapter.id) &&
-            !selectedSource,
+            awaitsFirstSource(selectedChapter, project.sources),
           )}
           onAddLayer={() => {
             if (selectedChapter) {
@@ -2255,8 +2272,6 @@ export function App() {
                 canAddMap={project.sources.some(
                   (source) => source.kind !== "image" && source.kind !== "csv",
                 )}
-                canAddImage={true}
-                canAddChart={true}
                 onToggle={() => setAddChapterOpen((open) => !open)}
                 onAddProse={addProse}
                 onAddScrolly={() => addMapChapter("scrolly")}
@@ -2857,9 +2872,7 @@ export function App() {
                     type="file"
                     accept={
                       chartDataTarget
-                        ? chartDataTarget.series.kind === "table"
-                          ? ".csv"
-                          : ".tif,.tiff,.nc,.netcdf,.h5,.hdf5"
+                        ? chartFileAccept(chartDataTarget)
                         : ".tif,.tiff,.zip,.nc,.netcdf,.h5,.hdf5,.las,.laz,.gpx,.geojson,.json,.pmtiles,.parquet,.csv,.png,.jpg,.jpeg,.webp,.gif"
                     }
                     onChange={(event) => {

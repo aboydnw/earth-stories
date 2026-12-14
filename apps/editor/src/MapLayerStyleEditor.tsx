@@ -9,7 +9,7 @@ import {
   SelectInput,
   PanelShell,
 } from "@earth-stories/ui";
-import { awaitsFirstMapLayer, emptyMapSourceId } from "./chapterDataTarget";
+import { awaitsFirstSource, emptyChapterSourceId } from "./chapterDataTarget";
 import {
   ArrowDown,
   ArrowUp,
@@ -99,7 +99,7 @@ export function MapLayerStyleEditor({
               chapter.type === "flyover"
                 ? null
                 : (chapter.overlaySourceIds?.[0] ??
-                  emptyMapSourceId(chapter.id)),
+                  emptyChapterSourceId(chapter.id)),
           }
         : {}),
       overlaySourceIds: (chapter.overlaySourceIds ?? []).filter(
@@ -134,7 +134,7 @@ export function MapLayerStyleEditor({
         const source = sources.find((s) => s.id === id);
         if (!source)
           return id === chapter.sourceId &&
-            awaitsFirstMapLayer(chapter, sources) ? null : (
+            awaitsFirstSource(chapter, sources) ? null : (
             <div key={id}>
               <p role="alert">
                 A layer is unavailable. Choose replacement data or remove it.

@@ -25,8 +25,6 @@ describe("ChapterAddMenu", () => {
       <ChapterAddMenu
         open
         canAddMap={false}
-        canAddImage={false}
-        canAddChart={false}
         onToggle={toggle}
         onAddProse={addProse}
         onAddScrolly={() => undefined}
@@ -70,8 +68,6 @@ describe("ChapterAddMenu", () => {
       <ChapterAddMenu
         open
         canAddMap={false}
-        canAddImage={false}
-        canAddChart={false}
         onToggle={() => undefined}
         onAddDataForType={addData}
         onAddProse={() => undefined}
@@ -105,8 +101,6 @@ it("keeps experimental illustration creation out of the ordinary menu", () => {
     <ChapterAddMenu
       open
       canAddMap
-      canAddImage
-      canAddChart
       onToggle={() => {}}
       onAddIllustrated={() => {}}
       onAddProse={() => {}}

@@ -84,17 +84,31 @@ export function assignChapterSource(
   });
 }
 
-export const emptyMapSourceId = (chapterId: string) => `missing-${chapterId}`;
+export const emptyChapterSourceId = (chapterId: string) =>
+  `missing-${chapterId}`;
 
-/** Exact placeholder created by addMapChapter; broken authored references are errors. */
-export function awaitsFirstMapLayer(
+/** Only generated empty chapters are pending; broken authored references remain errors. */
+export function awaitsFirstSource(
   chapter: ProjectChapter | null | undefined,
   sources: ProjectSource[],
 ) {
   return Boolean(
     chapter &&
-    (chapter.type === "map" || chapter.type === "scrolly") &&
-    chapter.sourceId === emptyMapSourceId(chapter.id) &&
+    (chapter.type === "map" ||
+      chapter.type === "scrolly" ||
+      chapter.type === "image" ||
+      chapter.type === "chart") &&
+    chapter.sourceId === emptyChapterSourceId(chapter.id) &&
     !sources.some((source) => source.id === chapter.sourceId),
   );
+}
+
+export function chartFileAccept(
+  chapter: Extract<ProjectChapter, { type: "chart" }>,
+) {
+  return chapter.series.kind === "table"
+    ? ".csv"
+    : chapter.series.kind === "histogram"
+      ? ".tif,.tiff"
+      : ".nc,.netcdf,.h5,.hdf5";
 }

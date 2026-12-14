@@ -339,3 +339,30 @@ it("refreshes saved preview routing even when the draft changes during save", as
     (screen.getByLabelText("Chapter title") as HTMLInputElement).value,
   ).toBe("Edited while saving");
 });
+
+it.each([
+  ["histogram", ".tif,.tiff", "wrong.nc"],
+  ["timeseries", ".nc,.netcdf,.h5,.hdf5", "wrong.tif"],
+])(
+  "restricts %s chart uploads before importing",
+  async (kind, accept, filename) => {
+    await openEditor();
+    fireEvent.click(screen.getByRole("button", { name: /Add chapter/ }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: /More chapter types/ }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Chart/ }));
+    fireEvent.change(screen.getByLabelText("Chart source"), {
+      target: { value: kind },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Choose data" }));
+    await screen.findByRole("dialog", { name: "Choose chart data" });
+    const input = screen.getByLabelText(/Choose a file/);
+    expect(input.getAttribute("accept")).toBe(accept);
+    fireEvent.change(input, {
+      target: { files: [new File(["data"], filename)] },
+    });
+    await screen.findByText(/Choose a compatible chart file/);
+    expect(api.importAsset).not.toHaveBeenCalled();
+  },
+);

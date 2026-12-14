@@ -45,3 +45,21 @@ catalog label now correctly says Early rather than Final.
   files. Changed files pass formatting.
 
 No desktop packaging or supported-release claim is made by this browser UI work.
+
+## Review follow-up
+
+- Shared empty-source detection now keeps new image and chart chapters pending,
+  with specific next steps. Broken authored references and unrelated publishing
+  errors still appear as errors; publisher findings remain unchanged.
+- Chart file selection and pre-upload validation share the same format list for
+  table, histogram, and timeseries chapters, preventing incompatible imports.
+- Chart source resets use the shared placeholder helper; obsolete image/menu
+  properties were removed.
+- The shared dialog recipe owns the raised background token. Both panel and
+  confirmation dialogs inherit it; browser checks verified opaque surfaces,
+  Save/Cancel behavior, and desktop/narrow layouts.
+
+Review validation: all 248 test files / 1784 tests passed, along with typecheck,
+UI and independence checks, changed-file formatting, editor/reader and fixture
+publication builds, Storybook, and the browser checks above. An earlier full
+suite run was interrupted; the isolated rerun completed successfully.

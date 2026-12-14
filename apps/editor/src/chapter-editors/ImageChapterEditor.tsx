@@ -24,11 +24,9 @@ export function ImageChapterEditor({
 }: {
   chapter: ImageChapter;
   sources: ProjectSource[];
-  sourceUsage: Record<string, number>;
   projectId?: string;
   onChange: (next: ImageChapter) => void;
   onEditSource: (id: string) => void;
-  onAddData: () => void;
   onUploadFile?: (file: File, chapterId: string) => Promise<void>;
 }) {
   const [uploading, setUploading] = useState(false);
