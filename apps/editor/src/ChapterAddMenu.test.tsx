@@ -62,8 +62,10 @@ describe("ChapterAddMenu", () => {
     expect(addProse).toHaveBeenCalledOnce();
   });
 
-  it("routes missing media prerequisites to data instead of a disabled choice", async () => {
+  it("creates image and chart chapters without importing data first", async () => {
     const addData = vi.fn();
+    const addImage = vi.fn();
+    const addChart = vi.fn();
     render(
       <ChapterAddMenu
         open
@@ -75,14 +77,20 @@ describe("ChapterAddMenu", () => {
         onAddProse={() => undefined}
         onAddScrolly={() => undefined}
         onAddMap={() => undefined}
-        onAddImage={() => undefined}
+        onAddImage={addImage}
         onAddVideo={() => undefined}
-        onAddChart={() => undefined}
+        onAddChart={addChart}
         onAddFlyover={() => undefined}
       />,
     );
     await userEvent.click(screen.getByRole("menuitem", { name: /image/i }));
-    expect(addData).toHaveBeenCalledWith("image");
+    expect(addImage).toHaveBeenCalledOnce();
+    expect(addData).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: /more chapter types/i }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: /^chart/i }));
+    expect(addChart).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole("menuitem", { name: /^map/i }));
     expect(addData).toHaveBeenCalledWith("map");
     await userEvent.click(

@@ -78,10 +78,7 @@ import type {
   ProjectSource,
   StoryProject,
 } from "@earth-stories/story-schema";
-import {
-  createDefaultSourceProvenance,
-  supportsChart,
-} from "@earth-stories/story-schema";
+import { createDefaultSourceProvenance } from "@earth-stories/story-schema";
 import { StoryViewer } from "@earth-stories/viewer";
 import { ActionButton, BrandSpinner, StatePanel } from "@earth-stories/ui";
 import { reorderChapters } from "./chapterOrder";
@@ -221,6 +218,7 @@ export function App() {
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [layerSettingsOpen, setLayerSettingsOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishMenuOpen, setPublishMenuOpen] = useState(false);
   const [examples, setExamples] = useState<ExampleCatalog | null>(null);
@@ -671,6 +669,11 @@ export function App() {
   const selectedChapter = project?.chapters.find(
     (chapter) => chapter.id === activeChapter,
   );
+  const dataTargetChapter = project?.chapters.find(
+    (chapter) => chapter.id === dataTarget?.chapterId,
+  );
+  const chartDataTarget =
+    dataTargetChapter?.type === "chart" ? dataTargetChapter : null;
   useEffect(() => {
     setCurrentCanvasCamera(null);
     setFlyoverPreviewCamera(null);
@@ -1025,40 +1028,29 @@ export function App() {
   }
 
   function addImage() {
-    if (!project) return;
-    const source = project.sources.find((item) => item.kind === "image");
-    if (!source) {
-      showError("Import an image before creating an image chapter.");
-      return;
-    }
-    addChapterFromSource(source);
+    const id = crypto.randomUUID();
+    addChapter({
+      id,
+      type: "image",
+      title: "Image",
+      narrative: "",
+      sourceId: emptyMapSourceId(id),
+      alt: "",
+      caption: "",
+    });
   }
   function addChart() {
-    if (!project) return;
-    const source = project.sources.find(supportsChart);
-    if (!source) {
-      showError(
-        "Import a CSV, a raster, or a time-aware Zarr before creating a chart chapter.",
-      );
-      return;
-    }
-    if (source.kind === "csv") {
-      addChapterFromSource(source);
-      return;
-    }
+    const id = crypto.randomUUID();
     addChapter({
-      id: crypto.randomUUID(),
+      id,
       type: "chart",
-      series:
-        source.kind === "cog"
-          ? { kind: "histogram", bins: 20 }
-          : { kind: "timeseries", point: camera.center },
-      title: source.label,
+      title: "Chart",
       narrative: "",
-      sourceId: source.id,
-      chartType: source.kind === "cog" ? "bar" : "line",
-      xColumn: "",
-      yColumn: "",
+      sourceId: emptyMapSourceId(id),
+      series: { kind: "table" },
+      chartType: "bar",
+      xColumn: "label",
+      yColumn: "value",
     });
   }
   function addVideo() {
@@ -1141,11 +1133,20 @@ export function App() {
   }
   async function handleFile(file: File, targetChapterId?: string) {
     if (!project) return;
+    const inlineUpload = Boolean(targetChapterId);
     const target = targetChapterId
       ? { chapterId: targetChapterId, mode: "primary" as const }
       : dataTarget;
     targetChapterId = target?.chapterId;
     try {
+      const targetChapter = project.chapters.find(
+        (chapter) => chapter.id === target?.chapterId,
+      );
+      if (
+        targetChapter?.type === "image" &&
+        !/\.(png|jpe?g|webp|gif)$/i.test(file.name)
+      )
+        throw new Error("Choose a PNG, JPEG, WebP, or GIF image.");
       const uploaded = await importAsset(project.id, file);
       if (projectRef.current?.id !== project.id) return;
       const id = crypto.randomUUID();
@@ -1371,6 +1372,7 @@ export function App() {
           requestInitialFit(intendedChapter.id, intendedChapter.sourceId);
       }
     } catch (cause) {
+      if (inlineUpload) throw cause;
       showError(cause);
     }
   }
@@ -2074,6 +2076,13 @@ export function App() {
           focusedManifest={focusedPublicationResult.manifest}
           focusedError={focusedPublicationResult.error}
           awaitingLayer={awaitsFirstMapLayer(selectedChapter, project.sources)}
+          awaitingMedia={Boolean(
+            selectedChapter &&
+            (selectedChapter.type === "image" ||
+              selectedChapter.type === "chart") &&
+            selectedChapter.sourceId === emptyMapSourceId(selectedChapter.id) &&
+            !selectedSource,
+          )}
           onAddLayer={() => {
             if (selectedChapter) {
               setDataTarget({ chapterId: selectedChapter.id, mode: "primary" });
@@ -2186,7 +2195,10 @@ export function App() {
         </ActionButton>
         <PublishMenu
           subdued={
-            publishOpen || Boolean(pendingProvisioning) || dataDialogOpen
+            publishOpen ||
+            layerSettingsOpen ||
+            Boolean(pendingProvisioning) ||
+            dataDialogOpen
           }
           open={publishMenuOpen}
           onOpenChange={setPublishMenuOpen}
@@ -2243,10 +2255,8 @@ export function App() {
                 canAddMap={project.sources.some(
                   (source) => source.kind !== "image" && source.kind !== "csv",
                 )}
-                canAddImage={project.sources.some(
-                  (source) => source.kind === "image",
-                )}
-                canAddChart={project.sources.some(supportsChart)}
+                canAddImage={true}
+                canAddChart={true}
                 onToggle={() => setAddChapterOpen((open) => !open)}
                 onAddProse={addProse}
                 onAddScrolly={() => addMapChapter("scrolly")}
@@ -2606,6 +2616,8 @@ export function App() {
                   />
                 )}
                 <ChapterInspector
+                  onUploadFile={handleFile}
+                  onSettingsOpenChange={setLayerSettingsOpen}
                   allowLayout={project.publication.theme !== "atlas"}
                   chapter={selectedChapter ?? null}
                   projectId={project.id}
@@ -2649,6 +2661,12 @@ export function App() {
                     setEditorRegion("edit");
                   }}
                   onAddData={(mode = "primary") => {
+                    if (selectedChapter?.type === "chart")
+                      setConnectedKind(
+                        selectedChapter.series.kind === "timeseries"
+                          ? "zarr"
+                          : "cog",
+                      );
                     setDataTarget(
                       selectedChapter
                         ? { chapterId: selectedChapter.id, mode }
@@ -2777,7 +2795,9 @@ export function App() {
             : dataTarget
               ? dataTarget.mode === "overlay"
                 ? "Add layer"
-                : "Choose data"
+                : chartDataTarget
+                  ? "Choose chart data"
+                  : "Choose data"
               : "Story data"
         }
         onOpenChange={(open) => {
@@ -2835,7 +2855,13 @@ export function App() {
                   <FileArrowUp size={18} /> Choose a file
                   <input
                     type="file"
-                    accept=".tif,.tiff,.zip,.nc,.netcdf,.h5,.hdf5,.las,.laz,.gpx,.geojson,.json,.pmtiles,.parquet,.csv,.png,.jpg,.jpeg,.webp,.gif"
+                    accept={
+                      chartDataTarget
+                        ? chartDataTarget.series.kind === "table"
+                          ? ".csv"
+                          : ".tif,.tiff,.nc,.netcdf,.h5,.hdf5"
+                        : ".tif,.tiff,.zip,.nc,.netcdf,.h5,.hdf5,.las,.laz,.gpx,.geojson,.json,.pmtiles,.parquet,.csv,.png,.jpg,.jpeg,.webp,.gif"
+                    }
                     onChange={(event) => {
                       const file = event.target.files?.[0];
                       if (file) void handleFile(file);
@@ -2844,128 +2870,152 @@ export function App() {
                   />
                 </label>
                 <small>
-                  GeoTIFF, zipped Shapefile, NetCDF, HDF5, LAS/LAZ, GPX,
-                  GeoJSON, PMTiles, GeoParquet, CSV, images, or browser-ready{" "}
-                  <code>*.trips.json</code>.
+                  {chartDataTarget ? (
+                    "Choose data matching the chart source selected in the sidebar."
+                  ) : (
+                    <>
+                      GeoTIFF, zipped Shapefile, NetCDF, HDF5, LAS/LAZ, GPX,
+                      GeoJSON, PMTiles, GeoParquet, CSV, images, or
+                      browser-ready <code>*.trips.json</code>.
+                    </>
+                  )}
                 </small>
               </section>
-              <section>
-                <h3>Connect a public source</h3>
-                <p>Keep larger datasets where they already live.</p>
-                <form className="data-connect" onSubmit={addConnected}>
-                  <label>
-                    Data format
-                    <select
-                      value={connectedKind}
-                      onChange={(event) =>
-                        setConnectedKind(
-                          event.target.value as typeof connectedKind,
+              {!chartDataTarget || chartDataTarget.series.kind !== "table" ? (
+                <section>
+                  <h3>Connect a public source</h3>
+                  <p>Keep larger datasets where they already live.</p>
+                  <form className="data-connect" onSubmit={addConnected}>
+                    <label>
+                      Data format
+                      <select
+                        value={connectedKind}
+                        onChange={(event) =>
+                          setConnectedKind(
+                            event.target.value as typeof connectedKind,
+                          )
+                        }
+                      >
+                        {(!chartDataTarget ||
+                          chartDataTarget.series.kind === "histogram") && (
+                          <option value="cog">COG</option>
+                        )}
+                        {!chartDataTarget && (
+                          <>
+                            <option value="pmtiles">PMTiles</option>
+                            <option value="geoparquet">GeoParquet</option>
+                            <option value="xyz">XYZ tiles</option>
+                          </>
+                        )}
+                        {(!chartDataTarget ||
+                          chartDataTarget.series.kind === "timeseries") && (
+                          <option value="zarr">Zarr</option>
+                        )}
+                        {!chartDataTarget && (
+                          <>
+                            <option value="trajectory">Trajectory JSON</option>
+                            <option value="copc">COPC point cloud</option>
+                          </>
+                        )}
+                      </select>
+                    </label>
+                    <label>
+                      Public URL
+                      <input
+                        type="url"
+                        required
+                        value={connectedUrl}
+                        onChange={(event) => {
+                          setConnectedUrl(event.target.value);
+                          setConnectionDiscovery(null);
+                        }}
+                        placeholder="https://…"
+                      />
+                    </label>
+                    <ActionButton
+                      variant="surface"
+                      type="button"
+                      disabled={discoveringConnection || !connectedUrl.trim()}
+                      onClick={() => void inspectConnection()}
+                    >
+                      {discoveringConnection
+                        ? "Inspecting connection…"
+                        : "Inspect connection"}
+                    </ActionButton>
+                    {connectionDiscovery ? (
+                      <div
+                        className={
+                          connectionDiscovery.issues.length
+                            ? "connection-report connection-report--warning"
+                            : "connection-report"
+                        }
+                      >
+                        <strong>
+                          {connectionDiscovery.kind === "unknown"
+                            ? "Format not identified"
+                            : `${connectionDiscovery.kind} detected`}
+                        </strong>
+                        <span>
+                          {connectionDiscovery.sizeBytes !== null
+                            ? `${(connectionDiscovery.sizeBytes / 1_000_000).toFixed(1)} MB · `
+                            : ""}
+                          {connectionDiscovery.cors
+                            ? "browser access confirmed"
+                            : "browser access unconfirmed"}
+                          {connectionDiscovery.byteRanges
+                            ? " · byte ranges confirmed"
+                            : ""}
+                        </span>
+                        {connectionDiscovery.issues.map((issue) => (
+                          <small key={issue}>{issue}</small>
+                        ))}
+                        {connectionDiscovery.details.sourceLayers?.length ? (
+                          <small>
+                            Layers:{" "}
+                            {connectionDiscovery.details.sourceLayers.join(
+                              ", ",
+                            )}
+                          </small>
+                        ) : null}
+                        {connectionDiscovery.details.variables?.length ? (
+                          <small>
+                            Variables:{" "}
+                            {connectionDiscovery.details.variables
+                              .map(
+                                (variable) =>
+                                  `${variable.name} (${variable.dimensions.join(" × ") || variable.shape.join(" × ")})`,
+                              )
+                              .join(", ")}
+                          </small>
+                        ) : null}
+                        {connectionDiscovery.details.minZoom !== undefined ? (
+                          <small>
+                            Zooms {connectionDiscovery.details.minZoom}–
+                            {connectionDiscovery.details.maxZoom}
+                          </small>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    <ActionButton
+                      variant="surface"
+                      type="submit"
+                      disabled={
+                        connectionDiscovery?.reachable === false ||
+                        connectionDiscovery?.issues.some((issue) =>
+                          issue.startsWith("The server returned"),
                         )
                       }
                     >
-                      <option value="cog">COG</option>
-                      <option value="pmtiles">PMTiles</option>
-                      <option value="geoparquet">GeoParquet</option>
-                      <option value="xyz">XYZ tiles</option>
-                      <option value="zarr">Zarr</option>
-                      <option value="trajectory">Trajectory JSON</option>
-                      <option value="copc">COPC point cloud</option>
-                    </select>
-                  </label>
-                  <label>
-                    Public URL
-                    <input
-                      type="url"
-                      required
-                      value={connectedUrl}
-                      onChange={(event) => {
-                        setConnectedUrl(event.target.value);
-                        setConnectionDiscovery(null);
-                      }}
-                      placeholder="https://…"
-                    />
-                  </label>
-                  <ActionButton
-                    variant="surface"
-                    type="button"
-                    disabled={discoveringConnection || !connectedUrl.trim()}
-                    onClick={() => void inspectConnection()}
-                  >
-                    {discoveringConnection
-                      ? "Inspecting connection…"
-                      : "Inspect connection"}
-                  </ActionButton>
-                  {connectionDiscovery ? (
-                    <div
-                      className={
-                        connectionDiscovery.issues.length
-                          ? "connection-report connection-report--warning"
-                          : "connection-report"
-                      }
-                    >
-                      <strong>
-                        {connectionDiscovery.kind === "unknown"
-                          ? "Format not identified"
-                          : `${connectionDiscovery.kind} detected`}
-                      </strong>
-                      <span>
-                        {connectionDiscovery.sizeBytes !== null
-                          ? `${(connectionDiscovery.sizeBytes / 1_000_000).toFixed(1)} MB · `
-                          : ""}
-                        {connectionDiscovery.cors
-                          ? "browser access confirmed"
-                          : "browser access unconfirmed"}
-                        {connectionDiscovery.byteRanges
-                          ? " · byte ranges confirmed"
-                          : ""}
-                      </span>
-                      {connectionDiscovery.issues.map((issue) => (
-                        <small key={issue}>{issue}</small>
-                      ))}
-                      {connectionDiscovery.details.sourceLayers?.length ? (
-                        <small>
-                          Layers:{" "}
-                          {connectionDiscovery.details.sourceLayers.join(", ")}
-                        </small>
-                      ) : null}
-                      {connectionDiscovery.details.variables?.length ? (
-                        <small>
-                          Variables:{" "}
-                          {connectionDiscovery.details.variables
-                            .map(
-                              (variable) =>
-                                `${variable.name} (${variable.dimensions.join(" × ") || variable.shape.join(" × ")})`,
-                            )
-                            .join(", ")}
-                        </small>
-                      ) : null}
-                      {connectionDiscovery.details.minZoom !== undefined ? (
-                        <small>
-                          Zooms {connectionDiscovery.details.minZoom}–
-                          {connectionDiscovery.details.maxZoom}
-                        </small>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  <ActionButton
-                    variant="surface"
-                    type="submit"
-                    disabled={
-                      connectionDiscovery?.reachable === false ||
-                      connectionDiscovery?.issues.some((issue) =>
-                        issue.startsWith("The server returned"),
-                      )
-                    }
-                  >
-                    <Link size={16} />{" "}
-                    {dataTarget?.mode === "overlay"
-                      ? "Connect and add overlay"
-                      : dataTarget
-                        ? "Connect to chapter"
-                        : "Connect and add chapter"}
-                  </ActionButton>
-                </form>
-              </section>
+                      <Link size={16} />{" "}
+                      {dataTarget?.mode === "overlay"
+                        ? "Connect and add overlay"
+                        : dataTarget
+                          ? "Connect to chapter"
+                          : "Connect and add chapter"}
+                    </ActionButton>
+                  </form>
+                </section>
+              ) : null}
               <DataLibraryPanel
                 project={project}
                 workspaceSources={workspaceSources}

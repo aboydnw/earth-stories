@@ -21,6 +21,8 @@ export function ChapterInspector({
   onUpdateChapter,
   onEditSource,
   onAddData,
+  onUploadFile,
+  onSettingsOpenChange,
   onPreviewCamera,
   projectId,
   allowLayout = true,
@@ -31,6 +33,8 @@ export function ChapterInspector({
   currentCamera: Camera | null;
   onUpdateChapter: (next: ProjectChapter) => void;
   onEditSource: (sourceId: string) => void;
+  onSettingsOpenChange?: (open: boolean) => void;
+  onUploadFile?: (file: File, chapterId: string) => Promise<void>;
   onAddData: (mode?: "primary" | "overlay") => void;
   onPreviewCamera?: (camera: Camera) => void;
   projectId?: string;
@@ -53,6 +57,7 @@ export function ChapterInspector({
         chapter.type === "flyover") && (
         <MapLayerStyleEditor
           chapter={chapter}
+          onSettingsOpenChange={onSettingsOpenChange}
           sources={sources}
           sourceUsage={sourceUsage}
           onChange={onUpdateChapter}
@@ -82,6 +87,7 @@ export function ChapterInspector({
           {...common}
           chapter={chapter}
           projectId={projectId}
+          onUploadFile={onUploadFile}
           onChange={onUpdateChapter}
         />
       ) : null}

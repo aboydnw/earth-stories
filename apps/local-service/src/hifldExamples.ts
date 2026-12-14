@@ -57,7 +57,7 @@ function hifldSource(options: {
     id: options.id,
     kind: "pmtiles",
     label: options.label,
-    locator: `${hifldBaseUrl}/storage/${slug}/${slug}/v1.0.0/pmtiles/${slug}.pmtiles`,
+    locator: `${hifldBaseUrl}/storage/hifld/${slug}/${slug}/v1.0.0/pmtiles/${slug}.pmtiles`,
     tileType: "vector",
     attribution: options.attribution,
     sizeBytes: null,
@@ -519,7 +519,7 @@ export const electricGridStory: StoryProject = {
         ...createDefaultSourceProvenance(),
         publisher: "U.S. Energy Information Administration / HIFLD Next",
         sourceUrl:
-          "https://hifld.publicenvirodata.org/storage/generating-units-1/generating-units-1/v1.0.0/geojson/generating-units-1-geojson.geojson",
+          "https://hifld.publicenvirodata.org/storage/hifld/generating-units-1/generating-units-1/v1.0.0/geojson/generating-units-1-geojson.geojson",
         dataUpdatedAt: "2023-09-01",
         accessedAt,
         spatialCoverage: "United States",

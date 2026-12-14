@@ -14,8 +14,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 export function ChapterAddMenu({
   open,
   canAddMap,
-  canAddImage,
-  canAddChart,
   onToggle,
   onAddProse,
   onAddScrolly,
@@ -134,15 +132,8 @@ export function ChapterAddMenu({
           <MenuItem
             icon={<Image size={17} />}
             title="Image"
-            description={
-              canAddImage
-                ? "Imported image with caption"
-                : "Import an image first"
-            }
-            disabled={!canAddImage && !onAddDataForType}
-            onClick={() =>
-              canAddImage ? onAddImage() : onAddDataForType?.("image")
-            }
+            description="Image with caption"
+            onClick={onAddImage}
           />
           <MenuItem
             icon={<CaretDown size={17} />}
@@ -169,15 +160,8 @@ export function ChapterAddMenu({
               <MenuItem
                 icon={<ChartLine size={17} />}
                 title="Chart"
-                description={
-                  canAddChart
-                    ? "Visualize imported CSV data"
-                    : "Add CSV data for this chapter"
-                }
-                disabled={!canAddChart && !onAddDataForType}
-                onClick={() =>
-                  canAddChart ? onAddChart() : onAddDataForType?.("chart")
-                }
+                description="Visualize data as a chart"
+                onClick={onAddChart}
               />
               <MenuItem
                 icon={<MapTrifold size={17} weight="duotone" />}

@@ -67,7 +67,7 @@ export function ChartChapterEditor({
                 const next = event.target.value as ChartSeries["kind"];
                 onChange({
                   ...chapter,
-                  sourceId: "",
+                  sourceId: `missing-${chapter.id}`,
                   series:
                     next === "histogram"
                       ? { kind: "histogram", bins: 20 }

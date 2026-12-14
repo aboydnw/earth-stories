@@ -34,7 +34,7 @@ export function ConfirmDialog({
         <Dialog.Positioner>
           <Dialog.Content
             maxW="440px"
-            bg="bg.raised"
+            bg="var(--es-bg-raised)"
             border="1px solid"
             borderColor="border.emphasized"
             borderRadius="panel"

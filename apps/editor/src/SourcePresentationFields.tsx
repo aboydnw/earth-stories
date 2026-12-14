@@ -144,11 +144,7 @@ export function SourcePresentationFields({
       </CollapsibleSection>
       <CollapsibleSection
         title="Filtering and legend"
-        summary={
-          value.legendVisible
-            ? value.legendTitle || "Legend visible"
-            : "Legend hidden"
-        }
+        summary={value.legendVisible ? "Legend visible" : "Legend hidden"}
       >
         <div className="chapter-editor-fields">
           <FormField label="Filter property">
@@ -165,12 +161,6 @@ export function SourcePresentationFields({
               onChange={(event) =>
                 update({ filterValue: event.target.value || null })
               }
-            />
-          </FormField>
-          <FormField label="Legend title">
-            <TextInput
-              value={value.legendTitle}
-              onChange={(event) => update({ legendTitle: event.target.value })}
             />
           </FormField>
           <CheckboxField

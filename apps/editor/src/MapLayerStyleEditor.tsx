@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   IconButton,
   ActionButton,
@@ -6,10 +7,16 @@ import {
   InspectorSection,
   NumberInput,
   SelectInput,
-  TextInput,
+  PanelShell,
 } from "@earth-stories/ui";
-import { awaitsFirstMapLayer } from "./chapterDataTarget";
-import { ArrowDown, ArrowUp, DotsThree, Plus } from "@phosphor-icons/react";
+import { awaitsFirstMapLayer, emptyMapSourceId } from "./chapterDataTarget";
+import {
+  ArrowDown,
+  ArrowUp,
+  GearSix,
+  Trash,
+  Plus,
+} from "@phosphor-icons/react";
 import {
   COLORMAP_NAMES,
   mapLayerIds,
@@ -30,30 +37,55 @@ export function MapLayerStyleEditor({
   onChange,
   onEditSource,
   onAddData,
+  onSettingsOpenChange,
 }: {
   chapter: MapChapter;
   sources: ProjectSource[];
   sourceUsage: Record<string, number>;
   onChange: (chapter: MapChapter) => void;
   onEditSource: (id: string) => void;
+  onSettingsOpenChange?: (open: boolean) => void;
   onAddData?: (mode?: "primary" | "overlay") => void;
 }) {
+  const [editing, setEditing] = useState<{
+    chapterId: string;
+    id: string;
+    override: NonNullable<MapChapter["layerOverrides"]>[string] | undefined;
+  } | null>(null);
+  const isEditing = editing?.chapterId === chapter.id;
+  useEffect(() => {
+    onSettingsOpenChange?.(isEditing);
+    return () => onSettingsOpenChange?.(false);
+  }, [isEditing, onSettingsOpenChange]);
   const ids = mapLayerIds(chapter);
   const primaryCount = chapter.sourceId ? 1 : 0;
   const update = (id: string, patch: Partial<SourcePresentation>) =>
-    onChange({
-      ...chapter,
-      layerOverrides: {
-        ...chapter.layerOverrides,
-        [id]: {
-          ...chapter.layerOverrides?.[id],
-          presentation: {
-            ...chapter.layerOverrides?.[id]?.presentation,
-            ...patch,
-          },
-        },
-      },
-    });
+    setEditing((current) =>
+      current?.id === id
+        ? {
+            ...current,
+            override: {
+              ...current.override,
+              presentation: { ...current.override?.presentation, ...patch },
+            },
+          }
+        : current,
+    );
+  const save = () => {
+    if (
+      !editing ||
+      editing.chapterId !== chapter.id ||
+      !ids.includes(editing.id)
+    )
+      return;
+    const overrides: NonNullable<MapChapter["layerOverrides"]> = {
+      ...chapter.layerOverrides,
+    };
+    if (editing.override) overrides[editing.id] = editing.override;
+    else delete overrides[editing.id];
+    onChange({ ...chapter, layerOverrides: overrides });
+    setEditing(null);
+  };
   const remove = (id: string) => {
     const overrides: NonNullable<MapChapter["layerOverrides"]> = {
       ...chapter.layerOverrides,
@@ -61,11 +93,23 @@ export function MapLayerStyleEditor({
     delete overrides[id];
     onChange({
       ...chapter,
-      ...(chapter.type === "flyover" && chapter.sourceId === id
-        ? { sourceId: null }
+      ...(chapter.sourceId === id
+        ? {
+            sourceId:
+              chapter.type === "flyover"
+                ? null
+                : (chapter.overlaySourceIds?.[0] ??
+                  emptyMapSourceId(chapter.id)),
+          }
         : {}),
       overlaySourceIds: (chapter.overlaySourceIds ?? []).filter(
-        (item) => item !== id,
+        (item) =>
+          item !== id &&
+          !(
+            chapter.type !== "flyover" &&
+            chapter.sourceId === id &&
+            item === chapter.overlaySourceIds?.[0]
+          ),
       ),
       layerOverrides: overrides,
     } as MapChapter);
@@ -100,7 +144,10 @@ export function MapLayerStyleEditor({
                   size="sm"
                   type="button"
                   variant="surface"
-                  onClick={() => onAddData?.("primary")}
+                  onClick={() => {
+                    setEditing(null);
+                    onAddData?.("primary");
+                  }}
                 >
                   Replace unavailable layer
                 </ActionButton>
@@ -120,7 +167,9 @@ export function MapLayerStyleEditor({
         const style = {
           ...sourcePresentationSchema.parse({}),
           ...source.presentation,
-          ...chapter.layerOverrides?.[id]?.presentation,
+          ...(editing?.id === id && editing.chapterId === chapter.id
+            ? editing.override?.presentation
+            : chapter.layerOverrides?.[id]?.presentation),
         };
         const vector =
           source.kind === "local-geojson" ||
@@ -128,8 +177,12 @@ export function MapLayerStyleEditor({
           (source.kind === "pmtiles" && source.tileType === "vector");
         const raster = source.kind === "cog" || source.kind === "zarr";
         return (
-          <fieldset key={id} className="map-layer-style">
-            <legend>{source.label}</legend>
+          <article
+            key={id}
+            className="map-layer-style"
+            aria-label={source.label}
+          >
+            <strong>{source.label}</strong>
             <div className="map-layer-style__row">
               <CheckboxField
                 label="Visible"
@@ -169,14 +222,59 @@ export function MapLayerStyleEditor({
                 >
                   <ArrowUp size={16} />
                 </IconButton>
+                <IconButton
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                  label={`Settings for ${source.label}`}
+                  onClick={() =>
+                    setEditing({
+                      chapterId: chapter.id,
+                      id,
+                      override: chapter.layerOverrides?.[id],
+                    })
+                  }
+                >
+                  <GearSix size={16} />
+                </IconButton>
+                <IconButton
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                  tone="danger"
+                  label={
+                    id === chapter.sourceId && chapter.type === "flyover"
+                      ? "Use basemap only"
+                      : `Remove ${source.label}`
+                  }
+                  onClick={() => remove(id)}
+                >
+                  <Trash size={16} />
+                </IconButton>
               </div>
             </div>
-            <details className="map-layer-style__settings">
-              <summary aria-label={`Settings for ${source.label}`}>
-                <DotsThree size={20} />
-                <span>Layer settings</span>
-              </summary>
-              <div className="chapter-editor-fields">
+            <PanelShell
+              open={editing?.id === id && editing.chapterId === chapter.id}
+              title={`Layer settings: ${source.label}`}
+              onOpenChange={(open) => {
+                if (!open) setEditing(null);
+              }}
+              footer={
+                <>
+                  <ActionButton
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setEditing(null)}
+                  >
+                    Cancel
+                  </ActionButton>
+                  <ActionButton type="button" variant="solid" onClick={save}>
+                    Save changes
+                  </ActionButton>
+                </>
+              }
+            >
+              <div className="chapter-editor-fields layer-settings-fields">
                 <FormField label="Opacity">
                   <NumberInput
                     aria-label={`${source.label} opacity`}
@@ -239,35 +337,23 @@ export function MapLayerStyleEditor({
                   checked={
                     style.legendVisible &&
                     (id === chapter.sourceId ||
-                      chapter.layerOverrides?.[id]?.presentation
-                        ?.legendVisible === true)
+                      editing?.override?.presentation?.legendVisible === true)
                   }
                   onChange={(e) =>
                     update(id, { legendVisible: e.target.checked })
                   }
                 />
-                <FormField label="Legend title">
-                  <TextInput
-                    aria-label={`${source.label} legend title`}
-                    value={style.legendTitle}
-                    onChange={(e) =>
-                      update(id, { legendTitle: e.target.value })
-                    }
-                  />
-                </FormField>
                 <ActionButton
                   size="sm"
                   variant="ghost"
                   type="button"
-                  disabled={!chapter.layerOverrides?.[id]}
+                  disabled={!editing?.override}
                   aria-label={`Reset ${source.label} to shared defaults`}
-                  onClick={() => {
-                    const next: NonNullable<MapChapter["layerOverrides"]> = {
-                      ...chapter.layerOverrides,
-                    };
-                    delete next[id];
-                    onChange({ ...chapter, layerOverrides: next });
-                  }}
+                  onClick={() =>
+                    setEditing((current) =>
+                      current ? { ...current, override: undefined } : null,
+                    )
+                  }
                 >
                   Reset to shared defaults
                 </ActionButton>
@@ -282,44 +368,30 @@ export function MapLayerStyleEditor({
                     size="sm"
                     variant="ghost"
                     type="button"
-                    onClick={() => onEditSource(id)}
+                    onClick={() => {
+                      setEditing(null);
+                      onEditSource(id);
+                    }}
                   >
                     Edit shared source defaults
                   </ActionButton>
                 </details>
-                {chapter.type === "flyover" && id === chapter.sourceId && (
-                  <ActionButton
-                    size="sm"
-                    type="button"
-                    variant="ghost"
-                    onClick={() => remove(id)}
-                  >
-                    Use basemap only
-                  </ActionButton>
-                )}
                 {id === chapter.sourceId ? (
                   <ActionButton
                     size="sm"
                     type="button"
                     variant="surface"
-                    onClick={() => onAddData?.("primary")}
+                    onClick={() => {
+                      setEditing(null);
+                      onAddData?.("primary");
+                    }}
                   >
                     Replace layer
                   </ActionButton>
-                ) : (
-                  <ActionButton
-                    size="sm"
-                    type="button"
-                    tone="danger"
-                    variant="ghost"
-                    onClick={() => remove(id)}
-                  >
-                    Remove layer
-                  </ActionButton>
-                )}
+                ) : null}
               </div>
-            </details>
-          </fieldset>
+            </PanelShell>
+          </article>
         );
       })}
       <ActionButton

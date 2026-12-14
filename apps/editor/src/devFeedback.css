@@ -2,7 +2,8 @@
 body:has(#earth-stories-dev-feedback) {
   padding-bottom: 64px;
 }
-body:has(#earth-stories-dev-feedback) .editor-shell {
+body:has(#earth-stories-dev-feedback) .editor-shell,
+body:has(#earth-stories-dev-feedback) .workspace-screen:has(.data-map-viewer) {
   height: calc(100dvh - 64px);
 }
 #earth-stories-dev-feedback {

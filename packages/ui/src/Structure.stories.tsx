@@ -76,3 +76,26 @@ export const Panel: Story = {
     );
   },
 };
+
+export const LongPanelTitle: Story = {
+  render: function Render() {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <Button variant="surface" onClick={() => setOpen(true)}>
+          Open layer settings
+        </Button>
+        <PanelShell
+          open={open}
+          title="Layer settings: Country boundaries and regional administrative areas"
+          onOpenChange={setOpen}
+        >
+          <Text>
+            The title wraps while the close button stays reachable on a narrow
+            screen.
+          </Text>
+        </PanelShell>
+      </>
+    );
+  },
+};

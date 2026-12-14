@@ -54,7 +54,7 @@ describe.each(Object.entries(expectedPmtilesSources))(
           throw new Error(`Missing HIFLD PMTiles source: ${sourceId}`);
         }
         expect(source.locator).toBe(
-          `https://hifld.publicenvirodata.org/storage/${slug}/${slug}/v1.0.0/pmtiles/${slug}.pmtiles`,
+          `https://hifld.publicenvirodata.org/storage/hifld/${slug}/${slug}/v1.0.0/pmtiles/${slug}.pmtiles`,
         );
         expect(source.provenance.sourceUrl).toBe(
           `https://hifld.publicenvirodata.org/api/collections/hifld/datasets/${slug}`,
@@ -109,7 +109,7 @@ describe("live HIFLD catalog corrections", () => {
         dataUpdatedAt: "2023-09-01",
         accessedAt: "2026-08-18",
         sourceUrl:
-          "https://hifld.publicenvirodata.org/storage/generating-units-1/generating-units-1/v1.0.0/geojson/generating-units-1-geojson.geojson",
+          "https://hifld.publicenvirodata.org/storage/hifld/generating-units-1/generating-units-1/v1.0.0/geojson/generating-units-1-geojson.geojson",
         transformations: expect.arrayContaining([
           expect.stringContaining("Mapped TYPE values"),
         ]),

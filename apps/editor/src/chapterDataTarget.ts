@@ -1,3 +1,4 @@
+import { supportsTimeseriesChart } from "@earth-stories/story-schema";
 import type {
   ProjectChapter,
   ProjectSource,
@@ -15,9 +16,11 @@ export function acceptsChapterSource(
   if (!chapter) return false;
   if (chapter.type === "image") return source.kind === "image";
   if (chapter.type === "chart")
-    return (
-      source.kind === "csv" || source.kind === "cog" || source.kind === "zarr"
-    );
+    return chapter.series.kind === "table"
+      ? source.kind === "csv"
+      : chapter.series.kind === "histogram"
+        ? source.kind === "cog"
+        : supportsTimeseriesChart(source);
   return (
     (chapter.type === "map" ||
       chapter.type === "scrolly" ||

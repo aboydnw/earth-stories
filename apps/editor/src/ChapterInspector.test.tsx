@@ -71,7 +71,7 @@ describe("ChapterInspector", () => {
       .queryAllByRole("heading")
       .map((node) => node.textContent);
     expect(headings).not.toContain("Changing coast");
-    expect(screen.getByRole("group", { name: "Coastline" })).toBeTruthy();
+    expect(screen.getByRole("article", { name: "Coastline" })).toBeTruthy();
     expect(screen.getByText("Layout")).toBeTruthy();
     expect(screen.getByText("Data")).toBeTruthy();
     expect(

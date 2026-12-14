@@ -40,10 +40,10 @@ export function PanelShell({
             maxH="calc(100dvh - 32px)"
             width="calc(100% - 32px)"
           >
-            <Dialog.Header>
+            <Dialog.Header paddingEnd="14">
               <div>
                 {eyebrow ? <small>{eyebrow}</small> : null}
-                <Dialog.Title>{title}</Dialog.Title>
+                <Dialog.Title overflowWrap="anywhere">{title}</Dialog.Title>
               </div>
               <Dialog.CloseTrigger asChild>
                 <Button variant="ghost" aria-label="Close panel">
