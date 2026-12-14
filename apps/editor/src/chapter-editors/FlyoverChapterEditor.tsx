@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Camera, ProjectChapter } from "@earth-stories/story-schema";
 import {
   CheckboxField,
@@ -12,10 +13,12 @@ import { ChapterContentSection } from "./ChapterContentSection";
 type FlyoverChapter = Extract<ProjectChapter, { type: "flyover" }>;
 export function FlyoverChapterEditor({
   chapter,
+  layerControls,
   currentCamera,
   onChange,
   onPreviewCamera,
 }: {
+  layerControls?: ReactNode;
   chapter: FlyoverChapter;
   currentCamera: Camera | null;
   onChange: (next: FlyoverChapter) => void;
@@ -28,6 +31,7 @@ export function FlyoverChapterEditor({
         chapter={chapter}
         onChange={(next) => onChange(next as FlyoverChapter)}
       />
+      {layerControls}
 
       <InspectorSection
         title="Flyover path"

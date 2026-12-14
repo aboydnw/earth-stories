@@ -5,8 +5,11 @@ export function tourStops(chapters: ProjectChapter[], id: string): Stop[] {
   if (index < 0 || chapters[index]?.type !== "scrolly") return [];
   let start = index,
     end = index + 1;
-  while (start > 0 && chapters[start - 1]?.type === "scrolly") start--;
-  while (chapters[end]?.type === "scrolly") end++;
+  const sameTour = (chapter: ProjectChapter | undefined) =>
+    chapter?.type === "scrolly" &&
+    chapter.tourId === (chapters[index] as Stop).tourId;
+  while (start > 0 && sameTour(chapters[start - 1])) start--;
+  while (sameTour(chapters[end])) end++;
   return chapters.slice(start, end) as Stop[];
 }
 export function captureStop(
@@ -43,4 +46,29 @@ export function moveStop(
     next[absolute]!,
   ];
   return next;
+}
+
+export function chapterGroups(chapters: ProjectChapter[]): ProjectChapter[][] {
+  const groups: ProjectChapter[][] = [];
+  for (let index = 0; index < chapters.length;) {
+    const chapter = chapters[index]!;
+    const group =
+      chapter.type === "scrolly" ? tourStops(chapters, chapter.id) : [chapter];
+    groups.push(group);
+    index += group.length;
+  }
+  return groups;
+}
+
+// Give legacy contiguous tours stable boundaries before operations can join them.
+export function preserveTourGroups(
+  chapters: ProjectChapter[],
+): ProjectChapter[] {
+  return chapterGroups(chapters).flatMap((group) =>
+    group.map((chapter) =>
+      chapter.type === "scrolly"
+        ? { ...chapter, tourId: chapter.tourId ?? group[0]!.id }
+        : chapter,
+    ),
+  );
 }

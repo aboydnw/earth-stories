@@ -34,8 +34,8 @@ function Library({
   const [search, setSearch] = useState("");
   return (
     <>
-      <ActionButton onClick={() => setOpen(true)}>Story data</ActionButton>
-      <PanelShell open={open} title="Story data" onOpenChange={setOpen}>
+      <ActionButton onClick={() => setOpen(true)}>Choose data</ActionButton>
+      <PanelShell open={open} title="Choose data" onOpenChange={setOpen}>
         <div className="data-panel">
           <DataLibraryPanel
             project={project}

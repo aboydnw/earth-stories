@@ -1,14 +1,36 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { LayerStackContext, LayerAssetContext } from "./LayerStackContext.js";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Layer } from "@deck.gl/core";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { useMap } from "react-map-gl/maplibre";
 
-export function DeckOverlay({
+export function DeckOverlay(props: {
+  layers: Layer[];
+  onAfterRender?: () => void;
+  onError?: (message: string) => void;
+}) {
+  const stack = useContext(LayerStackContext);
+  const id = useContext(LayerAssetContext);
+  useEffect(() => {
+    if (stack && id)
+      return stack.register(
+        id,
+        props.layers,
+        props.onAfterRender,
+        props.onError,
+      );
+  }, [stack, id, props.layers, props.onAfterRender, props.onError]);
+  return stack && id ? null : <StandaloneDeckOverlay {...props} />;
+}
+
+export function StandaloneDeckOverlay({
   layers,
+  interleaved = false,
   onAfterRender,
   onError,
 }: {
   layers: Layer[];
+  interleaved?: boolean;
   onAfterRender?: () => void;
   onError?: (message: string) => void;
 }) {
@@ -23,7 +45,7 @@ export function DeckOverlay({
   const overlay = useMemo(
     () =>
       new MapboxOverlay({
-        interleaved: false,
+        interleaved,
         layers,
         onAfterRender: () => onAfterRenderRef.current?.(),
         onError: (cause: Error) =>

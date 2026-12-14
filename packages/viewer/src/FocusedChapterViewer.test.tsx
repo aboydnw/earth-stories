@@ -92,3 +92,24 @@ describe("FocusedChapterViewer", () => {
     expect(document.querySelector('a[href^="http"]')).toBeNull();
   });
 });
+
+it("keeps the focused layout after appearance settings create a presentation", () => {
+  const story = manifest();
+  story.presentation = {
+    version: 1,
+    sections: [],
+    scenes: [],
+    content: [
+      {
+        id: "arrival:text",
+        chapterId: "arrival",
+        kind: "text",
+        start: 0,
+        end: story.chapters[0]!.narrative.length,
+      },
+    ],
+  };
+  render(<FocusedChapterViewer manifest={story} chapterId="arrival" />);
+  expect(document.querySelector(".story-chapter--focused")).not.toBeNull();
+  expect(document.querySelector(".story-folio")).toBeNull();
+});

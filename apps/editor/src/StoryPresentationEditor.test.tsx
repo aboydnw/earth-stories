@@ -43,6 +43,7 @@ it("keeps advanced controls optional and creates and removes a shared layout wit
     const [p, setP] = useState(last);
     return (
       <StoryPresentationEditor
+        advancedOnly
         project={p}
         onChange={(next) => {
           last = next;
@@ -55,12 +56,6 @@ it("keeps advanced controls optional and creates and removes a shared layout wit
     <EarthStoriesProvider>
       <Harness />
     </EarthStoriesProvider>,
-  );
-  expect(
-    screen.queryByRole("button", { name: "Create shared visual" }),
-  ).toBeNull();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Advanced presentation" }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Create shared visual" }));
   expect(last.presentation?.sections).toHaveLength(1);

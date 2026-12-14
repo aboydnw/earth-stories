@@ -1,11 +1,14 @@
-import { IconButton } from "@earth-stories/ui";
+import { chapterGroups } from "./guidedStops";
+import {
+  IconButton,
+  ItemCard,
+  ItemActions,
+  ReorderActions,
+} from "@earth-stories/ui";
 import type { ReactNode, Ref } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
   CircleDashed,
   Copy,
-  Database,
   GearSix,
   Trash,
   WarningCircle,
@@ -27,7 +30,6 @@ export function ChapterRail({
   mode,
   readiness,
   onStory,
-  onStoryData,
   onSelectChapter,
   onRequestRegion,
   onMove,
@@ -42,7 +44,6 @@ export function ChapterRail({
   mode: ChapterRailMode;
   readiness: Record<string, ChapterRailReadiness | undefined>;
   onStory: () => void;
-  onStoryData: () => void;
   onSelectChapter: (chapterId: string) => void;
   onRequestRegion: (region: EditorRegion) => void;
   onMove: (chapterId: string, direction: -1 | 1) => void;
@@ -51,6 +52,7 @@ export function ChapterRail({
   addChapter: ReactNode;
   addChapterRef?: Ref<HTMLDivElement>;
 }) {
+  const groups = chapterGroups(chapters);
   return (
     <aside className="editor-rail">
       <div className="project-label">
@@ -72,13 +74,15 @@ export function ChapterRail({
         <div className="rail-section-heading">
           <p>Chapters</p>
         </div>
-        {chapters.map((chapter, index) => {
-          const active = chapter.id === activeChapterId && mode !== "story";
-          const status = ["error", "pending"].includes(
-            readiness[chapter.id]?.tone ?? "",
-          )
-            ? readiness[chapter.id]
-            : undefined;
+        {groups.map((group, index) => {
+          const chapter = group[0]!;
+          const active =
+            group.some((item) => item.id === activeChapterId) &&
+            mode !== "story";
+          const statuses = group.map((item) => readiness[item.id]);
+          const status =
+            statuses.find((item) => item?.tone === "error") ??
+            statuses.find((item) => item?.tone === "pending");
           const StatusIcon =
             status?.tone === "pending" ? CircleDashed : WarningCircle;
           const readinessText = status
@@ -91,8 +95,9 @@ export function ChapterRail({
             ? `chapter-readiness-${encodeURIComponent(chapter.id)}`
             : undefined;
           return (
-            <div
-              className={active ? "chapter-item is-active" : "chapter-item"}
+            <ItemCard
+              selected={active}
+              className="chapter-item"
               key={chapter.id}
             >
               <button
@@ -101,13 +106,17 @@ export function ChapterRail({
                 aria-current={active ? "page" : undefined}
                 aria-describedby={readinessDescriptionId}
                 onClick={() => {
-                  onSelectChapter(chapter.id);
+                  onSelectChapter(active ? activeChapterId : chapter.id);
                   onRequestRegion("edit");
                 }}
               >
                 <span>{String(index + 1).padStart(2, "0")}</span>
                 <strong>{chapter.title || "Untitled"}</strong>
-                <small>{chapter.type}</small>
+                <small>
+                  {chapter.type === "scrolly"
+                    ? `Guided tour · ${group.length} ${group.length === 1 ? "stop" : "stops"}`
+                    : chapter.type}
+                </small>
                 {status ? (
                   <small
                     className="chapter-item__readiness"
@@ -127,31 +136,15 @@ export function ChapterRail({
                 </span>
               ) : null}
               {active ? (
-                <div
-                  className="chapter-item__actions"
-                  role="group"
-                  aria-label={`Actions for ${chapter.title || "Untitled chapter"}`}
+                <ItemActions
+                  label={`Actions for ${chapter.title || "Untitled chapter"}`}
                 >
-                  <IconButton
-                    size="sm"
-                    variant="ghost"
-                    type="button"
-                    onClick={() => onMove(chapter.id, -1)}
-                    disabled={index === 0}
-                    label="Move chapter up"
-                  >
-                    <ArrowUp size={14} />
-                  </IconButton>
-                  <IconButton
-                    size="sm"
-                    variant="ghost"
-                    type="button"
-                    onClick={() => onMove(chapter.id, 1)}
-                    disabled={index === chapters.length - 1}
-                    label="Move chapter down"
-                  >
-                    <ArrowDown size={14} />
-                  </IconButton>
+                  <ReorderActions
+                    label="chapter"
+                    index={index}
+                    count={groups.length}
+                    onMove={(direction) => onMove(chapter.id, direction)}
+                  />
                   <IconButton
                     size="sm"
                     variant="ghost"
@@ -159,7 +152,7 @@ export function ChapterRail({
                     onClick={onDuplicate}
                     label="Duplicate chapter"
                   >
-                    <Copy size={14} />
+                    <Copy size={16} />
                   </IconButton>
                   <IconButton
                     size="sm"
@@ -167,36 +160,20 @@ export function ChapterRail({
                     variant="ghost"
                     type="button"
                     onClick={onDelete}
-                    disabled={chapters.length === 1}
+                    disabled={groups.length === 1}
                     label="Delete chapter"
                   >
-                    <Trash size={14} />
+                    <Trash size={16} />
                   </IconButton>
-                </div>
+                </ItemActions>
               ) : null}
-            </div>
+            </ItemCard>
           );
         })}
       </nav>
       <div className="chapter-add" ref={addChapterRef}>
         {addChapter}
       </div>
-      <button
-        className={
-          mode === "data"
-            ? "rail-mode rail-mode--data is-active"
-            : "rail-mode rail-mode--data"
-        }
-        type="button"
-        aria-current={mode === "data" ? "page" : undefined}
-        onClick={onStoryData}
-      >
-        <Database size={16} />
-        <span>
-          <strong>Story data</strong>
-          <small>Import or connect a source</small>
-        </span>
-      </button>
     </aside>
   );
 }

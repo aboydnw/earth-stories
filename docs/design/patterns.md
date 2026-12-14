@@ -42,9 +42,10 @@ prerequisites. Destructive removal names dependent data effects and remains
 recoverable where the product supports it.
 
 The center canvas mounts the selected chapter through the viewer-owned renderer.
-**Publish → Preview** opens the complete saved reader publication. Focused maps
-have a definite height with narrative below, so neither prose nor controls obscure
-the map in the narrow editor column. Moving an authoring map updates the project draft
+**Preview** opens the complete saved reader publication. Focused maps
+have a definite height. Guided-tour stops place text over the left or right side
+of the map, or below it, following the authored Text position. Narrow canvases
+place the text below the map. Moving an authoring map updates the project draft
 after a short pause and offers one-step Undo. `View updated` means the in-memory
 project draft changed; only the global Save action means it is persisted on this
 computer. **Starting view** coordinates are an advanced path—ordinary map composition
@@ -52,13 +53,15 @@ happens directly on the map with Fit and Reset actions.
 
 Chapter-only content and behavior stay in the chapter inspector. Source label,
 delivery, interpretation, shared appearance, filtering, legend, and provenance
-live in Story data and always state that they affect every chapter using the
-source. Secondary chapter controls use task-based disclosure rather than a
+are available under Source defaults in the layer dialog and through Edit details
+on the dataset preview. The scope notice explains that shared changes affect other chapters
+and preserve local overrides. Dialog edits are staged until Save changes; Cancel
+discards both local overrides and shared edits. Secondary chapter controls use task-based disclosure rather than a
 single long settings form.
 
 At 960px and below, Chapters, Canvas, and Edit become keyboard-operable tabs.
-Only the active region mounts, preserving the selected chapter and draft values
-without leaving hidden map runtimes active.
+The regions stay mounted while only the active one is visible, preserving the
+map view, selected chapter, and draft values.
 
 ## Publishing — Established
 
@@ -72,7 +75,8 @@ result is discoverable by keyboard and at enlarged text sizes. A failed folder
 reveal must not erase a successful build or its saved location. Building is
 explicitly local; hosting instructions and provider links never upload files on
 the author's behalf. The resulting folder/ZIP carries the same instructions.
-Keep the editor’s Publish menu focused on **Preview** and **Publish publicly**.
+The editor’s **Publish** button opens the workshop directly; **Preview** is a
+separate header action.
 Preflight still runs and authorizes builds; omit routine check summaries and
 optional-warning panels. Show actionable blocking errors and operation failures.
 Network requirements, publication profiles, and delivery guarantees remain
@@ -267,11 +271,10 @@ and charts, and source credits attached to visuals. Missing bylines and dates ar
 not fabricated. Reader widths are inline, wide and full; Atlas retains its own
 composition. Narrow charts scroll within their figure rather than shrinking labels.
 
-Map styling defaults to the chapter. Shared defaults remain in Story data and
+Map styling defaults to the chapter. Shared defaults remain in source settings and
 are reached through an explicit action explaining affected uses. Local overrides
 win until Reset restores inheritance. Hiding a layer does not delete its source
-or provenance. Expanded map editing preserves the canvas and returns keyboard
-focus on Escape; hidden compact panels remain mounted to preserve draft state.
+or provenance. Hidden compact panels remain mounted to preserve draft state.
 
 A tour's stops are its contiguous guided chapters. Capture adds a new view;
 recapture changes the selected stop. Reordering preserves chapter IDs. Ordinary
@@ -341,7 +344,7 @@ capture evidence stay in disclosures, outside routine editing controls.
 
 ## Optional story appearance
 
-Keep Add chapter and ordinary content editing as the primary workflow. Appearance and Advanced presentation are progressive controls; users need not learn the persisted schema. Shared scene controls belong to the reader domain, while form controls reuse product UI contracts. Fonts use local stacks; surfaces are bounded renderer treatments. Reference-only artwork is never an implicit hero image. See [story composition](../story-composition.md).
+Keep Add chapter and ordinary content editing as the primary workflow. Appearance is optional and experimental presentation controls live in Labs; users need not learn the persisted schema. Shared scene controls belong to the reader domain, while form controls reuse product UI contracts. Fonts use local stacks; surfaces are bounded renderer treatments. Reference-only artwork is never an implicit hero image. See [story composition](../story-composition.md).
 
 ### Map layer ordering and legend compatibility
 
@@ -388,7 +391,7 @@ not offered, but existing authored stroke values remain intact. Source defaults
 remain distinct from chapter-local overrides. Tool-install confirmation temporarily replaces
 the chooser contents without losing its destination. Its title names the
 capability. Escape and Close dismiss approval without cancelling the job;
-**Review tool installation** in Story data reopens it. **Cancel preparation** is
+**Review tool installation** in the chapter data picker reopens it. **Cancel preparation** is
 the explicit cancellation action, and failures still allow leaving the dialog.
 
 Story settings belong with the story title in the rail. Avoid repeating chapter
@@ -437,3 +440,77 @@ The workspace data map fills the available viewport below navigation, with a
 280px controls sidebar and direct trackpad/wheel zoom. On narrow screens the map
 stays above a separately scrollable controls area; controls do not push the map
 below a long page.
+
+### Layer order and source credits
+
+Layer cards and chapter cards use the same neutral item-card contract. Chapter
+selection is communicated by expanded actions and `aria-current`, without a
+colored fill or accent stripe. Keep the chapter number vertically centered
+beside the title/type pair, including wrapped titles.
+
+Map layers can move across the whole list. The bottom layer occupies the
+existing primary-source slot, with remaining layers stored bottom-to-top as
+overlays; preserve local visibility, styles, legend choices, and camera on
+reorder. Primary-source fit and playback controls follow the new bottom layer.
+The shared renderer uses one interleaved deck overlay so raster and native
+vector layers follow that same draw order, including asynchronous arrivals.
+
+Do not show freshness disclosures below individual visuals. Detailed source
+metadata stays in source settings and in the publication manifest. Authored
+attribution and license links remain available once in Sources and credits at
+the end of the reader; map attribution remains on the map. Do not invent
+missing metadata or add empty placeholder credit panels.
+
+### Tour controls and publishing entry
+
+Tour-stop controls belong inside the padded chapter inspector. Stops reuse the
+neutral item-card treatment and expand the selected stop's actions; reorder and
+remove use the same icon controls as chapter and layer lists. Capture is a
+secondary action, and recapture is a quieter supporting action.
+
+The header's **Publish** button opens the publication workshop directly. There
+is no single-option dropdown. Save-before-opening, blocking findings, and
+compiler preflight remain authoritative; opening the workshop never publishes
+or uploads the story by itself. Preview remains its own header action.
+
+Guided tours omit Visual width and Map caption controls. Existing authored layout
+and caption values remain in the project and reader. Each selected stop's title
+and narrative stay in the separate Content section. Other chapter types retain
+their Layout controls. The editor no longer offers Expand map; desktop uses the
+three-column workspace and narrow screens use Chapters, Canvas, and Edit tabs.
+
+## Guided tours and source controls — Established
+
+A guided tour occupies one chapter-rail card. Its stops appear only in the tour
+inspector. Chapter reorder, duplicate, and delete operate on the whole tour;
+stop actions operate on one stop. The rail uses the first stop's title and shows
+the stop count. The selected stop remains selected when returning to the tour.
+Explicit tour IDs preserve boundaries between adjacent tours. Legacy stories
+without IDs retain contiguous-stop grouping until an operation assigns stable
+boundaries; no authored content or camera is discarded.
+
+Source settings omit empty connection sections and use summaries appropriate to
+the source type. Filters explain the field/value match. Category styling uses a
+category property, named values, color inputs, and explicit add/remove controls,
+not a comma-separated syntax. Source-library navigation uses an arrow back
+button that returns to the data library.
+
+## Content-first inspectors and dataset details — Established
+
+The chapter rail contains Story settings and chapters; there is no separate Story data action.
+Story settings uses the same neutral selected surface as chapter cards. Title and
+content come first in chapter inspectors, with layers immediately after map content
+and layout controls last. Experimental shared visuals and passage splitting live in Labs.
+
+Image chapters upload or replace their own image and expose label, attribution and
+provenance in the sidebar. The image picker no longer offers other story images.
+CSV chart metadata is also inline; geographic chart inputs retain the normal dataset
+picker. Existing source references remain compatible. Workspace Data lists geospatial
+sources, not images or CSV files.
+
+Dataset previews provide Edit details with staged Save/Cancel and recoverable errors.
+They do not attach data to a story; authors choose data from the target chapter.
+Library detail edits set defaults for future selections; existing stories retain their
+copied metadata and overrides. Example catalog entries are read-only. A source owned
+by a story saves back to that story. Preview opacity/ramp controls remain temporary;
+persistent defaults are edited in the dialog.

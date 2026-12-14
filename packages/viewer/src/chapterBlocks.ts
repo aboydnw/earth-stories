@@ -51,6 +51,7 @@ export function groupChaptersIntoBlocks(
     }
     if (covered.has(chapter.id)) return;
     if (chapter.type === "scrolly") {
+      if (scrolly.length && scrolly[0]!.tourId !== chapter.tourId) flush();
       if (!scrolly.length) startIndex = index;
       scrolly.push(chapter);
       return;

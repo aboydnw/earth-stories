@@ -15,7 +15,7 @@ import {
 } from "@earth-stories/story-schema";
 import type { AuthoringReadiness } from "@earth-stories/publisher/readiness";
 import { useState } from "react";
-import { PublishMenu } from "./PublishMenu";
+import { PublishButton } from "./PublishButton";
 import { SourceProvenanceFields } from "./SourceProvenanceFields";
 import { WorkflowStatusMenu } from "./WorkflowStatusMenu";
 import "./editor.css";
@@ -121,38 +121,12 @@ const guidanceReadiness: AuthoringReadiness = {
   },
 };
 
-function PublishMenuExample() {
-  const [open, setOpen] = useState(true);
-  return (
-    <div
-      style={{
-        minHeight: 420,
-        display: "flex",
-        justifyContent: "flex-end",
-        padding: 24,
-      }}
-    >
-      <PublishMenu
-        open={open}
-        onOpenChange={setOpen}
-        serverReadiness={{
-          status: "stale",
-          result: null,
-          error: null,
-          key: "example",
-        }}
-        chapterCount={12}
-        sourceCount={23}
-        previewReviewed={false}
-        onLoadReadiness={() => undefined}
-        onPublish={() => undefined}
-      />
+export const PublicationAction: Story = {
+  render: () => (
+    <div style={{ padding: 24 }}>
+      <PublishButton onPublish={() => undefined} />
     </div>
-  );
-}
-
-export const PublicationReadinessMenu: Story = {
-  render: () => <PublishMenuExample />,
+  ),
 };
 
 export const CompactWorkflowStatus: Story = {
@@ -286,7 +260,6 @@ export const ResponsiveChapterShell: Story = {
               extent: { tone: "warning", label: "Add reader text" },
             }}
             onStory={() => undefined}
-            onStoryData={() => undefined}
             onSelectChapter={() => undefined}
             onRequestRegion={() => undefined}
             onMove={() => undefined}

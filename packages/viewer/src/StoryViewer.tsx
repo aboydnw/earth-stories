@@ -1,5 +1,5 @@
+import { StorySourceCredits } from "./StorySourceCredits.js";
 import { ComposedStory } from "./ComposedStory.js";
-import { resolveMapAsset } from "./resolveMapAppearance.js";
 import { VisualSequence } from "./VisualSequence.js";
 import { readerPaletteStyle } from "./readerPalette.js";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -10,7 +10,6 @@ import {
 } from "@earth-stories/story-schema";
 import { groupChaptersIntoBlocks } from "./chapterBlocks.js";
 import { StoryMapHydrationBoundary } from "./StoryMapHydrationBoundary.js";
-import { VisualizationProvenance } from "./VisualizationProvenance.js";
 import { PublicationChapterRenderer } from "./PublicationChapterRenderer.js";
 import { publicationRuntimePolicy } from "./publicationRuntime.js";
 import { StoryContinuations } from "./StoryContinuations.js";
@@ -132,28 +131,6 @@ export function StoryViewer({
                 />
               );
             if (block.type === "scrolly") {
-              const blockAssets = block.chapters.flatMap((chapter) => [
-                ...(assets.get(chapter.assetId)
-                  ? [
-                      resolveMapAsset(
-                        assets.get(chapter.assetId)!,
-                        chapter.layerOverrides,
-                        true,
-                      )!,
-                    ]
-                  : []),
-                ...chapter.overlayAssetIds.flatMap((id) =>
-                  assets.get(id)
-                    ? [
-                        resolveMapAsset(
-                          assets.get(id)!,
-                          chapter.layerOverrides,
-                          true,
-                        )!,
-                      ]
-                    : [],
-                ),
-              ]);
               return (
                 <Fragment key={`scrolly-${block.startIndex}`}>
                   <StoryMapHydrationBoundary
@@ -193,7 +170,6 @@ export function StoryViewer({
                       />
                     </Suspense>
                   </StoryMapHydrationBoundary>
-                  <VisualizationProvenance assets={blockAssets} />
                 </Fragment>
               );
             }
@@ -218,6 +194,8 @@ export function StoryViewer({
           })}
         </article>
       )}
+
+      <StorySourceCredits assets={manifest.assets} />
 
       {!embed ? (
         <StoryContinuations continuations={manifest.continuations} />

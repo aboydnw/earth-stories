@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EarthStoriesProvider } from "@earth-stories/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parseStoryProject } from "@earth-stories/story-schema";
 import { App } from "./App";
 import type { DesktopBridge } from "./desktop";
 
@@ -30,6 +31,22 @@ vi.mock("./api", async (importOriginal) => ({
   startConversion: api.startConversion,
 }));
 vi.mock("./conversionPolling", () => ({ pollConversionJob: conversion.poll }));
+
+// These tests exercise tool approval, not WebGL. Image/prose keep the real renderer.
+vi.mock("@earth-stories/viewer", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@earth-stories/viewer")>();
+  return {
+    ...actual,
+    FocusedChapterViewer: (
+      props: Parameters<typeof actual.FocusedChapterViewer>[0],
+    ) =>
+      props.manifest.chapters.some((c) => c.type === "map") ? (
+        <div>Map preview</div>
+      ) : (
+        <actual.FocusedChapterViewer {...props} />
+      ),
+  };
+});
 
 const project = {
   id: "project-one",
@@ -394,7 +411,7 @@ describe("desktop editor controls", () => {
       let finishInitial!: (value: unknown) => void;
       let finishRetry!: (value: unknown) => void;
       let runningPolls = 0;
-      api.openProject.mockResolvedValue(opened);
+      api.openProject.mockResolvedValue(parseStoryProject(opened));
       api.startConversion.mockResolvedValue(
         snapshot("awaiting-approval", [disclosure]),
       );
@@ -419,8 +436,10 @@ describe("desktop editor controls", () => {
       renderApp();
       await screen.findByText("Retry story");
       await userEvent.click(
-        screen.getByRole("button", { name: /story data/i }),
+        screen.getByRole("button", { name: "Add chapter" }),
       );
+      await userEvent.click(screen.getByRole("menuitem", { name: /^Map/ }));
+      await userEvent.click(screen.getByRole("button", { name: "Add layer" }));
       await userEvent.click(screen.getByRole("button", { name: "Prepare" }));
       expect(
         await screen.findByRole("dialog", {
@@ -453,7 +472,7 @@ describe("desktop editor controls", () => {
         } else expect(api.actOnConversionJob).not.toHaveBeenCalled();
         api.actOnConversionJob.mockClear();
         await userEvent.click(
-          screen.getByRole("button", { name: /story data/i }),
+          screen.getByRole("button", { name: "Add layer" }),
         );
         await userEvent.click(
           await screen.findByRole("button", {
@@ -539,7 +558,9 @@ describe("desktop editor controls", () => {
 
       expect(await screen.findByText("relief")).toBeTruthy();
       expect(screen.queryByText("relief.tif")).toBeNull();
-      expect(screen.getByRole("button", { name: /Add to story/ })).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "Settings for relief" }),
+      ).toBeTruthy();
       expect(api.startConversion).toHaveBeenCalledOnce();
     },
   );

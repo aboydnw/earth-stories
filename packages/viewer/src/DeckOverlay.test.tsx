@@ -163,3 +163,58 @@ describe("DeckOverlay", () => {
     expect(latestCallback).toHaveBeenCalledWith("Updated deck failure");
   });
 });
+
+it("shares one interleaved overlay across sources and updates order without losing other sources", async () => {
+  const { MapLayerStack } = await import("./MapLayerStack.js");
+  const { LayerAssetContext } = await import("./LayerStackContext.js");
+  const fakeLayer = (id: string): Layer =>
+    ({
+      id,
+      clone: (props: { id: string; beforeId: string }) => props,
+    }) as unknown as Layer;
+  const a = [fakeLayer("a")],
+    b = [fakeLayer("b")];
+  const children = (
+    <>
+      <LayerAssetContext.Provider key="a" value="a">
+        <DeckOverlay layers={a} />
+      </LayerAssetContext.Provider>
+      <LayerAssetContext.Provider key="b" value="b">
+        <DeckOverlay layers={b} />
+      </LayerAssetContext.Provider>
+    </>
+  );
+  const view = render(
+    <MapLayerStack ids={["a", "b"]}>{children}</MapLayerStack>,
+  );
+  expect(mocks.constructor).toHaveBeenCalledTimes(1);
+  expect(mocks.constructor).toHaveBeenCalledWith(
+    expect.objectContaining({
+      interleaved: true,
+      layers: [
+        { id: "a-deck-a", beforeId: "earth-stories-layer-a" },
+        { id: "b-deck-b", beforeId: "earth-stories-layer-b" },
+      ],
+    }),
+  );
+  view.rerender(<MapLayerStack ids={["b", "a"]}>{children}</MapLayerStack>);
+  expect(mocks.setProps).toHaveBeenLastCalledWith({
+    layers: [
+      { id: "b-deck-b", beforeId: "earth-stories-layer-b" },
+      { id: "a-deck-a", beforeId: "earth-stories-layer-a" },
+    ],
+  });
+  view.rerender(
+    <MapLayerStack ids={["b"]}>
+      <>
+        <LayerAssetContext.Provider key="b" value="b">
+          <DeckOverlay layers={b} />
+        </LayerAssetContext.Provider>
+      </>
+    </MapLayerStack>,
+  );
+  expect(mocks.setProps).toHaveBeenLastCalledWith({
+    layers: [{ id: "b-deck-b", beforeId: "earth-stories-layer-b" }],
+  });
+  expect(mocks.nativeMap.removeControl).not.toHaveBeenCalled();
+});

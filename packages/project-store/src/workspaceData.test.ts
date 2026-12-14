@@ -1,5 +1,7 @@
 import {
   mkdtemp,
+  readdir,
+  utimes,
   readFile,
   rm,
   symlink,
@@ -8,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { WorkspaceDataStore, resolveProjectAsset } from "./workspaceData.js";
 import { ProjectStore } from "./store.js";
 let root: string;
@@ -121,3 +123,142 @@ it("validates connections before storing them and preserves valid connections af
   const source = await library.connect(base);
   expect((await new WorkspaceDataStore(root).list()).sources).toEqual([source]);
 });
+
+it("updates metadata durably while preserving uploaded bytes and existing story settings", async () => {
+  root = await mkdtemp(join(tmpdir(), "workspace-data-"));
+  const library = new WorkspaceDataStore(root);
+  const source = await library.importFile(
+    "places.json",
+    (async function* () {
+      yield Buffer.from("{}");
+    })(),
+    1024,
+  );
+  const store = new ProjectStore(root);
+  const story = await store.create({ title: "Existing" });
+  await store.addSource(story.id, source);
+  const next = { ...source, label: "Places", attribution: "Survey team" };
+  expect(await library.update(source.id, next)).toEqual(next);
+  expect(await new WorkspaceDataStore(root).read(source.id)).toEqual(next);
+  expect((await store.read(story.id)).sources[0]).toEqual(source);
+  for (const patch of [
+    { id: "different" },
+    { path: "../../secret" },
+    { sizeBytes: 100 },
+  ]) {
+    await expect(
+      library.update(source.id, { ...next, ...patch }),
+    ).rejects.toThrow();
+    expect(await library.read(source.id)).toEqual(next);
+  }
+  const asset = await resolveProjectAsset(
+    store.projectPath(story.id),
+    "path" in source ? source.path : "",
+  );
+  expect(await readFile(asset, "utf8")).toBe("{}");
+});
+
+async function connectedDataset() {
+  root = await mkdtemp(join(tmpdir(), "workspace-data-"));
+  const library = new WorkspaceDataStore(root);
+  const source = await library.connect({
+    id: "remote",
+    label: "Remote",
+    kind: "cog",
+    locator: "https://example.com/map.tif",
+    delivery: "connected",
+  });
+  return { library, source, directory: join(root, ".data-library", source.id) };
+}
+
+it("recovers a dataset save lock left by a dead process", async () => {
+  const { library, source, directory } = await connectedDataset();
+  await writeFile(
+    join(directory, ".write.lock"),
+    JSON.stringify({ pid: 123456789 }),
+  );
+  const kill = vi.spyOn(process, "kill").mockImplementation(() => {
+    throw Object.assign(new Error("no process"), { code: "ESRCH" });
+  });
+  try {
+    const next = { ...source, label: "Recovered" };
+    expect(await library.update(source.id, next)).toEqual(next);
+    expect(await library.read(source.id)).toEqual(next);
+  } finally {
+    kill.mockRestore();
+  }
+  expect(await readdir(directory)).not.toContain(".write.lock");
+});
+
+it("keeps a live owner's lock and explains how to retry", async () => {
+  const { library, source, directory } = await connectedDataset();
+  const lock = join(directory, ".write.lock");
+  await writeFile(lock, JSON.stringify({ pid: process.pid }));
+  await utimes(lock, 0, 0);
+  await expect(
+    library.update(source.id, { ...source, label: "Blocked" }),
+  ).rejects.toThrow(
+    "This dataset is already being saved. Wait a moment and try again.",
+  );
+  expect(await library.read(source.id)).toEqual(source);
+  expect(JSON.parse(await readFile(lock, "utf8")).pid).toBe(process.pid);
+});
+
+it("recovers old ownerless locks but leaves fresh partial locks alone", async () => {
+  const { library, source, directory } = await connectedDataset();
+  const lock = join(directory, ".write.lock");
+  await writeFile(lock, "");
+  await expect(library.update(source.id, source)).rejects.toThrow(
+    /already being saved/,
+  );
+  await utimes(lock, 0, 0);
+  await expect(library.update(source.id, source)).resolves.toEqual(source);
+});
+
+it("rejects symlink locks without changing their target", async () => {
+  const { library, source, directory } = await connectedDataset();
+  const target = join(root, "lock-target");
+  await writeFile(target, "untouched");
+  await symlink(target, join(directory, ".write.lock"));
+  await expect(library.update(source.id, source)).rejects.toThrow(
+    "Invalid dataset save lock.",
+  );
+  expect(await readFile(target, "utf8")).toBe("untouched");
+});
+
+it("retains only the previous metadata revision and replaces backup symlinks safely", async () => {
+  const { library, source, directory } = await connectedDataset();
+  const target = join(root, "backup-target");
+  await writeFile(target, "untouched");
+  await symlink(target, join(directory, ".backup.json"));
+  let previous = source;
+  for (let i = 0; i < 4; i++) {
+    const next = { ...source, label: `Revision ${i}` };
+    await library.update(source.id, next);
+    expect(
+      JSON.parse(await readFile(join(directory, ".backup.json"), "utf8")),
+    ).toEqual(previous);
+    previous = next;
+  }
+  expect(await readFile(target, "utf8")).toBe("untouched");
+  expect((await readdir(directory)).sort()).toEqual([
+    ".backup.json",
+    "source.json",
+  ]);
+});
+
+it.each([
+  "not a URL",
+  "ftp://example.com/map.tif",
+  "https://user:password@example.com/map.tif",
+])(
+  "uses the same friendly connection error for create and update: %s",
+  async (locator) => {
+    const { library, source } = await connectedDataset();
+    const invalid = { ...source, locator };
+    const message = "Use a public HTTP(S) connection without credentials.";
+    await expect(library.connect(invalid)).rejects.toThrow(message);
+    await expect(library.update(source.id, invalid)).rejects.toThrow(message);
+    expect(await library.read(source.id)).toEqual(source);
+  },
+);

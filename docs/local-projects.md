@@ -229,3 +229,10 @@ renderer, prompt, account and model identities. Preview artifacts are limited to
 They are separate from authored project assets and project-owned recovery records.
 The trusted `review.html` entry is inert without a service-supplied manifest and has
 no credential or filesystem interface, including when copied into a publication.
+
+Workspace dataset metadata can be edited from the dataset preview. Updates validate
+source identity and schema, preserve managed file locations and measured size, and
+validate public HTTP(S) connections. A per-entry exclusive lock, atomic replacement,
+and private pre-save backup protect the record. Data bytes remain immutable. Library
+metadata changes apply to future selections; sources already attached to a story
+retain their own metadata. Image and CSV assets remain story-local.

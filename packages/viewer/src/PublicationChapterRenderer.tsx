@@ -1,4 +1,3 @@
-import { resolveMapAsset } from "./resolveMapAppearance.js";
 import { ChapterVisualContent } from "./ChapterVisualAccent.js";
 import type { PublicationVisualAccent as VisualAccent } from "@earth-stories/story-schema";
 import { IllustratedChapter } from "./IllustratedChapter.js";
@@ -11,7 +10,6 @@ import type {
 } from "@earth-stories/story-schema";
 import { LEGACY_DEFAULT_CAMERA } from "@earth-stories/story-schema";
 import { StoryMapHydrationBoundary } from "./StoryMapHydrationBoundary.js";
-import { VisualizationProvenance } from "./VisualizationProvenance.js";
 import { flyoverTrackHeight } from "./flyover.js";
 import type { PublicationRuntimePolicy } from "./publicationRuntime.js";
 
@@ -134,9 +132,7 @@ export function PublicationChapterRenderer({
           return overlay ? [overlay] : [];
         })
       : [];
-  const visualizationAssets = [...(asset ? [asset] : []), ...overlayAssets].map(
-    (item) => resolveMapAsset(item, chapter.layerOverrides, true)!,
-  );
+
   const focused =
     composition === "focused-preview" || composition === "authoring-map";
   const mapChapter = chapter.type === "map" || chapter.type === "scrolly";
@@ -146,6 +142,11 @@ export function PublicationChapterRenderer({
       className={`story-chapter story-chapter--${chapter.type}${focused ? " story-chapter--focused" : ""}${visualAccent ? " story-chapter--has-accent" : ""}`}
       id={mediaOnly ? undefined : chapter.id}
       data-chapter-id={chapter.id}
+      data-tour-position={
+        focused && chapter.type === "scrolly"
+          ? (chapter.overlayPosition ?? "left")
+          : undefined
+      }
       data-layout-width={
         composition === "atlas" ? undefined : chapter.layout?.width
       }
@@ -304,9 +305,6 @@ export function PublicationChapterRenderer({
         chapter.caption && (
           <p className="story-visual-caption">{chapter.caption}</p>
         )}
-      {visualizationAssets.length ? (
-        <VisualizationProvenance assets={visualizationAssets} />
-      ) : null}
     </section>
   );
 }

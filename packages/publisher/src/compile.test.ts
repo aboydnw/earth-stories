@@ -155,6 +155,7 @@ describe("compileProject", () => {
       {
         id: "scroll",
         type: "scrolly",
+        tourId: "rain-tour",
         title: "Rain",
         narrative: "",
         sourceId: "rain",
@@ -171,7 +172,7 @@ describe("compileProject", () => {
     );
     expect(
       result.chapters.find((chapter) => chapter.id === "scroll"),
-    ).toMatchObject({ temporalPosition: 0.5 });
+    ).toMatchObject({ temporalPosition: 0.5, tourId: "rain-tour" });
     expect(
       result.externalDependencies.find((item) => item.resourceId === "rain")
         ?.requirements,

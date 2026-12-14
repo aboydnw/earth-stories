@@ -415,6 +415,7 @@ function compileChapter(chapter: ProjectChapter): PublicationChapter {
       return {
         ...base,
         type: "scrolly",
+        ...(chapter.tourId ? { tourId: chapter.tourId } : {}),
         camera: chapter.camera,
         assetId: chapter.sourceId,
         overlayAssetIds: chapter.overlaySourceIds ?? [],

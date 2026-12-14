@@ -1,6 +1,10 @@
+import { SourceDetailsEditor } from "./SourceDetailsEditor";
 import { useEffect, useState } from "react";
 import {
   IconButton,
+  ItemCard,
+  ItemActions,
+  ReorderActions,
   ActionButton,
   CheckboxField,
   FormField,
@@ -10,13 +14,7 @@ import {
   PanelShell,
 } from "@earth-stories/ui";
 import { awaitsFirstSource, emptyChapterSourceId } from "./chapterDataTarget";
-import {
-  ArrowDown,
-  ArrowUp,
-  GearSix,
-  Trash,
-  Plus,
-} from "@phosphor-icons/react";
+import { GearSix, Trash, Plus } from "@phosphor-icons/react";
 import {
   COLORMAP_NAMES,
   mapLayerIds,
@@ -36,6 +34,7 @@ export function MapLayerStyleEditor({
   sourceUsage,
   onChange,
   onEditSource,
+  onUpdateSource,
   onAddData,
   onSettingsOpenChange,
 }: {
@@ -44,10 +43,13 @@ export function MapLayerStyleEditor({
   sourceUsage: Record<string, number>;
   onChange: (chapter: MapChapter) => void;
   onEditSource: (id: string) => void;
+  onUpdateSource?: (source: ProjectSource) => void;
   onSettingsOpenChange?: (open: boolean) => void;
   onAddData?: (mode?: "primary" | "overlay") => void;
 }) {
   const [editing, setEditing] = useState<{
+    source: ProjectSource;
+    originalSource: ProjectSource;
     chapterId: string;
     id: string;
     override: NonNullable<MapChapter["layerOverrides"]>[string] | undefined;
@@ -58,7 +60,6 @@ export function MapLayerStyleEditor({
     return () => onSettingsOpenChange?.(false);
   }, [isEditing, onSettingsOpenChange]);
   const ids = mapLayerIds(chapter);
-  const primaryCount = chapter.sourceId ? 1 : 0;
   const update = (id: string, patch: Partial<SourcePresentation>) =>
     setEditing((current) =>
       current?.id === id
@@ -83,6 +84,8 @@ export function MapLayerStyleEditor({
     };
     if (editing.override) overrides[editing.id] = editing.override;
     else delete overrides[editing.id];
+    if (editing.source !== editing.originalSource)
+      onUpdateSource?.(editing.source);
     onChange({ ...chapter, layerOverrides: overrides });
     setEditing(null);
   };
@@ -115,22 +118,41 @@ export function MapLayerStyleEditor({
     } as MapChapter);
   };
   const move = (index: number, delta: number) => {
-    const next = [...(chapter.overlaySourceIds ?? [])];
-    index -= primaryCount;
-    if (index < 0 || index + delta < 0 || index + delta >= next.length) return;
+    const next = [...ids].reverse();
+    if (index + delta < 0 || index + delta >= next.length) return;
     [next[index], next[index + delta]] = [next[index + delta]!, next[index]!];
+    const bottomFirst = next.reverse();
+    // The bottom layer is the primary source in the existing story contract.
+    // Preserve explicit legend choices as sources cross that boundary.
+    const layerOverrides: NonNullable<MapChapter["layerOverrides"]> = {
+      ...chapter.layerOverrides,
+    };
+    for (const id of ids) {
+      const source = sources.find((source) => source.id === id);
+      layerOverrides[id] = {
+        ...layerOverrides[id],
+        presentation: {
+          ...layerOverrides[id]?.presentation,
+          legendVisible:
+            layerOverrides[id]?.presentation?.legendVisible ??
+            (id === chapter.sourceId &&
+              source?.presentation?.legendVisible !== false),
+        },
+      };
+    }
     onChange({
       ...chapter,
-      overlaySourceIds: next,
-    });
+      sourceId: chapter.sourceId ? bottomFirst[0]! : null,
+      overlaySourceIds: chapter.sourceId ? bottomFirst.slice(1) : bottomFirst,
+      layerOverrides,
+    } as MapChapter);
   };
   return (
     <InspectorSection
       title="Data"
       description="Layers in this map, from top to bottom."
     >
-      {[...ids].reverse().map((id) => {
-        const index = ids.indexOf(id);
+      {[...ids].reverse().map((id, index) => {
         const source = sources.find((s) => s.id === id);
         if (!source)
           return id === chapter.sourceId &&
@@ -166,7 +188,9 @@ export function MapLayerStyleEditor({
           );
         const style = {
           ...sourcePresentationSchema.parse({}),
-          ...source.presentation,
+          ...(editing?.id === id && editing.chapterId === chapter.id
+            ? editing.source.presentation
+            : source.presentation),
           ...(editing?.id === id && editing.chapterId === chapter.id
             ? editing.override?.presentation
             : chapter.layerOverrides?.[id]?.presentation),
@@ -177,13 +201,14 @@ export function MapLayerStyleEditor({
           (source.kind === "pmtiles" && source.tileType === "vector");
         const raster = source.kind === "cog" || source.kind === "zarr";
         return (
-          <article
+          <ItemCard
+            selected
             key={id}
             className="map-layer-style"
             aria-label={source.label}
           >
-            <strong>{source.label}</strong>
-            <div className="map-layer-style__row">
+            <strong className="map-layer-style__title">{source.label}</strong>
+            <ItemActions label={`Actions for ${source.label}`}>
               <CheckboxField
                 label="Visible"
                 aria-label={`Show ${source.label}`}
@@ -202,26 +227,12 @@ export function MapLayerStyleEditor({
                 }
               />
               <div className="map-layer-style__actions">
-                <IconButton
-                  size="sm"
-                  type="button"
-                  variant="ghost"
-                  disabled={index <= primaryCount}
-                  onClick={() => move(index, -1)}
-                  label={`Move ${source.label} down`}
-                >
-                  <ArrowDown size={16} />
-                </IconButton>
-                <IconButton
-                  size="sm"
-                  type="button"
-                  variant="ghost"
-                  disabled={index < primaryCount || index === ids.length - 1}
-                  onClick={() => move(index, 1)}
-                  label={`Move ${source.label} up`}
-                >
-                  <ArrowUp size={16} />
-                </IconButton>
+                <ReorderActions
+                  label={source.label}
+                  index={index}
+                  count={ids.length}
+                  onMove={(direction) => move(index, direction)}
+                />
                 <IconButton
                   size="sm"
                   type="button"
@@ -229,6 +240,8 @@ export function MapLayerStyleEditor({
                   label={`Settings for ${source.label}`}
                   onClick={() =>
                     setEditing({
+                      source,
+                      originalSource: source,
                       chapterId: chapter.id,
                       id,
                       override: chapter.layerOverrides?.[id],
@@ -252,7 +265,7 @@ export function MapLayerStyleEditor({
                   <Trash size={16} />
                 </IconButton>
               </div>
-            </div>
+            </ItemActions>
             <PanelShell
               open={editing?.id === id && editing.chapterId === chapter.id}
               title={`Layer settings: ${source.label}`}
@@ -358,23 +371,36 @@ export function MapLayerStyleEditor({
                   Reset to shared defaults
                 </ActionButton>
                 <details>
-                  <summary>Shared source defaults</summary>
+                  <summary>Source defaults</summary>
                   <p>
                     Used in {sourceUsage[id] ?? 1} chapters. Shared changes
                     affect uses that inherit these settings; local overrides
                     remain.
                   </p>
-                  <ActionButton
-                    size="sm"
-                    variant="ghost"
-                    type="button"
-                    onClick={() => {
-                      setEditing(null);
-                      onEditSource(id);
-                    }}
-                  >
-                    Edit shared source defaults
-                  </ActionButton>
+                  {onUpdateSource && editing?.id === id ? (
+                    <SourceDetailsEditor
+                      embedded
+                      source={editing.source}
+                      chapterTitles={[]}
+                      onChange={(source) =>
+                        setEditing((current) =>
+                          current ? { ...current, source } : null,
+                        )
+                      }
+                    />
+                  ) : (
+                    <ActionButton
+                      size="sm"
+                      variant="ghost"
+                      type="button"
+                      onClick={() => {
+                        setEditing(null);
+                        onEditSource(id);
+                      }}
+                    >
+                      Edit source defaults
+                    </ActionButton>
+                  )}
                 </details>
                 {id === chapter.sourceId ? (
                   <ActionButton
@@ -391,7 +417,7 @@ export function MapLayerStyleEditor({
                 ) : null}
               </div>
             </PanelShell>
-          </article>
+          </ItemCard>
         );
       })}
       <ActionButton

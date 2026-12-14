@@ -1,3 +1,6 @@
+import { MapLayerStack } from "./MapLayerStack.js";
+import { LayerAssetContext } from "./LayerStackContext.js";
+import { syncMapLayerOrder, layerStackAnchor } from "./mapLayerOrder.js";
 import { supportsGlobeSourceKind } from "@earth-stories/story-schema";
 import { resolveMapAsset } from "./resolveMapAppearance.js";
 import {
@@ -650,6 +653,16 @@ export function MapChapter({
     [chapter.camera],
   );
   const mapAssets = asset ? [asset, ...overlayAssets] : overlayAssets;
+  const orderedAssetIds = mapAssets.map((item) => item.id);
+  useEffect(() => {
+    if (!mapInstance?.getStyle) return;
+    const sync = () => syncMapLayerOrder(mapInstance, orderedAssetIds);
+    sync();
+    mapInstance.on("idle", sync);
+    return () => {
+      mapInstance.off("idle", sync);
+    };
+  }, [mapInstance, orderedAssetIds.join("\0")]);
   // Overlay legends are opt-in, preserving publications authored before local styles.
   const legendAssets = mapAssets.filter(
     (item) =>
@@ -871,27 +884,41 @@ export function MapChapter({
             />
           </Source>
         ) : null}
-        {mapAssetEntries.map(({ item: mapAsset, key }) => (
-          <AssetLayer
-            key={key}
-            asset={mapAsset}
-            onError={reportError}
-            onBounds={mapAsset.id === asset?.id ? fitToBounds : undefined}
-            map={mapInstance}
-            onReady={() => markReady(key)}
-            autoFit={autoFit}
-            onAutoFitCameraChange={
-              mapAsset.id === asset?.id ? commitCopcFit : undefined
-            }
-            temporalPosition={mapAsset.id === asset?.id ? temporal.position : 0}
-            onTimeBounds={
-              mapAsset.id === asset?.id
-                ? setTrajectoryTimeBounds
-                : ignoreTimeBounds
-            }
-            runtimePolicy={runtimePolicy}
+        {orderedAssetIds.map((id) => (
+          <Layer
+            key={`anchor-${id}`}
+            id={layerStackAnchor(id)}
+            type="background"
+            layout={{ visibility: "none" }}
           />
         ))}
+        <MapLayerStack ids={orderedAssetIds}>
+          {mapAssetEntries.map(({ item: mapAsset, key }) => (
+            <LayerAssetContext.Provider key={key} value={mapAsset.id}>
+              <AssetLayer
+                key={key}
+                asset={mapAsset}
+                onError={reportError}
+                onBounds={mapAsset.id === asset?.id ? fitToBounds : undefined}
+                map={mapInstance}
+                onReady={() => markReady(key)}
+                autoFit={autoFit}
+                onAutoFitCameraChange={
+                  mapAsset.id === asset?.id ? commitCopcFit : undefined
+                }
+                temporalPosition={
+                  mapAsset.id === asset?.id ? temporal.position : 0
+                }
+                onTimeBounds={
+                  mapAsset.id === asset?.id
+                    ? setTrajectoryTimeBounds
+                    : ignoreTimeBounds
+                }
+                runtimePolicy={runtimePolicy}
+              />
+            </LayerAssetContext.Provider>
+          ))}
+        </MapLayerStack>
       </Map>
       <div className="story-map__label">
         {mapAssets.map((item) => item.label).join(" + ") || "Basemap"}

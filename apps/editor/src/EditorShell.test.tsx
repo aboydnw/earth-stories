@@ -76,24 +76,19 @@ describe("EditorShell", () => {
   });
 });
 
-it("expands the map without remounting it and returns focus on Escape", async () => {
-  vi.stubGlobal("matchMedia", matchMedia(false));
-  const { default: userEvent } = await import("@testing-library/user-event");
-  render(
-    <EditorShell
-      canExpandMap
-      region="canvas"
-      onRegionChange={() => {}}
-      chapters={<span>Rail</span>}
-      canvas={<input aria-label="Map state" defaultValue="kept" />}
-      inspector={<span>Fields</span>}
-    />,
-  );
-  const map = screen.getByLabelText("Map state");
-  const trigger = screen.getByRole("button", { name: "Expand map" });
-  await userEvent.click(trigger);
-  expect(screen.getByLabelText("Map state")).toBe(map);
-  await userEvent.keyboard("{Escape}");
-  expect(document.activeElement).toBe(trigger);
-  expect(screen.getByLabelText("Map state")).toBe(map);
+it("preserves canvas state when switching compact editor tabs", () => {
+  vi.stubGlobal("matchMedia", matchMedia(true));
+  const props = {
+    onRegionChange: vi.fn(),
+    chapters: <span>Rail</span>,
+    canvas: <input aria-label="Map state" defaultValue="kept" />,
+    inspector: <span>Fields</span>,
+  };
+  const { rerender } = render(<EditorShell {...props} region="canvas" />);
+  const canvas = screen.getByLabelText("Map state");
+  rerender(<EditorShell {...props} region="edit" />);
+  expect(canvas.closest("section")?.hidden).toBe(true);
+  rerender(<EditorShell {...props} region="canvas" />);
+  expect(screen.getByLabelText("Map state")).toBe(canvas);
+  expect(screen.queryByRole("button", { name: "Expand map" })).toBeNull();
 });

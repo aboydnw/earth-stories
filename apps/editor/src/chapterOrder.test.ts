@@ -23,3 +23,24 @@ describe("reorderChapters", () => {
     expect(reorderChapters(chapters, "missing", 1)).toBe(chapters);
   });
 });
+
+it("moves an entire tour without merging neighboring tours", () => {
+  const stop = (id: string) =>
+    ({
+      id,
+      type: "scrolly",
+      title: id,
+      narrative: "",
+      sourceId: "data",
+      camera: { center: [0, 0], zoom: 2, bearing: 0, pitch: 0 },
+    }) as ProjectChapter;
+  const result = reorderChapters(
+    [stop("one"), stop("two"), chapters[0]!, stop("other")],
+    "two",
+    1,
+  );
+  expect(result.map((c) => c.id)).toEqual(["a", "one", "two", "other"]);
+  expect(result[1]).toMatchObject({ tourId: "one" });
+  expect(result[2]).toMatchObject({ tourId: "one" });
+  expect(result[3]).toMatchObject({ tourId: "other" });
+});

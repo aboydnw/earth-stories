@@ -42,7 +42,7 @@ function Example({ initial }: { initial?: ProjectSource } = {}) {
 }
 
 describe("SourcePresentationFields", () => {
-  it("keeps invalid category colors local and recovers with valid pairs", async () => {
+  it("edits named categories with color controls and removes a category", async () => {
     render(
       <EarthStoriesProvider>
         <Example />
@@ -51,19 +51,25 @@ describe("SourcePresentationFields", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /filtering and legend/i }),
     );
-    const input = screen.getByRole("textbox", { name: "Category colors" });
-    await userEvent.type(input, "forest=green");
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByTestId("category-colors").textContent).toBe("{}");
-    fireEvent.change(input, { target: { value: "forest=#228833=extra" } });
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByTestId("category-colors").textContent).toBe("{}");
-    await userEvent.clear(input);
-    await userEvent.type(input, "forest=#228833");
-    expect(input.getAttribute("aria-invalid")).toBeNull();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Category property" }),
+      "landcover",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add category" }));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Category value 1" }),
+      "forest",
+    );
+    fireEvent.change(screen.getByLabelText("Category color 1"), {
+      target: { value: ["#", "228833"].join("") },
+    });
     expect(screen.getByTestId("category-colors").textContent).toBe(
       JSON.stringify({ forest: ["#", "228833"].join("") }),
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove category 1" }),
+    );
+    expect(screen.getByTestId("category-colors").textContent).toBe("{}");
   });
 
   it("offers every colormap and reverses the ramp for raster sources", async () => {

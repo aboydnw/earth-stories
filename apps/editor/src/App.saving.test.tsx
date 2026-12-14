@@ -167,9 +167,6 @@ it("shows the full story in the publishing workshop instead of the editable chap
   await openEditor();
   expect(screen.queryByRole("heading", { name: "River ending" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^Publish/ }));
-  fireEvent.click(
-    await screen.findByRole("menuitem", { name: /Publish publicly/ }),
-  );
   expect(
     await screen.findByRole("heading", { name: "River ending" }),
   ).toBeTruthy();

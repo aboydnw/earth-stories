@@ -156,6 +156,7 @@ export const legacyPublicationChapterSchema = z.discriminatedUnion("type", [
   }),
   publicationChapterBaseSchema.extend({
     type: z.literal("scrolly"),
+    tourId: z.string().min(1).optional(),
     caption: z.string().optional(),
     camera: cameraSchema,
     assetId: z.string().min(1),

@@ -11,7 +11,7 @@ import {
   acceptsChapterSource,
   type ChapterDataTarget,
 } from "./chapterDataTarget";
-import { tourStops } from "./guidedStops";
+import { tourStops, chapterGroups, preserveTourGroups } from "./guidedStops";
 import { GuidedStopsEditor } from "./GuidedStopsEditor";
 import { StoryPresentationEditor } from "./StoryPresentationEditor";
 import {
@@ -116,8 +116,8 @@ import { SourceDetailsEditor } from "./SourceDetailsEditor";
 import { deriveChapterReadiness } from "./chapterReadiness";
 import { EditorShell } from "./EditorShell";
 import { parseRoute, routePath, type AppRoute } from "./routing";
-import { PublishMenu } from "./PublishMenu";
-import { previewMatchesRevision, recordPreviewReceipt } from "./previewReceipt";
+import { PublishButton } from "./PublishButton";
+import { recordPreviewReceipt } from "./previewReceipt";
 import { reconcileSavedDraft } from "./reconcileSavedDraft";
 import { openReaderPreview as openSavedReaderPreview } from "./openReaderPreview";
 import { usePublicationReadiness } from "./usePublicationReadiness";
@@ -224,7 +224,6 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [layerSettingsOpen, setLayerSettingsOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
-  const [publishMenuOpen, setPublishMenuOpen] = useState(false);
   const [examples, setExamples] = useState<ExampleCatalog | null>(null);
   const [inspectorMode, setInspectorMode] = useState<InspectorMode>("chapter");
   const [editorRegion, setEditorRegion] = useState<EditorRegion>("edit");
@@ -251,7 +250,7 @@ export function App() {
       .catch(() => {
         if (active)
           setLibraryError(
-            "Shared data could not be loaded. Story data and examples remain available.",
+            "Shared data could not be loaded. This story’s data and examples remain available.",
           );
       })
       .finally(() => {
@@ -297,7 +296,6 @@ export function App() {
   const [multidimChoices, setMultidimChoices] = useState<
     Record<string, MultidimChoice>
   >({});
-  const [previewReceiptVersion, setPreviewReceiptVersion] = useState(0);
   const previewOpening = useRef(false);
   const cameraFlush = useRef<(() => void) | null>(null);
   const registerCameraFlush = useCallback((flush: (() => void) | null) => {
@@ -307,14 +305,6 @@ export function App() {
   const lastSaveError = useRef<unknown>(null);
   const projectRef = useRef(project);
   projectRef.current = project;
-  useEffect(() => {
-    const update = (event: StorageEvent) => {
-      if (event.key?.startsWith("earth-stories:preview-receipt:"))
-        setPreviewReceiptVersion((version) => version + 1);
-    };
-    window.addEventListener("storage", update);
-    return () => window.removeEventListener("storage", update);
-  }, []);
   const chapterAddRef = useRef<HTMLDivElement>(null);
   const publicationReadiness = usePublicationReadiness(project);
   const pendingProvisioning = Object.entries(conversionJobs).find(
@@ -383,7 +373,6 @@ export function App() {
       const token = ++routeLoadRef.current;
       const next = parseRoute(window.location.pathname);
       setRoute(next);
-      setPublishMenuOpen(false);
       setPublishOpen(false);
       void (async () => {
         if (
@@ -867,10 +856,6 @@ export function App() {
     }
   }
 
-  const loadPublicationReadiness = useCallback(() => {
-    if (saveState === "saved") void publicationReadiness.load();
-  }, [publicationReadiness.load, saveState]);
-
   function addChapter(chapter: ProjectChapter, artwork?: ArtworkScene) {
     changeProject((current) => ({
       ...current,
@@ -1026,7 +1011,11 @@ export function App() {
       overlaySourceIds: [],
       camera,
       ...(type === "scrolly"
-        ? { transition: "fly-to" as const, overlayPosition: "left" as const }
+        ? {
+            tourId: crypto.randomUUID(),
+            transition: "fly-to" as const,
+            overlayPosition: "left" as const,
+          }
         : {}),
     });
   }
@@ -1106,34 +1095,44 @@ export function App() {
   }
   function duplicateChapter() {
     if (!selectedChapter) return;
-    const duplicate = {
-      ...structuredClone(selectedChapter),
-      id: crypto.randomUUID(),
-      title: `${selectedChapter.title} copy`,
-    } as ProjectChapter;
+    let activeId: string | undefined;
     changeProject((current) => {
-      const index = current.chapters.findIndex(
-        (chapter) => chapter.id === selectedChapter.id,
+      const chapters = preserveTourGroups(current.chapters);
+      const group = chapterGroups(chapters).find((items) =>
+        items.some((item) => item.id === selectedChapter.id),
       );
-      const chapters = [...current.chapters];
-      chapters.splice(index + 1, 0, duplicate);
+      if (!group) return current;
+      const tourId = crypto.randomUUID();
+      const copies = group.map((chapter, index) => ({
+        ...structuredClone(chapter),
+        id: crypto.randomUUID(),
+        title: index === 0 ? `${chapter.title} copy` : chapter.title,
+        ...(chapter.type === "scrolly" ? { tourId } : {}),
+      }));
+      const index = chapters.findIndex(
+        (chapter) => chapter.id === group.at(-1)!.id,
+      );
+      chapters.splice(index + 1, 0, ...copies);
+      activeId = copies[0]!.id;
       return { ...current, chapters };
     });
-    setActiveChapter(duplicate.id);
+    if (activeId) setActiveChapter(activeId);
   }
   function deleteChapter() {
-    if (!selectedChapter || !project || project.chapters.length === 1) return;
-    const index = project.chapters.findIndex(
-      (chapter) => chapter.id === selectedChapter.id,
-    );
-    const next = project.chapters[index + 1] ?? project.chapters[index - 1];
+    if (!selectedChapter) return;
+    let activeId: string | undefined;
     changeProject((current) => {
-      const chapters = current.chapters.filter(
-        (chapter) => chapter.id !== selectedChapter.id,
+      const groups = chapterGroups(preserveTourGroups(current.chapters));
+      if (groups.length <= 1) return current;
+      const index = groups.findIndex((group) =>
+        group.some((chapter) => chapter.id === selectedChapter.id),
       );
-      return { ...current, chapters };
+      if (index < 0) return current;
+      groups.splice(index, 1);
+      activeId = (groups[index] ?? groups[index - 1])![0]!.id;
+      return { ...current, chapters: groups.flat() };
     });
-    setActiveChapter(next?.id ?? "");
+    if (activeId) setActiveChapter(activeId);
   }
   async function handleFile(file: File, targetChapterId?: string) {
     if (!project) return;
@@ -1731,7 +1730,11 @@ export function App() {
       sourceId: id,
       camera,
       ...(pendingChapterType === "scrolly"
-        ? { transition: "fly-to" as const, overlayPosition: "left" as const }
+        ? {
+            tourId: crypto.randomUUID(),
+            transition: "fly-to" as const,
+            overlayPosition: "left" as const,
+          }
         : {}),
     };
     changeProject((current) => ({
@@ -1849,7 +1852,11 @@ export function App() {
       sourceId: id,
       camera: example.camera,
       ...(requestedType === "scrolly"
-        ? { transition: "fly-to" as const, overlayPosition: "left" as const }
+        ? {
+            tourId: crypto.randomUUID(),
+            transition: "fly-to" as const,
+            overlayPosition: "left" as const,
+          }
         : {}),
     };
     changeProject((current) => ({
@@ -1866,12 +1873,6 @@ export function App() {
       setPendingChapterType(null);
   }
 
-  const previewReviewed = Boolean(
-    project &&
-    saveState === "saved" &&
-    previewMatchesRevision(project.id, project.metadata.updated),
-  );
-  void previewReceiptVersion;
   async function openReaderPreview() {
     if (!project || !publication || previewOpening.current) return;
     previewOpening.current = true;
@@ -2210,31 +2211,18 @@ export function App() {
         >
           <Eye size={17} /> Preview
         </ActionButton>
-        <PublishMenu
+        <PublishButton
           subdued={
             publishOpen ||
             layerSettingsOpen ||
             Boolean(pendingProvisioning) ||
             dataDialogOpen
           }
-          open={publishMenuOpen}
-          onOpenChange={setPublishMenuOpen}
-          serverReadiness={publicationReadiness.state}
-          chapterCount={project.chapters.length}
-          sourceCount={project.sources.length}
-          previewReviewed={previewReviewed}
           disabled={saveState === "exporting"}
-          unsaved={saveState === "changed" || saveState === "save-error"}
-          onLoadReadiness={loadPublicationReadiness}
           onPublish={openPublicationWorkshop}
         />
       </header>
       <EditorShell
-        canExpandMap={
-          selectedChapter?.type === "map" ||
-          selectedChapter?.type === "scrolly" ||
-          selectedChapter?.type === "flyover"
-        }
         region={editorRegion}
         onRegionChange={setEditorRegion}
         chapters={
@@ -2246,14 +2234,6 @@ export function App() {
             readiness={chapterReadiness}
             onStory={() => {
               setInspectorMode("story");
-              setEditorRegion("edit");
-            }}
-            onStoryData={() => {
-              setDataTarget(null);
-              setDataSearch("");
-              setSelectedSourceId(null);
-              setPendingChapterType(null);
-              setInspectorMode("data");
               setEditorRegion("edit");
             }}
             onSelectChapter={(chapterId) => {
@@ -2305,25 +2285,11 @@ export function App() {
                 {error}
               </p>
             ) : null}
-            {inspectorMode === "story" || selectedSourceDetails ? (
+            {inspectorMode === "story" ? (
               <header className="inspector-heading">
-                <p>
-                  {inspectorMode === "story" ? "Story settings" : "Story data"}
-                </p>
-                <h2>
-                  {inspectorMode === "story"
-                    ? "Story details"
-                    : selectedSourceDetails
-                      ? "Source settings"
-                      : "Add data"}
-                </h2>
-                <span>
-                  {inspectorMode === "story"
-                    ? "Settings shared by the whole publication."
-                    : selectedSourceDetails
-                      ? "Shared settings apply everywhere this source is used."
-                      : "Import a local file or connect a public source."}
-                </span>
+                <p>Story settings</p>
+                <h2>Story details</h2>
+                <span>Settings shared by the whole publication.</span>
               </header>
             ) : null}
             {inspectorMode === "data" && selectedSourceDetails ? (
@@ -2349,7 +2315,9 @@ export function App() {
                 }
                 onClose={() => {
                   setSelectedSourceId(null);
-                  setInspectorMode("chapter");
+                  setDataTarget(null);
+                  setDataSearch("");
+                  setInspectorMode("data");
                 }}
               />
             ) : null}
@@ -2379,8 +2347,8 @@ export function App() {
                 <details className="story-labs">
                   <summary>Labs</summary>
                   <p>
-                    Experimental AI and illustration tools. Existing artwork
-                    stays editable in its chapter.
+                    Experimental AI, illustration, and presentation tools.
+                    Existing artwork stays editable in its chapter.
                   </p>
                   <ActionButton
                     type="button"
@@ -2432,6 +2400,11 @@ export function App() {
                   >
                     Add illustrated scene
                   </ActionButton>
+                  <StoryPresentationEditor
+                    project={project}
+                    onChange={(next) => changeProject(() => next)}
+                    advancedOnly
+                  />
                 </details>
                 <label>
                   Story title
@@ -2616,21 +2589,23 @@ export function App() {
             ) : null}
             {inspectorMode === "chapter" || dataDialogOpen ? (
               <>
-                {selectedChapter?.type === "scrolly" && (
-                  <GuidedStopsEditor
-                    chapters={project.chapters}
-                    selectedId={selectedChapter.id}
-                    camera={currentCanvasCamera ?? selectedChapter.camera}
-                    onChange={(chapters) =>
-                      changeProject((current) => ({ ...current, chapters }))
-                    }
-                    onSelect={(id) => {
-                      setActiveChapter(id);
-                      setFlyoverPreviewCamera(null);
-                    }}
-                  />
-                )}
                 <ChapterInspector
+                  tourControls={
+                    selectedChapter?.type === "scrolly" ? (
+                      <GuidedStopsEditor
+                        chapters={project.chapters}
+                        selectedId={selectedChapter.id}
+                        camera={currentCanvasCamera ?? selectedChapter.camera}
+                        onChange={(chapters) =>
+                          changeProject((current) => ({ ...current, chapters }))
+                        }
+                        onSelect={(id) => {
+                          setActiveChapter(id);
+                          setFlyoverPreviewCamera(null);
+                        }}
+                      />
+                    ) : null
+                  }
                   onUploadFile={handleFile}
                   onSettingsOpenChange={setLayerSettingsOpen}
                   allowLayout={project.publication.theme !== "atlas"}
@@ -2638,10 +2613,15 @@ export function App() {
                   projectId={project.id}
                   sources={project.sources}
                   sourceUsage={Object.fromEntries(
-                    project.sources.map((source) => [
-                      source.id,
-                      sourceChapterIds(project, source.id).length,
-                    ]),
+                    project.sources.map((source) => {
+                      const ids = new Set(sourceChapterIds(project, source.id));
+                      return [
+                        source.id,
+                        chapterGroups(project.chapters).filter((group) =>
+                          group.some((chapter) => ids.has(chapter.id)),
+                        ).length,
+                      ];
+                    }),
                   )}
                   currentCamera={currentCanvasCamera}
                   onUpdateChapter={(nextChapter) => {
@@ -2670,6 +2650,14 @@ export function App() {
                       };
                     });
                   }}
+                  onUpdateSource={(nextSource) =>
+                    changeProject((current) => ({
+                      ...current,
+                      sources: current.sources.map((source) =>
+                        source.id === nextSource.id ? nextSource : source,
+                      ),
+                    }))
+                  }
                   onEditSource={(sourceId) => {
                     setSelectedSourceId(sourceId);
                     setInspectorMode("data");
@@ -2813,7 +2801,7 @@ export function App() {
                 : chartDataTarget
                   ? "Choose chart data"
                   : "Choose data"
-              : "Story data"
+              : "Choose data"
         }
         onOpenChange={(open) => {
           if (!open) {

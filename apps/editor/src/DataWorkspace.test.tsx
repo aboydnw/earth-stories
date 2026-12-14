@@ -20,14 +20,15 @@ import { DataWorkspace } from "./DataWorkspace";
 import {
   listWorkspaceData,
   uploadWorkspaceData,
-  addWorkspaceDataToStory,
+  updateWorkspaceData,
   openProject,
   type ProjectSummary,
 } from "./api";
 vi.mock("./api", () => ({
   listWorkspaceData: vi.fn(),
   uploadWorkspaceData: vi.fn(),
-  addWorkspaceDataToStory: vi.fn(),
+  updateWorkspaceData: vi.fn(),
+  saveProject: vi.fn(),
   openProject: vi.fn(),
   discoverSource: vi.fn(),
   connectWorkspaceData: vi.fn(),
@@ -76,16 +77,16 @@ function Harness({ projects }: { projects: ProjectSummary[] }) {
     </EarthStoriesProvider>
   );
 }
-it("uploads without a story and later attaches the shared dataset with recoverable errors", async () => {
+it("uploads without a story and edits dataset details with cancel and recoverable errors", async () => {
   vi.mocked(listWorkspaceData).mockResolvedValue({
     sources: [],
     invalidEntries: [],
   });
   vi.mocked(uploadWorkspaceData).mockResolvedValue(source);
   vi.mocked(openProject).mockResolvedValue({ ...project, sources: [] });
-  vi.mocked(addWorkspaceDataToStory)
-    .mockRejectedValueOnce(new Error("Story unavailable"))
-    .mockResolvedValueOnce({ ...project, sources: [source] });
+  vi.mocked(updateWorkspaceData)
+    .mockRejectedValueOnce(new Error("Save unavailable"))
+    .mockImplementationOnce(async (next) => next);
   const view = render(<Harness projects={[]} />);
   await userEvent.click(screen.getAllByRole("button", { name: "Add data" })[0]);
   const dialog = screen.getByRole("dialog");
@@ -103,25 +104,39 @@ it("uploads without a story and later attaches the shared dataset with recoverab
     await screen.findByText(/was added to the shared workspace library/),
   ).toBeTruthy();
   expect(uploadWorkspaceData).toHaveBeenCalledWith(file);
-  expect(addWorkspaceDataToStory).not.toHaveBeenCalled();
+  expect(updateWorkspaceData).not.toHaveBeenCalled();
   view.rerender(<Harness projects={[summary]} />);
   await userEvent.click(
     await screen.findByRole("button", {
       name: /places.geojson, local-geojson/,
     }),
   );
-  await userEvent.selectOptions(screen.getByLabelText("Story"), project.id);
-  await userEvent.click(screen.getByRole("button", { name: "Add to story" }));
+  expect(screen.queryByRole("button", { name: "Add to story" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Edit details" }));
+  fireEvent.change(screen.getByLabelText("Source label"), {
+    target: { value: "Discarded" },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(updateWorkspaceData).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Edit details" }));
+  expect(screen.getByLabelText("Source label")).toHaveProperty(
+    "value",
+    source.label,
+  );
+  fireEvent.change(screen.getByLabelText("Source label"), {
+    target: { value: "Places" },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
   expect(await screen.findByRole("alert")).toHaveProperty(
     "textContent",
-    "Story unavailable",
+    "Save unavailable",
   );
-  await userEvent.click(screen.getByRole("button", { name: "Add to story" }));
-  expect(await screen.findByText(/Shared data added to story/)).toBeTruthy();
-  expect(addWorkspaceDataToStory).toHaveBeenLastCalledWith(
-    source.id,
-    project.id,
-  );
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(await screen.findByRole("heading", { name: "Places" })).toBeTruthy();
+  expect(updateWorkspaceData).toHaveBeenLastCalledWith({
+    ...source,
+    label: "Places",
+  });
 });
 it("shows an unreadable entry without hiding usable shared data", async () => {
   vi.mocked(listWorkspaceData).mockResolvedValue({

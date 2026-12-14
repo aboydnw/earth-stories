@@ -1,3 +1,4 @@
+import { SourceDetailsEditor } from "../SourceDetailsEditor";
 import {
   supportsTimeseriesChart,
   type ChartSeries,
@@ -24,12 +25,14 @@ export function ChartChapterEditor({
   sourceUsage,
   onChange,
   onEditSource,
+  onUpdateSource,
   onAddData,
 }: {
   chapter: ChartChapter;
   sources: ProjectSource[];
   sourceUsage: Record<string, number>;
   onChange: (next: ChartChapter) => void;
+  onUpdateSource?: (source: ProjectSource) => void;
   onEditSource: (id: string) => void;
   onAddData: () => void;
 }) {
@@ -40,6 +43,9 @@ export function ChartChapterEditor({
       : kind === "histogram"
         ? source.kind === "cog"
         : supportsTimeseriesChart(source),
+  );
+  const selectedSource = compatible.find(
+    (source) => source.id === chapter.sourceId,
   );
   return (
     <div className="chapter-type-editor">
@@ -52,10 +58,28 @@ export function ChartChapterEditor({
           sourceId={chapter.sourceId}
           sources={compatible}
           usageCount={sourceUsage[chapter.sourceId] ?? 0}
-          onEditSource={onEditSource}
+          onEditSource={
+            selectedSource?.kind === "csv" && onUpdateSource
+              ? undefined
+              : onEditSource
+          }
           onAddData={onAddData}
         />
       </InspectorSection>
+      {selectedSource?.kind === "csv" && onUpdateSource ? (
+        <SourceDetailsEditor
+          source={selectedSource}
+          chapterTitles={[]}
+          embedded
+          media
+          scopeDescription={
+            (sourceUsage[selectedSource.id] ?? 0) > 1
+              ? "This table is used by more than one chapter. These credits update wherever it is used."
+              : undefined
+          }
+          onChange={onUpdateSource}
+        />
+      ) : null}
       <InspectorSection
         title="Chart"
         description="Choose the main visual encoding."

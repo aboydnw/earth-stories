@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
 import type { ProjectChapter } from "@earth-stories/story-schema";
-import { tourStops, captureStop, moveStop } from "./guidedStops";
+import {
+  tourStops,
+  captureStop,
+  moveStop,
+  chapterGroups,
+  preserveTourGroups,
+} from "./guidedStops";
 const camera = {
   center: [0, 0] as [number, number],
   zoom: 2,
@@ -49,4 +55,18 @@ it("captures a new stop without overwriting the selected camera", () => {
     title: "",
     narrative: "",
   });
+});
+
+it("preserves legacy tour boundaries when removing an intervening chapter", () => {
+  const normalized = preserveTourGroups(chapters).filter((c) => c.id !== "end");
+  expect(
+    chapterGroups(normalized).map((group) => group.map((c) => c.id)),
+  ).toEqual([["intro"], ["one", "two"], ["other"]]);
+  expect(moveStop(normalized, "two", 1)).toBe(normalized);
+  expect(
+    tourStops(captureStop(normalized, "two", camera, "new"), "new").map(
+      (c) => c.id,
+    ),
+  ).toEqual(["one", "two", "new"]);
+  expect(chapters[1]).not.toHaveProperty("tourId");
 });

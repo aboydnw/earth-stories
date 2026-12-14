@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChapterLayoutEditor } from "./ChapterLayoutEditor";
 import { MapLayerStyleEditor } from "./MapLayerStyleEditor";
 import { IllustrationInspector } from "./IllustrationInspector";
@@ -15,11 +16,13 @@ import { VideoChapterEditor } from "./chapter-editors/VideoChapterEditor";
 
 export function ChapterInspector({
   chapter,
+  tourControls,
   sources,
   sourceUsage,
   currentCamera,
   onUpdateChapter,
   onEditSource,
+  onUpdateSource,
   onAddData,
   onUploadFile,
   onSettingsOpenChange,
@@ -28,11 +31,13 @@ export function ChapterInspector({
   allowLayout = true,
 }: {
   chapter: ProjectChapter | null;
+  tourControls?: ReactNode;
   sources: ProjectSource[];
   sourceUsage: Record<string, number>;
   currentCamera: Camera | null;
   onUpdateChapter: (next: ProjectChapter) => void;
   onEditSource: (sourceId: string) => void;
+  onUpdateSource?: (source: ProjectSource) => void;
   onSettingsOpenChange?: (open: boolean) => void;
   onUploadFile?: (file: File, chapterId: string) => Promise<void>;
   onAddData: (mode?: "primary" | "overlay") => void;
@@ -47,24 +52,23 @@ export function ChapterInspector({
       </div>
     );
   const common = { sources, sourceUsage, onEditSource, onAddData };
+  const layerControls = (chapter.type === "map" ||
+    chapter.type === "scrolly" ||
+    chapter.type === "flyover") && (
+    <MapLayerStyleEditor
+      chapter={chapter}
+      onSettingsOpenChange={onSettingsOpenChange}
+      sources={sources}
+      sourceUsage={sourceUsage}
+      onChange={onUpdateChapter}
+      onEditSource={onEditSource}
+      onUpdateSource={onUpdateSource}
+      onAddData={onAddData}
+    />
+  );
   return (
     <div className="chapter-inspector">
-      {allowLayout && (
-        <ChapterLayoutEditor chapter={chapter} onChange={onUpdateChapter} />
-      )}
-      {(chapter.type === "map" ||
-        chapter.type === "scrolly" ||
-        chapter.type === "flyover") && (
-        <MapLayerStyleEditor
-          chapter={chapter}
-          onSettingsOpenChange={onSettingsOpenChange}
-          sources={sources}
-          sourceUsage={sourceUsage}
-          onChange={onUpdateChapter}
-          onEditSource={onEditSource}
-          onAddData={onAddData}
-        />
-      )}
+      {tourControls}
       {chapter.type === "illustrated" ? (
         <IllustrationInspector
           {...common}
@@ -77,6 +81,7 @@ export function ChapterInspector({
       ) : null}
       {chapter.type === "map" || chapter.type === "scrolly" ? (
         <MapChapterEditor
+          layerControls={layerControls}
           sources={sources}
           chapter={chapter}
           onChange={onUpdateChapter}
@@ -85,7 +90,8 @@ export function ChapterInspector({
       {chapter.type === "image" ? (
         <ImageChapterEditor
           sources={sources}
-          onEditSource={onEditSource}
+          sourceUsage={sourceUsage}
+          onUpdateSource={onUpdateSource}
           chapter={chapter}
           projectId={projectId}
           onUploadFile={onUploadFile}
@@ -97,6 +103,7 @@ export function ChapterInspector({
       ) : null}
       {chapter.type === "chart" ? (
         <ChartChapterEditor
+          onUpdateSource={onUpdateSource}
           {...common}
           chapter={chapter}
           onChange={onUpdateChapter}
@@ -104,12 +111,16 @@ export function ChapterInspector({
       ) : null}
       {chapter.type === "flyover" ? (
         <FlyoverChapterEditor
+          layerControls={layerControls}
           chapter={chapter}
           currentCamera={currentCamera}
           onChange={onUpdateChapter}
           onPreviewCamera={onPreviewCamera ?? (() => undefined)}
         />
       ) : null}
+      {allowLayout && (
+        <ChapterLayoutEditor chapter={chapter} onChange={onUpdateChapter} />
+      )}
     </div>
   );
 }

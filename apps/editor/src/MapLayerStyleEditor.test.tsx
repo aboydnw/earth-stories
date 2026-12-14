@@ -1,3 +1,4 @@
+import { createDefaultSourceProvenance } from "@earth-stories/story-schema";
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -129,13 +130,13 @@ it.each(["map", "flyover"] as const)(
       screen
         .getByRole("button", { name: "Move a down" })
         .hasAttribute("disabled"),
-    ).toBe(true);
+    ).toBe(type === "flyover");
     if (type === "map")
       expect(
         screen
           .getByRole("button", { name: "Move Places up" })
           .hasAttribute("disabled"),
-      ).toBe(true);
+      ).toBe(false);
   },
 );
 
@@ -292,4 +293,118 @@ it("removes the primary layer, promotes an overlay, then permits an empty map", 
   );
   await userEvent.click(screen.getByRole("button", { name: "Remove Places" }));
   expect(onChange.mock.lastCall?.[0].sourceId).toBe("missing-map");
+});
+
+it("moves the bottom layer above an overlay and preserves visibility, legends, and camera", async () => {
+  const onChange = vi.fn();
+  const original = {
+    ...chapter,
+    overlaySourceIds: ["rain"],
+    layerOverrides: { rain: { visible: false } },
+  };
+  const view = render(
+    <EarthStoriesProvider>
+      <MapLayerStyleEditor
+        chapter={original}
+        sources={[...sources, { ...sources[0]!, id: "rain", label: "Rain" }]}
+        sourceUsage={{}}
+        onChange={onChange}
+        onEditSource={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Move Places up" }));
+  const moved = onChange.mock.lastCall![0];
+  expect(moved).toMatchObject({
+    sourceId: "rain",
+    overlaySourceIds: ["data"],
+    camera: chapter.camera,
+    layerOverrides: {
+      rain: { visible: false, presentation: { legendVisible: false } },
+      data: { presentation: { legendVisible: true } },
+    },
+  });
+  view.rerender(
+    <EarthStoriesProvider>
+      <MapLayerStyleEditor
+        chapter={moved}
+        sources={[...sources, { ...sources[0]!, id: "rain", label: "Rain" }]}
+        sourceUsage={{}}
+        onChange={onChange}
+        onEditSource={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  expect(
+    screen
+      .getAllByRole("article")
+      .map((item) => item.getAttribute("aria-label")),
+  ).toEqual(["Places", "Rain"]);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Move Places down" }),
+  );
+  expect(onChange.mock.lastCall![0]).toMatchObject({
+    sourceId: "data",
+    overlaySourceIds: ["rain"],
+  });
+});
+
+it("stages shared edits with local overrides and discards both on cancel", async () => {
+  const onChange = vi.fn(),
+    onUpdateSource = vi.fn();
+  const source = {
+    ...sources[0]!,
+    provenance: createDefaultSourceProvenance(),
+    delivery: "included" as const,
+  };
+  render(
+    <EarthStoriesProvider>
+      <MapLayerStyleEditor
+        chapter={chapter}
+        sources={[source]}
+        sourceUsage={{ data: 2 }}
+        onChange={onChange}
+        onUpdateSource={onUpdateSource}
+        onEditSource={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Settings for Places" }),
+  );
+  await userEvent.click(screen.getByText("Source defaults"));
+  fireEvent.change(screen.getByRole("textbox", { name: "Source label" }), {
+    target: { value: "Renamed" },
+  });
+  fireEvent.change(screen.getByLabelText("Places opacity"), {
+    target: { value: "0.4" },
+  });
+  expect(onUpdateSource).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(onChange).not.toHaveBeenCalled();
+  expect(onUpdateSource).not.toHaveBeenCalled();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Settings for Places" }),
+  );
+  const details = screen.getByText("Source defaults").closest("details")!;
+  if (!details.open) await userEvent.click(screen.getByText("Source defaults"));
+  expect(
+    (screen.getByRole("textbox", { name: "Source label" }) as HTMLInputElement)
+      .value,
+  ).toBe("Places");
+  fireEvent.change(screen.getByRole("textbox", { name: "Source label" }), {
+    target: { value: "Renamed" },
+  });
+  fireEvent.change(screen.getByLabelText("Places opacity"), {
+    target: { value: "0.4" },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(onUpdateSource).toHaveBeenCalledWith(
+    expect.objectContaining({ label: "Renamed" }),
+  );
+  expect(onChange).toHaveBeenCalledWith(
+    expect.objectContaining({
+      layerOverrides: { data: { presentation: { opacity: 0.4 } } },
+    }),
+  );
 });

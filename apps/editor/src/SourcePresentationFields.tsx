@@ -5,6 +5,7 @@ import {
   type ProjectSource,
 } from "@earth-stories/story-schema";
 import {
+  ActionButton,
   CheckboxField,
   CollapsibleSection,
   FormField,
@@ -41,25 +42,41 @@ export function SourcePresentationFields({
   const value = { ...DEFAULT_PRESENTATION, ...source.presentation };
   const update = (partial: Partial<typeof value>) =>
     onChange({ ...source, presentation: { ...value, ...partial } });
-  const [categoryDraft, setCategoryDraft] = useState(() =>
-    Object.entries(value.categoryColors)
-      .map(([key, color]) => `${key}=${color}`)
-      .join(", "),
+  const [categories, setCategories] = useState(() =>
+    Object.entries(value.categoryColors).map(([name, color]) => ({
+      name,
+      color,
+    })),
   );
   const [categoryError, setCategoryError] = useState<string | null>(null);
   useEffect(() => {
-    setCategoryDraft(
-      Object.entries(value.categoryColors)
-        .map(([key, color]) => `${key}=${color}`)
-        .join(", "),
+    setCategories(
+      Object.entries(value.categoryColors).map(([name, color]) => ({
+        name,
+        color,
+      })),
     );
     setCategoryError(null);
   }, [source.id]);
+  const changeCategories = (next: typeof categories) => {
+    setCategories(next);
+    const named = next.filter((row) => row.name.trim());
+    if (new Set(named.map((row) => row.name.trim())).size !== named.length) {
+      setCategoryError("Each category must have a different value.");
+      return;
+    }
+    setCategoryError(null);
+    update({
+      categoryColors: Object.fromEntries(
+        named.map((row) => [row.name.trim(), row.color]),
+      ),
+    });
+  };
   return (
     <>
       <CollapsibleSection
         title="Map appearance"
-        summary={`${Math.round(value.opacity * 100)}% opacity · ${value.colormap}`}
+        summary={`${Math.round(value.opacity * 100)}% opacity${source.kind === "cog" || source.kind === "zarr" ? ` · ${value.colormap}` : ""}`}
       >
         <div className="chapter-editor-fields">
           <FormField label="Opacity">
@@ -147,7 +164,10 @@ export function SourcePresentationFields({
         summary={value.legendVisible ? "Legend visible" : "Legend hidden"}
       >
         <div className="chapter-editor-fields">
-          <FormField label="Filter property">
+          <FormField
+            label="Filter property"
+            hint="Name of the data field to match. Leave blank to show all features."
+          >
             <TextInput
               value={value.filterProperty ?? ""}
               onChange={(event) =>
@@ -155,7 +175,10 @@ export function SourcePresentationFields({
               }
             />
           </FormField>
-          <FormField label="Filter value">
+          <FormField
+            label="Filter value"
+            hint="Only features whose field equals this value will be shown."
+          >
             <TextInput
               value={value.filterValue ?? ""}
               onChange={(event) =>
@@ -171,39 +194,76 @@ export function SourcePresentationFields({
             }
           />
           <FormField
-            label="Category colors"
-            hint="Use value=#rrggbb pairs separated by commas."
-            error={categoryError}
+            label="Category property"
+            hint="Name of the data field whose values determine feature colors."
           >
             <TextInput
-              value={categoryDraft}
-              onChange={(event) => {
-                const draft = event.target.value;
-                setCategoryDraft(draft);
-                const entries = draft.trim()
-                  ? draft.split(",").map((part) => part.trim().split("="))
-                  : [];
-                if (
-                  entries.some(
-                    (entry) =>
-                      entry.length !== 2 ||
-                      !entry[0] ||
-                      !entry[1] ||
-                      !/^#[0-9a-f]{6}$/i.test(entry[1]),
-                  )
-                ) {
-                  setCategoryError("Use value=#rrggbb pairs.");
-                  return;
-                }
-                setCategoryError(null);
-                update({
-                  categoryColors: Object.fromEntries(
-                    entries as [string, string][],
-                  ),
-                });
-              }}
+              value={value.symbolProperty ?? ""}
+              onChange={(event) =>
+                update({ symbolProperty: event.target.value || null })
+              }
             />
           </FormField>
+          <fieldset className="category-colors">
+            <legend>Category colors</legend>
+            <p>
+              Match each data value to a color. Other values use the fill color.
+            </p>
+            {categories.map((row, index) => (
+              <div className="category-colors__row" key={index}>
+                <FormField label={`Category value ${index + 1}`}>
+                  <TextInput
+                    value={row.name}
+                    onChange={(event) =>
+                      changeCategories(
+                        categories.map((item, i) =>
+                          i === index
+                            ? { ...item, name: event.target.value }
+                            : item,
+                        ),
+                      )
+                    }
+                  />
+                </FormField>
+                <FormField label={`Category color ${index + 1}`}>
+                  <TextInput
+                    type="color"
+                    value={row.color}
+                    onChange={(event) =>
+                      changeCategories(
+                        categories.map((item, i) =>
+                          i === index
+                            ? { ...item, color: event.target.value }
+                            : item,
+                        ),
+                      )
+                    }
+                  />
+                </FormField>
+                <ActionButton
+                  type="button"
+                  variant="ghost"
+                  tone="danger"
+                  aria-label={`Remove category ${index + 1}`}
+                  onClick={() =>
+                    changeCategories(categories.filter((_, i) => i !== index))
+                  }
+                >
+                  Remove
+                </ActionButton>
+              </div>
+            ))}
+            {categoryError ? <p role="alert">{categoryError}</p> : null}
+            <ActionButton
+              type="button"
+              variant="surface"
+              onClick={() =>
+                setCategories([...categories, { name: "", color: value.color }])
+              }
+            >
+              Add category
+            </ActionButton>
+          </fieldset>
         </div>
       </CollapsibleSection>
     </>

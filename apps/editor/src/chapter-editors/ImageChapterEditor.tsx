@@ -4,29 +4,30 @@ import type {
   ProjectSource,
 } from "@earth-stories/story-schema";
 import {
-  ActionButton,
-  SelectInput,
   FormField,
   InspectorSection,
   TextArea,
   TextInput,
 } from "@earth-stories/ui";
+import { SourceDetailsEditor } from "../SourceDetailsEditor";
 import { ChapterContentSection } from "./ChapterContentSection";
 
 type ImageChapter = Extract<ProjectChapter, { type: "image" }>;
 export function ImageChapterEditor({
   chapter,
   sources,
+  sourceUsage = {},
   projectId,
   onChange,
-  onEditSource,
+  onUpdateSource,
   onUploadFile,
 }: {
   chapter: ImageChapter;
   sources: ProjectSource[];
+  sourceUsage?: Record<string, number>;
   projectId?: string;
   onChange: (next: ImageChapter) => void;
-  onEditSource: (id: string) => void;
+  onUpdateSource?: (source: ProjectSource) => void;
   onUploadFile?: (file: File, chapterId: string) => Promise<void>;
 }) {
   const [uploading, setUploading] = useState(false);
@@ -85,35 +86,6 @@ export function ImageChapterEditor({
           />
         </FormField>
         {uploading ? <p role="status">Uploading image…</p> : null}
-        {images.length ? (
-          <FormField label="Or choose a story image">
-            <SelectInput
-              value={source?.id ?? ""}
-              disabled={uploading}
-              onChange={(event) => {
-                if (event.target.value)
-                  onChange({ ...chapter, sourceId: event.target.value });
-              }}
-            >
-              <option value="">Choose an image</option>
-              {images.map((image) => (
-                <option key={image.id} value={image.id}>
-                  {image.label}
-                </option>
-              ))}
-            </SelectInput>
-          </FormField>
-        ) : null}
-        {source ? (
-          <ActionButton
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => onEditSource(source.id)}
-          >
-            Edit shared source
-          </ActionButton>
-        ) : null}
       </InspectorSection>
       <InspectorSection
         title="Alternative text"
@@ -156,6 +128,20 @@ export function ImageChapterEditor({
           </FormField>
         </div>
       </InspectorSection>
+      {source && onUpdateSource ? (
+        <SourceDetailsEditor
+          source={source}
+          chapterTitles={[]}
+          embedded
+          media
+          scopeDescription={
+            (sourceUsage[source.id] ?? 0) > 1
+              ? "This image is used by more than one chapter. These credits update wherever it is used."
+              : undefined
+          }
+          onChange={onUpdateSource}
+        />
+      ) : null}
     </div>
   );
 }

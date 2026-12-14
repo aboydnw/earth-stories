@@ -2,7 +2,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearPreviewReceipt,
-  previewMatchesRevision,
   readPreviewReceipt,
   recordPreviewReceipt,
 } from "./previewReceipt";
@@ -17,8 +16,7 @@ describe("preview receipts", () => {
   it("tracks saved revisions per project", () => {
     recordPreviewReceipt("one", "rev-1");
     recordPreviewReceipt("two", "rev-2");
-    expect(previewMatchesRevision("one", "rev-1")).toBe(true);
-    expect(previewMatchesRevision("one", "rev-2")).toBe(false);
+    expect(readPreviewReceipt("one")).toBe("rev-1");
     expect(readPreviewReceipt("two")).toBe("rev-2");
     clearPreviewReceipt("one");
     expect(readPreviewReceipt("one")).toBeNull();

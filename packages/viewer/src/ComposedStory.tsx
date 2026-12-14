@@ -21,7 +21,6 @@ import { readerPaletteStyle } from "./readerPalette.js";
 import { publicationRuntimePolicy } from "./publicationRuntime.js";
 import { VisualSequence } from "./VisualSequence.js";
 import "./composition.css";
-import { VisualizationProvenance } from "./VisualizationProvenance.js";
 const ScrollytellingBlock = lazy(async () => ({
   default: (await import("./ScrollytellingBlock.js")).ScrollytellingBlock,
 }));
@@ -159,6 +158,7 @@ export function ComposedStory({
     for (const c of manifest.chapters.slice(startIndex)) {
       if (
         c.type !== "scrolly" ||
+        (guided.length > 0 && c.tourId !== guided[0]!.tourId) ||
         p.content.some((b) => b.chapterId === c.id && covered.has(b.id)) ||
         (focusedChapterId && c.id !== focusedChapterId)
       )
@@ -170,9 +170,6 @@ export function ComposedStory({
       p.content
         .filter((b) => chapterIds.has(b.chapterId))
         .forEach((b) => emitted.add(b.id));
-      const evidence = [
-        ...new Set(guided.flatMap((c) => [c.assetId, ...c.overlayAssetIds])),
-      ].flatMap((id) => (assets.has(id) ? [assets.get(id)!] : []));
       return [
         <div key={`guided-${block.id}`}>
           <Suspense fallback={<p>Preparing guided map…</p>}>
@@ -187,7 +184,6 @@ export function ComposedStory({
               visualAccents={manifest.visualAccents}
             />
           </Suspense>
-          <VisualizationProvenance assets={evidence} />
         </div>,
       ];
     }
@@ -199,6 +195,7 @@ export function ComposedStory({
         <PublicationChapterRenderer
           key={chapter.id}
           chapter={chapter}
+          composition={focusedChapterId ? "focused-preview" : undefined}
           assets={assets}
           basemapStyle={publicationBasemapHref(manifest.basemap)}
           runtimePolicy={runtimePolicy}
@@ -410,17 +407,6 @@ function ComposedSection({
           </section>
         ))}
       </div>
-      {scene ? (
-        <VisualizationProvenance
-          assets={[
-            ...new Set(
-              scene.scene.layers.flatMap((l) =>
-                l.kind === "image" ? [l.assetId] : [],
-              ),
-            ),
-          ].flatMap((id) => (assets.has(id) ? [assets.get(id)!] : []))}
-        />
-      ) : null}
     </section>
   );
 }
