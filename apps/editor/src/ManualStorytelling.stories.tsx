@@ -67,11 +67,17 @@ export const TourStops: StoryObj<typeof meta> = {
   render: () => {
     const [chapters, setChapters] = useState<ProjectChapter[]>([
       { ...chapter, id: "one", type: "scrolly", title: "First stop" },
-      { ...chapter, id: "two", type: "scrolly", title: "Second stop" },
+      {
+        ...chapter,
+        id: "two",
+        type: "scrolly",
+        title:
+          "A longer second stop title that wraps without crowding its actions",
+      },
     ]);
     const [selected, setSelected] = useState("one");
     return (
-      <div style={{ maxWidth: 360, padding: 20 }}>
+      <div className="chapter-inspector" style={{ maxWidth: 360 }}>
         <GuidedStopsEditor
           chapters={chapters}
           selectedId={selected}

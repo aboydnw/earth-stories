@@ -1,4 +1,12 @@
-import { ActionButton, InspectorSection } from "@earth-stories/ui";
+import {
+  ActionButton,
+  IconButton,
+  InspectorSection,
+  ItemCard,
+  ItemActions,
+  ReorderActions,
+} from "@earth-stories/ui";
+import { Trash } from "@phosphor-icons/react";
 import type { Camera, ProjectChapter } from "@earth-stories/story-schema";
 import { captureStop, moveStop, tourStops } from "./guidedStops";
 export function GuidedStopsEditor({
@@ -24,52 +32,44 @@ export function GuidedStopsEditor({
       <ol className="guided-stops">
         {stops.map((stop, index) => (
           <li key={stop.id}>
-            <ActionButton
-              size="sm"
-              variant="surface"
-              type="button"
-              aria-current={stop.id === selectedId ? "step" : undefined}
-              onClick={() => onSelect(stop.id)}
-            >
-              {stop.title || `Stop ${index + 1}`}
-            </ActionButton>
-            <div>
-              <ActionButton
-                size="sm"
-                variant="ghost"
+            <ItemCard selected={stop.id === selectedId}>
+              <button
+                className="chapter-link"
                 type="button"
-                aria-label={`Move stop ${index + 1} up`}
-                disabled={index === 0}
-                onClick={() => onChange(moveStop(chapters, stop.id, -1))}
+                aria-current={stop.id === selectedId ? "step" : undefined}
+                onClick={() => onSelect(stop.id)}
               >
-                Up
-              </ActionButton>
-              <ActionButton
-                size="sm"
-                variant="ghost"
-                type="button"
-                aria-label={`Move stop ${index + 1} down`}
-                disabled={index === stops.length - 1}
-                onClick={() => onChange(moveStop(chapters, stop.id, 1))}
-              >
-                Down
-              </ActionButton>
-              <ActionButton
-                size="sm"
-                tone="danger"
-                variant="ghost"
-                type="button"
-                disabled={stops.length === 1}
-                aria-label={`Remove stop ${index + 1}`}
-                onClick={() => {
-                  onChange(chapters.filter((c) => c.id !== stop.id));
-                  if (stop.id === selectedId)
-                    onSelect(stops[index === 0 ? 1 : index - 1]!.id);
-                }}
-              >
-                Remove
-              </ActionButton>
-            </div>
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <strong>{stop.title || `Stop ${index + 1}`}</strong>
+                <small>Tour stop</small>
+              </button>
+              {stop.id === selectedId && (
+                <ItemActions label={`Actions for stop ${index + 1}`}>
+                  <ReorderActions
+                    label={`stop ${index + 1}`}
+                    index={index}
+                    count={stops.length}
+                    onMove={(direction) =>
+                      onChange(moveStop(chapters, stop.id, direction))
+                    }
+                  />
+                  <IconButton
+                    size="sm"
+                    tone="danger"
+                    variant="ghost"
+                    type="button"
+                    disabled={stops.length === 1}
+                    label={`Remove stop ${index + 1}`}
+                    onClick={() => {
+                      onChange(chapters.filter((c) => c.id !== stop.id));
+                      onSelect(stops[index === 0 ? 1 : index - 1]!.id);
+                    }}
+                  >
+                    <Trash size={16} />
+                  </IconButton>
+                </ItemActions>
+              )}
+            </ItemCard>
           </li>
         ))}
       </ol>
@@ -89,7 +89,7 @@ export function GuidedStopsEditor({
       </ActionButton>
       <ActionButton
         size="sm"
-        variant="surface"
+        variant="ghost"
         type="button"
         disabled={!camera}
         onClick={() => {

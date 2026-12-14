@@ -62,3 +62,60 @@ it("selects the remaining neighbor when removing the active stop", async () => {
   expect(onChange).toHaveBeenCalledWith([chapters[1]]);
   expect(onSelect).toHaveBeenCalledWith("two");
 });
+
+it("captures the live view into a new selected stop and preserves the original", async () => {
+  const onChange = vi.fn(),
+    onSelect = vi.fn();
+  const liveCamera: Camera = { ...camera, center: [12, 34], zoom: 6 };
+  render(
+    <EarthStoriesProvider>
+      <GuidedStopsEditor
+        chapters={chapters}
+        selectedId="one"
+        camera={liveCamera}
+        onChange={onChange}
+        onSelect={onSelect}
+      />
+    </EarthStoriesProvider>,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Capture new stop" }),
+  );
+  const next = onChange.mock.lastCall![0] as ProjectChapter[];
+  expect(next).toHaveLength(3);
+  expect(next[0]).toEqual(chapters[0]);
+  expect(next[2]).toEqual(chapters[1]);
+  expect(next[1]).toMatchObject({
+    type: "scrolly",
+    sourceId: "data",
+    camera: liveCamera,
+    narrative: "",
+    title: "",
+  });
+  expect(onSelect).toHaveBeenCalledWith(next[1]!.id);
+});
+
+it("keeps the final stop and disables capture until a camera is available", () => {
+  render(
+    <EarthStoriesProvider>
+      <GuidedStopsEditor
+        chapters={[chapters[0]!]}
+        selectedId="one"
+        camera={null}
+        onChange={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  for (const name of [
+    "Capture new stop",
+    "Recapture selected stop",
+    "Remove stop 1",
+    "Move stop 1 up",
+    "Move stop 1 down",
+  ]) {
+    expect(
+      (screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  }
+});

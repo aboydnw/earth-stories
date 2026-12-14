@@ -78,7 +78,7 @@ fail the UI governance check.
 ### Ordered item cards
 
 `ItemCard`, `ItemActions`, and `ReorderActions` are shared by chapter navigation
-and map layers. Selection uses a neutral raised surface and subtle border;
+and map layers, with tour stops using the same contract. Selection uses a neutral raised surface and subtle border;
 chapter actions expand only for the current chapter. Preserve `aria-current` on
 the chapter button and descriptive action-group labels. Reorder controls take
 indices in visible top-to-bottom order, disable only at list boundaries, and

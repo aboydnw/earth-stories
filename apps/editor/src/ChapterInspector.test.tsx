@@ -246,3 +246,31 @@ it("lets authors disable terrain preserved on an existing map", async () => {
     }),
   );
 });
+
+it("hides guided-tour layout controls while preserving authored layout during content edits", async () => {
+  const onUpdate = vi.fn();
+  renderInspector(
+    {
+      id: "stop",
+      type: "scrolly",
+      title: "First stop",
+      narrative: "Original text",
+      sourceId: "coast",
+      camera: { center: [0, 0], zoom: 3, pitch: 0, bearing: 0 },
+      layout: { width: "wide" },
+      caption: "Existing authored caption",
+    },
+    onUpdate,
+  );
+  expect(screen.queryByLabelText("Visual width")).toBeNull();
+  expect(screen.queryByLabelText("Map caption")).toBeNull();
+  await userEvent.type(
+    screen.getByRole("textbox", { name: "Chapter title" }),
+    "!",
+  );
+  expect(onUpdate.mock.lastCall![0]).toMatchObject({
+    title: "First stop!",
+    layout: { width: "wide" },
+    caption: "Existing authored caption",
+  });
+});

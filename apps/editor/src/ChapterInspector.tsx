@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChapterLayoutEditor } from "./ChapterLayoutEditor";
 import { MapLayerStyleEditor } from "./MapLayerStyleEditor";
 import { IllustrationInspector } from "./IllustrationInspector";
@@ -15,6 +16,7 @@ import { VideoChapterEditor } from "./chapter-editors/VideoChapterEditor";
 
 export function ChapterInspector({
   chapter,
+  tourControls,
   sources,
   sourceUsage,
   currentCamera,
@@ -28,6 +30,7 @@ export function ChapterInspector({
   allowLayout = true,
 }: {
   chapter: ProjectChapter | null;
+  tourControls?: ReactNode;
   sources: ProjectSource[];
   sourceUsage: Record<string, number>;
   currentCamera: Camera | null;
@@ -49,6 +52,7 @@ export function ChapterInspector({
   const common = { sources, sourceUsage, onEditSource, onAddData };
   return (
     <div className="chapter-inspector">
+      {tourControls}
       {allowLayout && (
         <ChapterLayoutEditor chapter={chapter} onChange={onUpdateChapter} />
       )}

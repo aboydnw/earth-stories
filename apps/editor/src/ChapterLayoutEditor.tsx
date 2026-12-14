@@ -12,8 +12,7 @@ export function ChapterLayoutEditor({
   chapter: ProjectChapter;
   onChange: (next: ProjectChapter) => void;
 }) {
-  if (!["map", "scrolly", "flyover", "image", "chart"].includes(chapter.type))
-    return null;
+  if (!["map", "flyover", "image", "chart"].includes(chapter.type)) return null;
   return (
     <InspectorSection
       title="Layout"
@@ -37,9 +36,7 @@ export function ChapterLayoutEditor({
           <option value="full">Full width</option>
         </SelectInput>
       </FormField>
-      {(chapter.type === "map" ||
-        chapter.type === "scrolly" ||
-        chapter.type === "flyover") && (
+      {(chapter.type === "map" || chapter.type === "flyover") && (
         <FormField
           label="Map caption"
           hint="Shown below the map, beside its source credits."

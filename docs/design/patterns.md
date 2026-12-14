@@ -270,8 +270,7 @@ composition. Narrow charts scroll within their figure rather than shrinking labe
 Map styling defaults to the chapter. Shared defaults remain in Story data and
 are reached through an explicit action explaining affected uses. Local overrides
 win until Reset restores inheritance. Hiding a layer does not delete its source
-or provenance. Expanded map editing preserves the canvas and returns keyboard
-focus on Escape; hidden compact panels remain mounted to preserve draft state.
+or provenance. Hidden compact panels remain mounted to preserve draft state.
 
 A tour's stops are its contiguous guided chapters. Capture adds a new view;
 recapture changes the selected stop. Reordering preserves chapter IDs. Ordinary
@@ -457,3 +456,21 @@ metadata stays in Story data and in the publication manifest. Authored
 attribution and license links remain available once in Sources and credits at
 the end of the reader; map attribution remains on the map. Do not invent
 missing metadata or add empty placeholder credit panels.
+
+### Tour controls and publishing entry
+
+Tour-stop controls belong inside the padded chapter inspector. Stops reuse the
+neutral item-card treatment and expand the selected stop's actions; reorder and
+remove use the same icon controls as chapter and layer lists. Capture is a
+secondary action, and recapture is a quieter supporting action.
+
+The header's **Publish** button opens the publication workshop directly. There
+is no single-option dropdown. Save-before-opening, blocking findings, and
+compiler preflight remain authoritative; opening the workshop never publishes
+or uploads the story by itself. Preview remains its own header action.
+
+Guided tours omit Visual width and Map caption controls. Existing authored layout
+and caption values remain in the project and reader. Each selected stop's title
+and narrative stay in the separate Content section. Other chapter types retain
+their Layout controls. The editor no longer offers Expand map; desktop uses the
+three-column workspace and narrow screens use Chapters, Canvas, and Edit tabs.

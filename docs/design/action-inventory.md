@@ -346,12 +346,11 @@ not a claim that every remote-service or platform-specific state was rendered.
 | Deploy command reference                            | Navigation link     | [84](../../apps/editor/src/PublicationNextSteps.tsx#L84) |
 | Cloudflare upload limits                            | Navigation link     | [98](../../apps/editor/src/PublicationNextSteps.tsx#L98) |
 
-### apps/editor/src/PublishMenu.tsx
+### apps/editor/src/PublishButton.tsx
 
-| Control                                                      | Assignment             | Source                                          |
-| ------------------------------------------------------------ | ---------------------- | ----------------------------------------------- |
-| Publish                                                      | Neutral native control | [67](../../apps/editor/src/PublishMenu.tsx#L67) |
-| Publish publicly Choose a profile and build your publication | Tertiary menu item     | [85](../../apps/editor/src/PublishMenu.tsx#L85) |
+| Control | Role                                                                                  | Source                                                   |
+| ------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Publish | Primary; secondary while a dialog is active. Opens the publication workshop directly. | [PublishButton](../../apps/editor/src/PublishButton.tsx) |
 
 ### apps/editor/src/PublishPanel.tsx
 

@@ -116,8 +116,8 @@ import { SourceDetailsEditor } from "./SourceDetailsEditor";
 import { deriveChapterReadiness } from "./chapterReadiness";
 import { EditorShell } from "./EditorShell";
 import { parseRoute, routePath, type AppRoute } from "./routing";
-import { PublishMenu } from "./PublishMenu";
-import { previewMatchesRevision, recordPreviewReceipt } from "./previewReceipt";
+import { PublishButton } from "./PublishButton";
+import { recordPreviewReceipt } from "./previewReceipt";
 import { reconcileSavedDraft } from "./reconcileSavedDraft";
 import { openReaderPreview as openSavedReaderPreview } from "./openReaderPreview";
 import { usePublicationReadiness } from "./usePublicationReadiness";
@@ -224,7 +224,6 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [layerSettingsOpen, setLayerSettingsOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
-  const [publishMenuOpen, setPublishMenuOpen] = useState(false);
   const [examples, setExamples] = useState<ExampleCatalog | null>(null);
   const [inspectorMode, setInspectorMode] = useState<InspectorMode>("chapter");
   const [editorRegion, setEditorRegion] = useState<EditorRegion>("edit");
@@ -297,7 +296,6 @@ export function App() {
   const [multidimChoices, setMultidimChoices] = useState<
     Record<string, MultidimChoice>
   >({});
-  const [previewReceiptVersion, setPreviewReceiptVersion] = useState(0);
   const previewOpening = useRef(false);
   const cameraFlush = useRef<(() => void) | null>(null);
   const registerCameraFlush = useCallback((flush: (() => void) | null) => {
@@ -307,14 +305,6 @@ export function App() {
   const lastSaveError = useRef<unknown>(null);
   const projectRef = useRef(project);
   projectRef.current = project;
-  useEffect(() => {
-    const update = (event: StorageEvent) => {
-      if (event.key?.startsWith("earth-stories:preview-receipt:"))
-        setPreviewReceiptVersion((version) => version + 1);
-    };
-    window.addEventListener("storage", update);
-    return () => window.removeEventListener("storage", update);
-  }, []);
   const chapterAddRef = useRef<HTMLDivElement>(null);
   const publicationReadiness = usePublicationReadiness(project);
   const pendingProvisioning = Object.entries(conversionJobs).find(
@@ -383,7 +373,6 @@ export function App() {
       const token = ++routeLoadRef.current;
       const next = parseRoute(window.location.pathname);
       setRoute(next);
-      setPublishMenuOpen(false);
       setPublishOpen(false);
       void (async () => {
         if (
@@ -866,10 +855,6 @@ export function App() {
       if (pendingSave.current === saving) pendingSave.current = null;
     }
   }
-
-  const loadPublicationReadiness = useCallback(() => {
-    if (saveState === "saved") void publicationReadiness.load();
-  }, [publicationReadiness.load, saveState]);
 
   function addChapter(chapter: ProjectChapter, artwork?: ArtworkScene) {
     changeProject((current) => ({
@@ -1866,12 +1851,6 @@ export function App() {
       setPendingChapterType(null);
   }
 
-  const previewReviewed = Boolean(
-    project &&
-    saveState === "saved" &&
-    previewMatchesRevision(project.id, project.metadata.updated),
-  );
-  void previewReceiptVersion;
   async function openReaderPreview() {
     if (!project || !publication || previewOpening.current) return;
     previewOpening.current = true;
@@ -2210,31 +2189,18 @@ export function App() {
         >
           <Eye size={17} /> Preview
         </ActionButton>
-        <PublishMenu
+        <PublishButton
           subdued={
             publishOpen ||
             layerSettingsOpen ||
             Boolean(pendingProvisioning) ||
             dataDialogOpen
           }
-          open={publishMenuOpen}
-          onOpenChange={setPublishMenuOpen}
-          serverReadiness={publicationReadiness.state}
-          chapterCount={project.chapters.length}
-          sourceCount={project.sources.length}
-          previewReviewed={previewReviewed}
           disabled={saveState === "exporting"}
-          unsaved={saveState === "changed" || saveState === "save-error"}
-          onLoadReadiness={loadPublicationReadiness}
           onPublish={openPublicationWorkshop}
         />
       </header>
       <EditorShell
-        canExpandMap={
-          selectedChapter?.type === "map" ||
-          selectedChapter?.type === "scrolly" ||
-          selectedChapter?.type === "flyover"
-        }
         region={editorRegion}
         onRegionChange={setEditorRegion}
         chapters={
@@ -2616,21 +2582,23 @@ export function App() {
             ) : null}
             {inspectorMode === "chapter" || dataDialogOpen ? (
               <>
-                {selectedChapter?.type === "scrolly" && (
-                  <GuidedStopsEditor
-                    chapters={project.chapters}
-                    selectedId={selectedChapter.id}
-                    camera={currentCanvasCamera ?? selectedChapter.camera}
-                    onChange={(chapters) =>
-                      changeProject((current) => ({ ...current, chapters }))
-                    }
-                    onSelect={(id) => {
-                      setActiveChapter(id);
-                      setFlyoverPreviewCamera(null);
-                    }}
-                  />
-                )}
                 <ChapterInspector
+                  tourControls={
+                    selectedChapter?.type === "scrolly" ? (
+                      <GuidedStopsEditor
+                        chapters={project.chapters}
+                        selectedId={selectedChapter.id}
+                        camera={currentCanvasCamera ?? selectedChapter.camera}
+                        onChange={(chapters) =>
+                          changeProject((current) => ({ ...current, chapters }))
+                        }
+                        onSelect={(id) => {
+                          setActiveChapter(id);
+                          setFlyoverPreviewCamera(null);
+                        }}
+                      />
+                    ) : null
+                  }
                   onUploadFile={handleFile}
                   onSettingsOpenChange={setLayerSettingsOpen}
                   allowLayout={project.publication.theme !== "atlas"}
