@@ -105,7 +105,7 @@ function MapDataControls({ missing = false }: { missing?: boolean }) {
         sources={missing ? [] : [source]}
         sourceUsage={{ places: 2 }}
         onUpdateChapter={(next) => setValue(next as typeof chapter)}
-        onEditSource={() => setDestination("Shared source settings")}
+        onEditSource={() => setDestination("Source settings")}
         onAddData={(mode) =>
           setDestination(
             mode === "overlay"

@@ -625,6 +625,21 @@ export async function connectWorkspaceData(
     },
   );
 }
+export async function updateWorkspaceData(
+  source: import("@earth-stories/story-schema").ProjectSource,
+) {
+  const { projectSourceSchema } = await import("@earth-stories/story-schema");
+  return projectSourceSchema.parse(
+    await request<unknown>(
+      `/api/data-library/${encodeURIComponent(source.id)}`,
+      {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(source),
+      },
+    ),
+  );
+}
 export async function addWorkspaceDataToStory(
   datasetId: string,
   storyId: string,

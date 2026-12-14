@@ -9,7 +9,6 @@ import type { ReactNode, Ref } from "react";
 import {
   CircleDashed,
   Copy,
-  Database,
   GearSix,
   Trash,
   WarningCircle,
@@ -31,7 +30,6 @@ export function ChapterRail({
   mode,
   readiness,
   onStory,
-  onStoryData,
   onSelectChapter,
   onRequestRegion,
   onMove,
@@ -46,7 +44,6 @@ export function ChapterRail({
   mode: ChapterRailMode;
   readiness: Record<string, ChapterRailReadiness | undefined>;
   onStory: () => void;
-  onStoryData: () => void;
   onSelectChapter: (chapterId: string) => void;
   onRequestRegion: (region: EditorRegion) => void;
   onMove: (chapterId: string, direction: -1 | 1) => void;
@@ -177,22 +174,6 @@ export function ChapterRail({
       <div className="chapter-add" ref={addChapterRef}>
         {addChapter}
       </div>
-      <button
-        className={
-          mode === "data"
-            ? "rail-mode rail-mode--data is-active"
-            : "rail-mode rail-mode--data"
-        }
-        type="button"
-        aria-current={mode === "data" ? "page" : undefined}
-        onClick={onStoryData}
-      >
-        <Database size={16} />
-        <span>
-          <strong>Story data</strong>
-          <small>Import or connect a source</small>
-        </span>
-      </button>
     </aside>
   );
 }

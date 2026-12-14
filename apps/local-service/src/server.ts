@@ -464,6 +464,20 @@ export function createLocalServer(
         json(response, 201, source);
         return;
       }
+      const libraryDetails = url.pathname.match(
+        /^\/api\/data-library\/([^/]+)$/,
+      );
+      if (libraryDetails && request.method === "PUT") {
+        json(
+          response,
+          200,
+          await library.update(
+            decodeURIComponent(libraryDetails[1]),
+            await readJson(request, config.limits.maxBodyBytes),
+          ),
+        );
+        return;
+      }
       const libraryAttach = url.pathname.match(
         /^\/api\/data-library\/([^/]+)\/stories\/([^/]+)$/,
       );

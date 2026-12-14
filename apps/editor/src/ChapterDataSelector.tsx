@@ -11,7 +11,7 @@ export function ChapterDataSelector({
   sourceId: string | null;
   sources: ProjectSource[];
   usageCount: number;
-  onEditSource: (sourceId: string) => void;
+  onEditSource?: (sourceId: string) => void;
   onAddData: () => void;
 }) {
   const source = sources.find(({ id }) => id === sourceId);
@@ -36,14 +36,16 @@ export function ChapterDataSelector({
             >
               Change
             </ActionButton>
-            <ActionButton
-              size="sm"
-              variant="ghost"
-              type="button"
-              onClick={() => onEditSource(source.id)}
-            >
-              Edit shared source
-            </ActionButton>
+            {onEditSource && (
+              <ActionButton
+                size="sm"
+                variant="ghost"
+                type="button"
+                onClick={() => onEditSource(source.id)}
+              >
+                Edit source
+              </ActionButton>
+            )}
           </div>
         </div>
       ) : (

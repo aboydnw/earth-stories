@@ -3,9 +3,11 @@
   background: var(--story-canvas);
   --composition-gap: 3rem;
 }
+.story-publication.composition-font-serif,
 .composition-font-serif {
   font-family: Georgia, "Times New Roman", serif;
 }
+.story-publication.composition-font-system,
 .composition-font-system {
   font-family: system-ui, sans-serif;
 }
@@ -14,14 +16,6 @@
 }
 .composition-density-spacious {
   --composition-gap: 5rem;
-}
-.composition-surface-paper {
-  background-image: repeating-linear-gradient(
-    0deg,
-    transparent,
-    transparent 3px,
-    rgb(110 90 60 / 3%) 4px
-  );
 }
 .composition-section {
   position: relative;
@@ -149,4 +143,36 @@
   margin: 0;
   padding: 1rem 5vw;
   background: var(--story-paper);
+}
+
+/* Chapter panels otherwise paint over the page's authored surface. */
+.composition-surface-paper {
+  --composition-paper-texture: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgb(110 90 60 / 5%) 4px
+  );
+  background-image: var(--composition-paper-texture);
+}
+.composition-surface-paper :is(.story-chapter, .composition-copy) {
+  background-image: var(--composition-paper-texture);
+}
+.story-publication
+  :is(.composition-font-serif, .composition-font-system)
+  .story-copy
+  h2 {
+  font-family: inherit;
+}
+.story-publication--focused
+  .story-chapter--focused:not(.story-chapter--map):not(
+    .story-chapter--scrolly
+  ) {
+  padding: 24px;
+}
+/* Focused text starts at the same inset across prose, media, and maps. */
+.story-publication--focused
+  .story-chapter--focused:not([data-tour-position])
+  > .story-copy {
+  margin-inline: 0;
 }

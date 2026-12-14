@@ -22,12 +22,13 @@ import {
 export function StoryPresentationEditor({
   project,
   onChange,
+  advancedOnly = false,
 }: {
+  advancedOnly?: boolean;
   project: StoryProject;
   onChange: (project: StoryProject) => void;
 }) {
-  const [advanced, setAdvanced] = useState(false),
-    [error, setError] = useState("");
+  const [error, setError] = useState("");
   const [start, setStart] = useState(project.chapters[0]?.id ?? ""),
     [end, setEnd] = useState(project.chapters.at(-1)?.id ?? "");
   const p = project.presentation ?? { version: 1 as const, sections: [] };
@@ -94,75 +95,70 @@ export function StoryPresentationEditor({
   };
   return (
     <InspectorSection
-      title="Story appearance"
+      title={advancedOnly ? "Experimental presentation" : "Story appearance"}
       description="Your story already has a complete layout. These settings are optional."
     >
-      <FormField label="Typography">
-        <SelectInput
-          value={design.font}
-          onChange={(e) =>
-            style({ font: e.target.value as StoryDesign["font"] })
-          }
-        >
-          <option value="serif">Editorial serif</option>
-          <option value="system">Simple sans serif</option>
-        </SelectInput>
-      </FormField>
-      <FormField label="Spacing">
-        <SelectInput
-          value={design.density}
-          onChange={(e) =>
-            style({ density: e.target.value as StoryDesign["density"] })
-          }
-        >
-          <option value="compact">Compact</option>
-          <option value="comfortable">Comfortable</option>
-          <option value="spacious">Spacious</option>
-        </SelectInput>
-      </FormField>
-      <FormField label="Page background">
-        <SelectInput
-          value={design.surface}
-          onChange={(e) =>
-            style({ surface: e.target.value as StoryDesign["surface"] })
-          }
-        >
-          <option value="plain">Plain</option>
-          <option value="paper">Subtle paper texture</option>
-        </SelectInput>
-      </FormField>
-      <FormField label="Text panels">
-        <SelectInput
-          value={design.panel}
-          onChange={(e) =>
-            style({ panel: e.target.value as StoryDesign["panel"] })
-          }
-        >
-          <option value="solid">Solid</option>
-          <option value="soft">Soft</option>
-          <option value="none">No panel</option>
-        </SelectInput>
-      </FormField>
-      <FormField label="Text width">
-        <TextInput
-          type="number"
-          min={35}
-          max={80}
-          value={design.textWidth}
-          onChange={(e) => style({ textWidth: Number(e.target.value) })}
-        />
-      </FormField>
-      <ActionButton
-        size="sm"
-        type="button"
-        variant="ghost"
-        aria-expanded={advanced}
-        onClick={() => setAdvanced(!advanced)}
-      >
-        Advanced presentation
-      </ActionButton>
-      {advanced ? (
-        <div>
+      {!advancedOnly && (
+        <>
+          <FormField label="Typography">
+            <SelectInput
+              value={design.font}
+              onChange={(e) =>
+                style({ font: e.target.value as StoryDesign["font"] })
+              }
+            >
+              <option value="serif">Editorial serif</option>
+              <option value="system">Simple sans serif</option>
+            </SelectInput>
+          </FormField>
+          <FormField label="Spacing">
+            <SelectInput
+              value={design.density}
+              onChange={(e) =>
+                style({ density: e.target.value as StoryDesign["density"] })
+              }
+            >
+              <option value="compact">Compact</option>
+              <option value="comfortable">Comfortable</option>
+              <option value="spacious">Spacious</option>
+            </SelectInput>
+          </FormField>
+          <FormField label="Page background">
+            <SelectInput
+              value={design.surface}
+              onChange={(e) =>
+                style({ surface: e.target.value as StoryDesign["surface"] })
+              }
+            >
+              <option value="plain">Plain</option>
+              <option value="paper">Subtle paper texture</option>
+            </SelectInput>
+          </FormField>
+          <FormField label="Text panels">
+            <SelectInput
+              value={design.panel}
+              onChange={(e) =>
+                style({ panel: e.target.value as StoryDesign["panel"] })
+              }
+            >
+              <option value="solid">Solid</option>
+              <option value="soft">Soft</option>
+              <option value="none">No panel</option>
+            </SelectInput>
+          </FormField>
+          <FormField label="Text width">
+            <TextInput
+              type="number"
+              min={35}
+              max={80}
+              value={design.textWidth}
+              onChange={(e) => style({ textWidth: Number(e.target.value) })}
+            />
+          </FormField>
+        </>
+      )}
+      {advancedOnly ? (
+        <div className="chapter-editor-fields">
           <ArtworkRecovery
             project={project}
             target={{ kind: "design", id: "story" }}

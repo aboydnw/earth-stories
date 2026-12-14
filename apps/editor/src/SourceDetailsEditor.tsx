@@ -29,12 +29,16 @@ export function SourceDetailsEditor({
   onChange,
   onClose,
   embedded = false,
+  media = false,
+  scopeDescription,
 }: {
   source: ProjectSource;
   chapterTitles: string[];
   onChange: (next: ProjectSource) => void;
   onClose?: () => void;
   embedded?: boolean;
+  media?: boolean;
+  scopeDescription?: string;
 }) {
   const legacyRegions =
     source.kind === "pmtiles" &&
@@ -45,13 +49,13 @@ export function SourceDetailsEditor({
       : null;
   return (
     <section
-      className="source-details-editor"
-      aria-label={`Shared source settings for ${source.label}`}
+      className={`source-details-editor${embedded ? " source-details-editor--embedded" : ""}`}
+      aria-label={`Source settings for ${source.label}`}
     >
       {!embedded && (
         <header className="source-details-editor__heading">
           <div>
-            <p>Shared source</p>
+            <p>Source</p>
             <h3>{source.label}</h3>
           </div>
           <ActionButton
@@ -65,26 +69,30 @@ export function SourceDetailsEditor({
           </ActionButton>
         </header>
       )}
-      <StatusNotice tone="info">
-        <strong>Affects every chapter using this source.</strong>
-        {chapterTitles.length ? (
-          <span>
-            {" "}
-            Used by{" "}
-            {chapterTitles.map((title, index) => (
-              <span key={`${title}-${index}`}>
-                {title}
-                {index < chapterTitles.length - 1 ? ", " : ""}
-              </span>
-            ))}
-            .
-          </span>
-        ) : embedded ? (
-          <span> Chapter-specific overrides are preserved.</span>
-        ) : (
-          <span> This source is not currently used by a chapter.</span>
-        )}
-      </StatusNotice>
+      {(!media || scopeDescription) && (
+        <StatusNotice tone="info">
+          <strong>
+            {scopeDescription ?? "Affects every chapter using this source."}
+          </strong>
+          {scopeDescription ? null : chapterTitles.length ? (
+            <span>
+              {" "}
+              Used by{" "}
+              {chapterTitles.map((title, index) => (
+                <span key={`${title}-${index}`}>
+                  {title}
+                  {index < chapterTitles.length - 1 ? ", " : ""}
+                </span>
+              ))}
+              .
+            </span>
+          ) : embedded ? (
+            <span> Chapter-specific overrides are preserved.</span>
+          ) : (
+            <span> This source is not currently used by a chapter.</span>
+          )}
+        </StatusNotice>
+      )}
       {legacyRegions ? (
         <div>
           <StatusNotice tone="warning">

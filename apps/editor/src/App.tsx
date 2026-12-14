@@ -250,7 +250,7 @@ export function App() {
       .catch(() => {
         if (active)
           setLibraryError(
-            "Shared data could not be loaded. Story data and examples remain available.",
+            "Shared data could not be loaded. This story’s data and examples remain available.",
           );
       })
       .finally(() => {
@@ -2226,14 +2226,6 @@ export function App() {
               setInspectorMode("story");
               setEditorRegion("edit");
             }}
-            onStoryData={() => {
-              setDataTarget(null);
-              setDataSearch("");
-              setSelectedSourceId(null);
-              setPendingChapterType(null);
-              setInspectorMode("data");
-              setEditorRegion("edit");
-            }}
             onSelectChapter={(chapterId) => {
               cameraFlush.current?.();
               setActiveChapter(chapterId);
@@ -2345,8 +2337,8 @@ export function App() {
                 <details className="story-labs">
                   <summary>Labs</summary>
                   <p>
-                    Experimental AI and illustration tools. Existing artwork
-                    stays editable in its chapter.
+                    Experimental AI, illustration, and presentation tools.
+                    Existing artwork stays editable in its chapter.
                   </p>
                   <ActionButton
                     type="button"
@@ -2398,6 +2390,11 @@ export function App() {
                   >
                     Add illustrated scene
                   </ActionButton>
+                  <StoryPresentationEditor
+                    project={project}
+                    onChange={(next) => changeProject(() => next)}
+                    advancedOnly
+                  />
                 </details>
                 <label>
                   Story title
@@ -2795,7 +2792,7 @@ export function App() {
                 : chartDataTarget
                   ? "Choose chart data"
                   : "Choose data"
-              : "Story data"
+              : "Choose data"
         }
         onOpenChange={(open) => {
           if (!open) {

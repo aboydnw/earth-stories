@@ -3327,10 +3327,6 @@ nav {
 .workspace-data-form__modes button:focus-visible {
   outline-offset: -3px;
 }
-.rail-mode.is-active {
-  background: var(--es-selection-subtle);
-  box-shadow: inset 3px 0 var(--es-fg);
-}
 .chapter-item .chapter-link:focus-visible {
   outline-offset: -3px;
 }
@@ -3532,7 +3528,7 @@ nav {
   background: transparent;
 }
 
-.layer-settings-fields .source-details-editor {
+.source-details-editor--embedded {
   padding: 0;
 }
 .category-colors {
@@ -3556,4 +3552,16 @@ nav {
 .category-colors__row > [data-scope="field"] {
   flex: 1 1 120px;
   min-width: 0;
+}
+
+.story-labs > .es-inspector-section {
+  margin-top: 16px;
+}
+.story-labs fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--es-border);
+  display: grid;
+  gap: 12px;
 }

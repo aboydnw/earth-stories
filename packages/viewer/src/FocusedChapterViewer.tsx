@@ -57,7 +57,7 @@ export function FocusedChapterViewer({
   return (
     <main
       style={readerPaletteStyle(manifest.publication.palette)}
-      className={`story-publication story-publication--${manifest.publication.theme} story-publication--focused`}
+      className={`story-publication story-publication--${manifest.publication.theme} story-publication--focused ${manifest.presentation ? `composition-font-${manifest.presentation.design?.font ?? "serif"} composition-surface-${manifest.presentation.design?.surface ?? "plain"}` : ""}`}
     >
       <article className="story-chapters story-chapters--focused">
         {manifest.presentation && !interactiveMap ? (

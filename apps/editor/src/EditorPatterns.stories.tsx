@@ -260,7 +260,6 @@ export const ResponsiveChapterShell: Story = {
               extent: { tone: "warning", label: "Add reader text" },
             }}
             onStory={() => undefined}
-            onStoryData={() => undefined}
             onSelectChapter={() => undefined}
             onRequestRegion={() => undefined}
             onMove={() => undefined}

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { supportsGlobeSourceKind } from "@earth-stories/story-schema";
 import type {
   ProjectChapter,
@@ -16,9 +17,11 @@ type MapChapter = Extract<ProjectChapter, { type: "map" | "scrolly" }>;
 
 export function MapChapterEditor({
   chapter,
+  layerControls,
   sources,
   onChange,
 }: {
+  layerControls?: ReactNode;
   chapter: MapChapter;
   sources: ProjectSource[];
   onChange: (next: MapChapter) => void;
@@ -33,6 +36,7 @@ export function MapChapterEditor({
         chapter={chapter}
         onChange={(next) => onChange(next as MapChapter)}
       />
+      {layerControls}
 
       <CollapsibleSection
         title="Reader behavior"

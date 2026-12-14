@@ -121,3 +121,37 @@ it("validates connections before storing them and preserves valid connections af
   const source = await library.connect(base);
   expect((await new WorkspaceDataStore(root).list()).sources).toEqual([source]);
 });
+
+it("updates metadata durably while preserving uploaded bytes and existing story settings", async () => {
+  root = await mkdtemp(join(tmpdir(), "workspace-data-"));
+  const library = new WorkspaceDataStore(root);
+  const source = await library.importFile(
+    "places.json",
+    (async function* () {
+      yield Buffer.from("{}");
+    })(),
+    1024,
+  );
+  const store = new ProjectStore(root);
+  const story = await store.create({ title: "Existing" });
+  await store.addSource(story.id, source);
+  const next = { ...source, label: "Places", attribution: "Survey team" };
+  expect(await library.update(source.id, next)).toEqual(next);
+  expect(await new WorkspaceDataStore(root).read(source.id)).toEqual(next);
+  expect((await store.read(story.id)).sources[0]).toEqual(source);
+  for (const patch of [
+    { id: "different" },
+    { path: "../../secret" },
+    { sizeBytes: 100 },
+  ]) {
+    await expect(
+      library.update(source.id, { ...next, ...patch }),
+    ).rejects.toThrow();
+    expect(await library.read(source.id)).toEqual(next);
+  }
+  const asset = await resolveProjectAsset(
+    store.projectPath(story.id),
+    "path" in source ? source.path : "",
+  );
+  expect(await readFile(asset, "utf8")).toBe("{}");
+});

@@ -1,6 +1,8 @@
+import { constants } from "node:fs";
 import { randomUUID } from "node:crypto";
 import {
   mkdir,
+  copyFile,
   open,
   readFile,
   readdir,
@@ -62,7 +64,7 @@ export async function resolveProjectAsset(
   return canonicalFile;
 }
 
-/** Immutable entries: upload to a private staging directory, then atomically expose. */
+/** Immutable files with validated, atomically replaced source metadata. */
 export class WorkspaceDataStore {
   readonly root: string;
   constructor(workspace: string) {
@@ -113,6 +115,61 @@ export class WorkspaceDataStore {
     );
     if (source.id !== id) throw new Error("Dataset ID mismatch");
     return source;
+  }
+  async update(id: string, value: unknown): Promise<ProjectSource> {
+    if (!ID.test(id)) throw new Error("Invalid dataset ID");
+    const library = await this.directory();
+    const directory = await realpath(join(library, id));
+    if (!inside(library, directory))
+      throw new Error("Dataset points outside the library");
+    const lockPath = join(directory, ".write.lock");
+    const lock = await open(lockPath, "wx", 0o600);
+    const temporary = join(directory, `.source-${randomUUID()}.json`);
+    try {
+      const current = await this.read(id);
+      const next = projectSourceSchema.parse(value);
+      if (
+        next.id !== id ||
+        next.kind !== current.kind ||
+        next.sizeBytes !== current.sizeBytes
+      )
+        throw new Error("Dataset identity and file size cannot be changed");
+      const locator = workspaceDataLocator(next);
+      if (workspaceDataLocator(current).startsWith("workspace-data/")) {
+        if (locator !== workspaceDataLocator(current))
+          throw new Error("Uploaded dataset file cannot be changed");
+      } else {
+        const url = new URL(locator);
+        if (
+          !["http:", "https:"].includes(url.protocol) ||
+          url.username ||
+          url.password
+        )
+          throw new Error(
+            "Use a public HTTP(S) connection without credentials.",
+          );
+      }
+      const handle = await open(temporary, "wx", 0o600);
+      try {
+        await handle.writeFile(JSON.stringify(next, null, 2));
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      // A unique backup avoids following an existing file or symlink.
+      const backup = join(directory, `.backup-${randomUUID()}.json`);
+      await copyFile(
+        join(directory, "source.json"),
+        backup,
+        constants.COPYFILE_EXCL,
+      );
+      await rename(temporary, join(directory, "source.json"));
+      return next;
+    } finally {
+      await rm(temporary, { force: true });
+      await lock.close();
+      await rm(lockPath, { force: true });
+    }
   }
   async importFile(
     filename: string,

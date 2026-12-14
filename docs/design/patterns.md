@@ -53,8 +53,8 @@ happens directly on the map with Fit and Reset actions.
 
 Chapter-only content and behavior stay in the chapter inspector. Source label,
 delivery, interpretation, shared appearance, filtering, legend, and provenance
-live in Story data and are also available under Shared source defaults in the
-layer dialog. The scope notice explains that shared changes affect other chapters
+are available under Source defaults in the layer dialog and through Edit details
+on the dataset preview. The scope notice explains that shared changes affect other chapters
 and preserve local overrides. Dialog edits are staged until Save changes; Cancel
 discards both local overrides and shared edits. Secondary chapter controls use task-based disclosure rather than a
 single long settings form.
@@ -271,7 +271,7 @@ and charts, and source credits attached to visuals. Missing bylines and dates ar
 not fabricated. Reader widths are inline, wide and full; Atlas retains its own
 composition. Narrow charts scroll within their figure rather than shrinking labels.
 
-Map styling defaults to the chapter. Shared defaults remain in Story data and
+Map styling defaults to the chapter. Shared defaults remain in source settings and
 are reached through an explicit action explaining affected uses. Local overrides
 win until Reset restores inheritance. Hiding a layer does not delete its source
 or provenance. Hidden compact panels remain mounted to preserve draft state.
@@ -344,7 +344,7 @@ capture evidence stay in disclosures, outside routine editing controls.
 
 ## Optional story appearance
 
-Keep Add chapter and ordinary content editing as the primary workflow. Appearance and Advanced presentation are progressive controls; users need not learn the persisted schema. Shared scene controls belong to the reader domain, while form controls reuse product UI contracts. Fonts use local stacks; surfaces are bounded renderer treatments. Reference-only artwork is never an implicit hero image. See [story composition](../story-composition.md).
+Keep Add chapter and ordinary content editing as the primary workflow. Appearance is optional and experimental presentation controls live in Labs; users need not learn the persisted schema. Shared scene controls belong to the reader domain, while form controls reuse product UI contracts. Fonts use local stacks; surfaces are bounded renderer treatments. Reference-only artwork is never an implicit hero image. See [story composition](../story-composition.md).
 
 ### Map layer ordering and legend compatibility
 
@@ -391,7 +391,7 @@ not offered, but existing authored stroke values remain intact. Source defaults
 remain distinct from chapter-local overrides. Tool-install confirmation temporarily replaces
 the chooser contents without losing its destination. Its title names the
 capability. Escape and Close dismiss approval without cancelling the job;
-**Review tool installation** in Story data reopens it. **Cancel preparation** is
+**Review tool installation** in the chapter data picker reopens it. **Cancel preparation** is
 the explicit cancellation action, and failures still allow leaving the dialog.
 
 Story settings belong with the story title in the rail. Avoid repeating chapter
@@ -456,7 +456,7 @@ The shared renderer uses one interleaved deck overlay so raster and native
 vector layers follow that same draw order, including asynchronous arrivals.
 
 Do not show freshness disclosures below individual visuals. Detailed source
-metadata stays in Story data and in the publication manifest. Authored
+metadata stays in source settings and in the publication manifest. Authored
 attribution and license links remain available once in Sources and credits at
 the end of the reader; map attribution remains on the map. Do not invent
 missing metadata or add empty placeholder credit panels.
@@ -494,3 +494,23 @@ the source type. Filters explain the field/value match. Category styling uses a
 category property, named values, color inputs, and explicit add/remove controls,
 not a comma-separated syntax. Source-library navigation uses an arrow back
 button that returns to the data library.
+
+## Content-first inspectors and dataset details — Established
+
+The chapter rail contains Story settings and chapters; there is no separate Story data action.
+Story settings uses the same neutral selected surface as chapter cards. Title and
+content come first in chapter inspectors, with layers immediately after map content
+and layout controls last. Experimental shared visuals and passage splitting live in Labs.
+
+Image chapters upload or replace their own image and expose label, attribution and
+provenance in the sidebar. The image picker no longer offers other story images.
+CSV chart metadata is also inline; geographic chart inputs retain the normal dataset
+picker. Existing source references remain compatible. Workspace Data lists geospatial
+sources, not images or CSV files.
+
+Dataset previews provide Edit details with staged Save/Cancel and recoverable errors.
+They do not attach data to a story; authors choose data from the target chapter.
+Library detail edits set defaults for future selections; existing stories retain their
+copied metadata and overrides. Example catalog entries are read-only. A source owned
+by a story saves back to that story. Preview opacity/ramp controls remain temporary;
+persistent defaults are edited in the dialog.

@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { projectSourceSchema } from "@earth-stories/story-schema";
 import type {
   ProjectChapter,
   ProjectSource,
@@ -273,4 +274,40 @@ it("hides guided-tour layout controls while preserving authored layout during co
     layout: { width: "wide" },
     caption: "Existing authored caption",
   });
+});
+
+it("edits image credits inline without offering another story image", async () => {
+  const image = projectSourceSchema.parse({
+    id: "photo",
+    kind: "image",
+    path: "photo.png",
+    label: "Photo",
+  });
+  const update = vi.fn();
+  render(
+    <EarthStoriesProvider>
+      <ChapterInspector
+        chapter={{
+          id: "image",
+          type: "image",
+          title: "Photo chapter",
+          narrative: "",
+          caption: "",
+          alt: "Photo",
+          sourceId: "photo",
+        }}
+        sources={[image]}
+        sourceUsage={{ photo: 1 }}
+        currentCamera={null}
+        onUpdateChapter={vi.fn()}
+        onEditSource={vi.fn()}
+        onUpdateSource={update}
+        onAddData={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  expect(screen.queryByText("Or choose a story image")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Edit source/ })).toBeNull();
+  await userEvent.type(screen.getByLabelText("Attribution"), "A");
+  expect(update).toHaveBeenLastCalledWith({ ...image, attribution: "A" });
 });

@@ -158,3 +158,40 @@ it("uses action labels without a contradictory pressed state for motion", () => 
     container.querySelector('[data-composition-mode="motion"]'),
   ).toBeTruthy();
 });
+
+vi.mock("./ScrollytellingBlock.js", () => ({
+  ScrollytellingBlock: ({ chapters }: { chapters: { title: string }[] }) => (
+    <div data-testid="guided-group">
+      {chapters.map((c) => c.title).join(", ")}
+    </div>
+  ),
+}));
+it("preserves adjacent tour boundaries when a story has appearance settings", async () => {
+  const manifest = fixture();
+  manifest.chapters = ["first", "second"].map((id) => ({
+    id,
+    tourId: id,
+    overlayPosition: "left" as const,
+    type: "scrolly" as const,
+    title: id,
+    narrative: "Stop text",
+    assetId: "missing",
+    overlayAssetIds: [],
+    transition: "instant" as const,
+    camera: { center: [0, 0], zoom: 2, pitch: 0, bearing: 0 },
+  }));
+  manifest.presentation = {
+    version: 1,
+    sections: [],
+    scenes: [],
+    content: manifest.chapters.map((c) => ({
+      id: `${c.id}:text`,
+      chapterId: c.id,
+      kind: "text" as const,
+      start: 0,
+      end: c.narrative.length,
+    })),
+  };
+  render(<StoryViewer manifest={manifest} snapshotMode />);
+  expect(await screen.findAllByTestId("guided-group")).toHaveLength(2);
+});

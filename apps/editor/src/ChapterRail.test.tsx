@@ -64,7 +64,6 @@ describe("ChapterRail", () => {
           },
         }}
         onStory={() => undefined}
-        onStoryData={() => undefined}
         onSelectChapter={onSelectChapter}
         onRequestRegion={onRequestRegion}
         onMove={() => undefined}
@@ -107,7 +106,6 @@ describe("ChapterRail", () => {
           map: { tone: "pending", label: "Add a layer before publishing" },
         }}
         onStory={() => undefined}
-        onStoryData={() => undefined}
         onSelectChapter={() => undefined}
         onRequestRegion={() => undefined}
         onMove={() => undefined}

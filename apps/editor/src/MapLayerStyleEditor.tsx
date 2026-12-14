@@ -371,7 +371,7 @@ export function MapLayerStyleEditor({
                   Reset to shared defaults
                 </ActionButton>
                 <details>
-                  <summary>Shared source defaults</summary>
+                  <summary>Source defaults</summary>
                   <p>
                     Used in {sourceUsage[id] ?? 1} chapters. Shared changes
                     affect uses that inherit these settings; local overrides
@@ -398,7 +398,7 @@ export function MapLayerStyleEditor({
                         onEditSource(id);
                       }}
                     >
-                      Edit shared source defaults
+                      Edit source defaults
                     </ActionButton>
                   )}
                 </details>

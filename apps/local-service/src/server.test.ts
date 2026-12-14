@@ -765,6 +765,16 @@ it("adds shared data without a story, attaches without a client save, and serves
     );
     expect(direct.status).toBe(200);
     expect(await direct.json()).toMatchObject({ type: "FeatureCollection" });
+    const edited = await fetch(`${origin}/api/data-library/${source.id}`, {
+      method: "PUT",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ ...source, label: "Renamed dataset" }),
+    });
+    expect(edited.status).toBe(200);
+    expect(await edited.json()).toMatchObject({ label: "Renamed dataset" });
+    expect(
+      await (await fetch(`${origin}/api/data-library`)).json(),
+    ).toMatchObject({ sources: [{ label: "Renamed dataset" }] });
     const again = await fetch(
       `${origin}/api/data-library/${source.id}/stories/${story.id}`,
       { method: "POST", headers: { origin } },

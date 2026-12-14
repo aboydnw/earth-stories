@@ -52,26 +52,23 @@ export function ChapterInspector({
       </div>
     );
   const common = { sources, sourceUsage, onEditSource, onAddData };
+  const layerControls = (chapter.type === "map" ||
+    chapter.type === "scrolly" ||
+    chapter.type === "flyover") && (
+    <MapLayerStyleEditor
+      chapter={chapter}
+      onSettingsOpenChange={onSettingsOpenChange}
+      sources={sources}
+      sourceUsage={sourceUsage}
+      onChange={onUpdateChapter}
+      onEditSource={onEditSource}
+      onUpdateSource={onUpdateSource}
+      onAddData={onAddData}
+    />
+  );
   return (
     <div className="chapter-inspector">
       {tourControls}
-      {allowLayout && (
-        <ChapterLayoutEditor chapter={chapter} onChange={onUpdateChapter} />
-      )}
-      {(chapter.type === "map" ||
-        chapter.type === "scrolly" ||
-        chapter.type === "flyover") && (
-        <MapLayerStyleEditor
-          chapter={chapter}
-          onSettingsOpenChange={onSettingsOpenChange}
-          sources={sources}
-          sourceUsage={sourceUsage}
-          onChange={onUpdateChapter}
-          onEditSource={onEditSource}
-          onUpdateSource={onUpdateSource}
-          onAddData={onAddData}
-        />
-      )}
       {chapter.type === "illustrated" ? (
         <IllustrationInspector
           {...common}
@@ -84,6 +81,7 @@ export function ChapterInspector({
       ) : null}
       {chapter.type === "map" || chapter.type === "scrolly" ? (
         <MapChapterEditor
+          layerControls={layerControls}
           sources={sources}
           chapter={chapter}
           onChange={onUpdateChapter}
@@ -92,7 +90,8 @@ export function ChapterInspector({
       {chapter.type === "image" ? (
         <ImageChapterEditor
           sources={sources}
-          onEditSource={onEditSource}
+          sourceUsage={sourceUsage}
+          onUpdateSource={onUpdateSource}
           chapter={chapter}
           projectId={projectId}
           onUploadFile={onUploadFile}
@@ -104,6 +103,7 @@ export function ChapterInspector({
       ) : null}
       {chapter.type === "chart" ? (
         <ChartChapterEditor
+          onUpdateSource={onUpdateSource}
           {...common}
           chapter={chapter}
           onChange={onUpdateChapter}
@@ -111,12 +111,16 @@ export function ChapterInspector({
       ) : null}
       {chapter.type === "flyover" ? (
         <FlyoverChapterEditor
+          layerControls={layerControls}
           chapter={chapter}
           currentCamera={currentCamera}
           onChange={onUpdateChapter}
           onPreviewCamera={onPreviewCamera ?? (() => undefined)}
         />
       ) : null}
+      {allowLayout && (
+        <ChapterLayoutEditor chapter={chapter} onChange={onUpdateChapter} />
+      )}
     </div>
   );
 }

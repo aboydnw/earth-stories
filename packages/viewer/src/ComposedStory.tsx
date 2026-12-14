@@ -158,6 +158,7 @@ export function ComposedStory({
     for (const c of manifest.chapters.slice(startIndex)) {
       if (
         c.type !== "scrolly" ||
+        (guided.length > 0 && c.tourId !== guided[0]!.tourId) ||
         p.content.some((b) => b.chapterId === c.id && covered.has(b.id)) ||
         (focusedChapterId && c.id !== focusedChapterId)
       )
@@ -194,6 +195,7 @@ export function ComposedStory({
         <PublicationChapterRenderer
           key={chapter.id}
           chapter={chapter}
+          composition={focusedChapterId ? "focused-preview" : undefined}
           assets={assets}
           basemapStyle={publicationBasemapHref(manifest.basemap)}
           runtimePolicy={runtimePolicy}

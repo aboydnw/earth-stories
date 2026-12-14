@@ -1,3 +1,4 @@
+import { SourceDetailsEditor } from "./SourceDetailsEditor";
 import { sourceChapterIds } from "./sourceUsage";
 import {
   lazy,
@@ -39,7 +40,8 @@ import {
   listWorkspaceData,
   uploadWorkspaceData,
   connectWorkspaceData,
-  addWorkspaceDataToStory,
+  updateWorkspaceData,
+  saveProject,
   openProject,
   type ExampleCatalog,
   type ExampleConnection,
@@ -221,7 +223,6 @@ export function DataWorkspace({
   }, [examples, loadedProjects, librarySources]);
   const selected = items.find((item) => item.key === selectedDatasetId) ?? null;
 
-  const eligibleProjects = projects.filter((item) => !item.invalidReason);
   function openAddPanel(mode: "upload" | "connect") {
     setAddMode(mode);
     setAddError(null);
@@ -285,17 +286,30 @@ export function DataWorkspace({
     return (
       <DataMapViewer
         item={selected}
-        projects={eligibleProjects}
-        onAttach={async (storyId) => {
-          const saved = await addWorkspaceDataToStory(
-            selected.source.id,
-            storyId,
-          );
-          setLoadedProjects((current) => [
-            ...current.filter((p) => p.id !== saved.id),
-            saved,
-          ]);
-        }}
+        key={selected.key}
+        onSave={
+          selected.example
+            ? undefined
+            : async (source) => {
+                if (selected.library) {
+                  const saved = await updateWorkspaceData(source);
+                  setLibrarySources((current) =>
+                    current.map((s) => (s.id === saved.id ? saved : s)),
+                  );
+                } else {
+                  const latest = await openProject(selected.project.id);
+                  const saved = await saveProject({
+                    ...latest,
+                    sources: latest.sources.map((s) =>
+                      s.id === source.id ? source : s,
+                    ),
+                  });
+                  setLoadedProjects((current) =>
+                    current.map((p) => (p.id === saved.id ? saved : p)),
+                  );
+                }
+              }
+        }
         onBack={() => onDatasetChange(null)}
         onOpenStory={
           selected.example || selected.library
@@ -581,19 +595,16 @@ function DataMapViewer({
   item,
   onBack,
   onOpenStory,
-  projects,
-  onAttach,
+  onSave,
 }: {
   item: DataItem;
-  projects: ProjectSummary[];
-  onAttach: (id: string) => Promise<void>;
+  onSave?: (source: ProjectSource) => Promise<void>;
   onBack: () => void;
   onOpenStory?: () => void;
 }) {
-  const [destination, setDestination] = useState("");
-  const [attaching, setAttaching] = useState(false);
-  const [attachNotice, setAttachNotice] = useState<string | null>(null);
-  const [attachError, setAttachError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<ProjectSource | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const sourceChapter = item.project.chapters.find(
     (chapter) =>
       "sourceId" in chapter &&
@@ -688,64 +699,78 @@ function DataMapViewer({
       </header>
       <div className="data-map-viewer__body">
         <aside className="data-map-viewer__panel">
-          {item.library ? (
-            <form
-              onSubmit={async (event) => {
-                event.preventDefault();
-                if (!destination) return;
-                setAttaching(true);
-                setAttachError(null);
-                setAttachNotice(null);
-                try {
-                  await onAttach(destination);
-                  setAttachNotice(
-                    "Shared data added to story. Select it in the story’s data panel to create a chapter.",
-                  );
-                } catch (cause) {
-                  setAttachError(
-                    cause instanceof Error
-                      ? cause.message
-                      : "Could not add data to the story.",
-                  );
-                } finally {
-                  setAttaching(false);
-                }
-              }}
-            >
-              <p>
-                This file is shared by stories in this workspace. Publishing
-                includes a copy; moving an editable story requires its workspace
-                library.
-              </p>
-              <FormField label="Story">
-                <SelectInput
-                  value={destination}
-                  onChange={(event) => setDestination(event.target.value)}
-                >
-                  <option value="">Choose a story</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.title}
-                    </option>
-                  ))}
-                </SelectInput>
-              </FormField>
-              <ActionButton
-                variant="solid"
-                type="submit"
-                disabled={!destination || attaching}
-              >
-                {attaching ? "Adding…" : "Add to story"}
-              </ActionButton>
-              {!projects.length ? (
-                <p>Create a story when you’re ready to use this data.</p>
-              ) : null}
-              {attachNotice ? <p role="status">{attachNotice}</p> : null}
-              {attachError ? <p role="alert">{attachError}</p> : null}
-            </form>
-          ) : null}
           <p>Map controls</p>
           <h2>{item.source.label}</h2>
+          {onSave && (
+            <ActionButton
+              variant="surface"
+              type="button"
+              onClick={() => {
+                setDraft(item.source);
+                setSaveError(null);
+              }}
+            >
+              Edit details
+            </ActionButton>
+          )}
+          <PanelShell
+            open={draft !== null}
+            title="Dataset details"
+            onOpenChange={(open) => {
+              if (!open && !saving) setDraft(null);
+            }}
+            footer={
+              <>
+                <ActionButton
+                  variant="ghost"
+                  disabled={saving}
+                  onClick={() => setDraft(null)}
+                >
+                  Cancel
+                </ActionButton>
+                <ActionButton
+                  variant="solid"
+                  disabled={saving}
+                  onClick={async () => {
+                    if (!draft || !onSave) return;
+                    setSaving(true);
+                    setSaveError(null);
+                    try {
+                      await onSave(draft);
+                      setDraft(null);
+                      setOpacity(draft.presentation?.opacity ?? 0.85);
+                      setColormap(draft.presentation?.colormap ?? "viridis");
+                    } catch (cause) {
+                      setSaveError(
+                        cause instanceof Error
+                          ? cause.message
+                          : "Could not save dataset details.",
+                      );
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                >
+                  {saving ? "Saving…" : "Save changes"}
+                </ActionButton>
+              </>
+            }
+          >
+            {saveError && <p role="alert">{saveError}</p>}
+            {draft && (
+              <SourceDetailsEditor
+                source={draft}
+                chapterTitles={[]}
+                embedded
+                scopeDescription={
+                  item.library
+                    ? "Updates library defaults for future selections. Existing stories keep their current settings."
+                    : "Updates this story’s source. Chapter-specific overrides are preserved."
+                }
+                onChange={setDraft}
+              />
+            )}
+          </PanelShell>
           <dl>
             <div>
               <dt>Format</dt>

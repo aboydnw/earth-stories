@@ -674,7 +674,7 @@ export function ArtworkInspector({
           Add image
         </ActionButton>
         {!images.length ? (
-          <p>Add an image to Story data to use it here.</p>
+          <p>Upload an image in an image chapter to use it here.</p>
         ) : null}
       </div>
       <FormField label="Preview motion">

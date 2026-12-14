@@ -372,7 +372,7 @@ it("stages shared edits with local overrides and discards both on cancel", async
   await userEvent.click(
     screen.getByRole("button", { name: "Settings for Places" }),
   );
-  await userEvent.click(screen.getByText("Shared source defaults"));
+  await userEvent.click(screen.getByText("Source defaults"));
   fireEvent.change(screen.getByRole("textbox", { name: "Source label" }), {
     target: { value: "Renamed" },
   });
@@ -386,11 +386,8 @@ it("stages shared edits with local overrides and discards both on cancel", async
   await userEvent.click(
     screen.getByRole("button", { name: "Settings for Places" }),
   );
-  const details = screen
-    .getByText("Shared source defaults")
-    .closest("details")!;
-  if (!details.open)
-    await userEvent.click(screen.getByText("Shared source defaults"));
+  const details = screen.getByText("Source defaults").closest("details")!;
+  if (!details.open) await userEvent.click(screen.getByText("Source defaults"));
   expect(
     (screen.getByRole("textbox", { name: "Source label" }) as HTMLInputElement)
       .value,
