@@ -325,7 +325,7 @@ export function DataWorkspace({
             </div>
             <div className="data-workspace__add">
               <ActionButton
-                className="button button--primary"
+                variant={addOpen ? "surface" : "solid"}
                 type="button"
                 onClick={() => openAddPanel("upload")}
               >
@@ -459,6 +459,7 @@ export function DataWorkspace({
             <button
               type="button"
               className={addMode === "upload" ? "is-active" : ""}
+              aria-pressed={addMode === "upload"}
               onClick={() => setAddMode("upload")}
             >
               <FileArrowUp size={16} /> Upload local file
@@ -466,6 +467,7 @@ export function DataWorkspace({
             <button
               type="button"
               className={addMode === "connect" ? "is-active" : ""}
+              aria-pressed={addMode === "connect"}
               onClick={() => setAddMode("connect")}
             >
               <Link size={16} /> Connect source
@@ -514,13 +516,14 @@ export function DataWorkspace({
                     <option value="copc">COPC point cloud</option>
                   </SelectInput>
                 </FormField>
-                <button
+                <ActionButton
+                  variant="surface"
                   type="button"
                   disabled={addPending || !connectedUrl.trim()}
                   onClick={() => void inspectConnectedSource()}
                 >
                   {addPending ? "Inspecting…" : "Inspect connection"}
-                </button>
+                </ActionButton>
               </div>
               {connectionDiscovery ? (
                 <StatePanel
@@ -550,11 +553,15 @@ export function DataWorkspace({
             />
           ) : null}
           <div className="workspace-data-form__submit">
-            <button type="button" onClick={() => setAddOpen(false)}>
-              Cancel
-            </button>
             <ActionButton
-              className="button button--primary"
+              variant="ghost"
+              type="button"
+              onClick={() => setAddOpen(false)}
+            >
+              Cancel
+            </ActionButton>
+            <ActionButton
+              variant="solid"
               type="submit"
               disabled={
                 addPending ||
@@ -656,9 +663,9 @@ function DataMapViewer({
   return (
     <main className="data-map-viewer" id="main-content">
       <header className="data-map-viewer__bar">
-        <button type="button" onClick={onBack}>
+        <ActionButton variant="ghost" type="button" onClick={onBack}>
           <ArrowLeft size={17} /> Back to data
-        </button>
+        </ActionButton>
         <div>
           <strong>{item.source.label}</strong>
           <span>
@@ -670,9 +677,9 @@ function DataMapViewer({
           </span>
         </div>
         {onOpenStory ? (
-          <button type="button" onClick={onOpenStory}>
+          <ActionButton variant="surface" type="button" onClick={onOpenStory}>
             Open story
-          </button>
+          </ActionButton>
         ) : (
           <span className="data-map-viewer__example">
             {item.library ? "Shared workspace data" : "Example dataset"}
@@ -723,7 +730,11 @@ function DataMapViewer({
                   ))}
                 </SelectInput>
               </FormField>
-              <ActionButton type="submit" disabled={!destination || attaching}>
+              <ActionButton
+                variant="solid"
+                type="submit"
+                disabled={!destination || attaching}
+              >
                 {attaching ? "Adding…" : "Add to story"}
               </ActionButton>
               {!projects.length ? (

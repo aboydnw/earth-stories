@@ -10,11 +10,9 @@
 body {
   margin: 0;
 }
-button,
 input,
 select,
-textarea,
-a {
+textarea {
   font: inherit;
 }
 @layer reset {
@@ -22,8 +20,6 @@ a {
     color: inherit;
   }
 }
-button,
-a,
 input,
 select,
 textarea {
@@ -34,8 +30,8 @@ textarea {
     box-shadow var(--es-transition),
     transform var(--es-transition);
 }
-button:focus-visible,
-a:focus-visible,
+button:not(.chakra-button):not(.story-publication *):focus-visible,
+a:not(.story-publication *):focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
@@ -109,47 +105,6 @@ textarea:focus-visible {
   margin-right: 18px;
   color: var(--es-fg-muted);
   font-size: 12px;
-}
-.button {
-  height: 40px;
-  margin-right: 12px;
-  border: 1px solid transparent;
-  border-radius: var(--es-radius-control);
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-}
-.button:hover:not(:disabled) {
-  transform: translateY(-1px);
-}
-.button:active:not(:disabled) {
-  transform: scale(0.985);
-}
-.button--primary {
-  margin-right: 16px;
-  background: var(--es-action);
-  color: var(--es-action-fg);
-}
-.button--primary:hover:not(:disabled) {
-  background: var(--es-action-hover);
-}
-.button--save {
-  background: var(--es-bg-raised);
-  border-color: var(--es-border);
-  box-shadow: var(--es-shadow-sm);
-}
-.button--save:hover:not(:disabled) {
-  background: var(--es-bg-subtle);
-  border-color: var(--es-border-emphasized);
-}
-.button:disabled {
-  cursor: not-allowed;
-  opacity: 0.48;
 }
 
 .editor-rail {
@@ -387,7 +342,8 @@ nav {
 .author-panel textarea,
 .author-panel select,
 .start-screen input {
-  padding: 11px 12px;
+  padding: 8px 12px;
+  line-height: 20px;
   font-size: 14px;
   font-weight: 400;
 }
@@ -411,8 +367,8 @@ nav {
   flex-wrap: wrap;
   align-items: center;
   gap: 3px;
-  margin-top: 7px;
-  padding: 5px;
+  margin-top: 0;
+  padding: 4px;
   border: 1px solid var(--es-border);
   border-bottom: 0;
   border-radius: var(--es-radius-control) var(--es-radius-control) 0 0;
@@ -421,23 +377,6 @@ nav {
 .markdown-toolbar + textarea {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
-}
-.markdown-toolbar button {
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--es-fg-muted);
-  cursor: pointer;
-}
-.markdown-toolbar button:hover,
-.markdown-toolbar button:focus-visible {
-  background: var(--es-bg-raised);
-  color: var(--es-fg);
 }
 .markdown-toolbar span {
   margin-left: auto;
@@ -457,25 +396,6 @@ nav {
   gap: 8px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--es-border);
-}
-.chapter-actions button {
-  padding: 8px 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--es-border);
-  border-radius: var(--es-radius-control);
-  background: var(--es-bg-subtle);
-  color: var(--es-fg);
-  cursor: pointer;
-}
-.chapter-actions button:hover:not(:disabled) {
-  border-color: var(--es-border-emphasized);
-  background: var(--es-bg-emphasized);
-}
-.chapter-actions button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 .source-presentation {
   grid-column: 1 / -1;
@@ -621,17 +541,6 @@ nav {
   font-size: clamp(28px, 4vw, 40px);
   line-height: 1.05;
   letter-spacing: -0.03em;
-}
-.publish-panel > header button {
-  align-self: start;
-  padding: 8px;
-  border: 1px solid var(--es-border);
-  border-radius: var(--es-radius-control);
-  background: var(--es-bg-raised);
-  cursor: pointer;
-}
-.publish-panel > header button:hover {
-  background: var(--es-bg-emphasized);
 }
 .publish-readiness {
   margin-top: 20px;
@@ -941,15 +850,11 @@ nav {
   min-width: 0;
   min-height: 64px;
   margin: 0;
-  padding: 11px 14px;
   justify-content: flex-start;
   text-align: left;
-  overflow: hidden;
-  white-space: normal;
 }
 .publish-secondary-actions > button svg {
   flex: 0 0 auto;
-  color: var(--es-action);
 }
 .publish-secondary-actions > button span {
   min-width: 0;
@@ -1093,16 +998,6 @@ nav {
 .embed-result {
   margin-top: 16px;
 }
-.embed-result button {
-  margin-top: 8px;
-  padding: 9px 12px;
-  display: flex;
-  gap: 7px;
-  border: 1px solid var(--es-border);
-  border-radius: var(--es-radius-control);
-  background: var(--es-bg-raised);
-  cursor: pointer;
-}
 .publish-result {
   margin-top: 16px;
   padding: 12px;
@@ -1152,18 +1047,6 @@ nav {
 }
 .start-error {
   width: min(100%, 620px);
-}
-.start-error button {
-  padding: 8px 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  background: transparent;
-  color: var(--es-action);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
 }
 .example-stories {
   width: min(100%, 820px);
@@ -1254,11 +1137,6 @@ nav {
   grid-template-columns: 1fr auto;
   gap: 8px;
 }
-.start-screen form .button {
-  height: auto;
-  margin: 0;
-  white-space: nowrap;
-}
 .start-screen > small {
   max-width: 560px;
   color: var(--es-fg-muted);
@@ -1275,23 +1153,6 @@ nav {
     height: 44px;
     order: 3;
     flex: 1 0 100%;
-  }
-  .data-workspace__intro {
-    align-items: start;
-    flex-direction: column;
-  }
-  .data-workspace__count {
-    min-width: 0;
-  }
-  .data-list__header {
-    display: none;
-  }
-  .data-list__row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-  .data-list__row > span:nth-child(3),
-  .data-list__row > span:nth-child(4) {
-    display: none;
   }
   .data-map-viewer {
     height: auto;
@@ -1423,6 +1284,7 @@ nav {
   gap: 24px;
 }
 .workspace-tabs button {
+  min-height: 44px;
   position: relative;
   padding: 0 2px;
   border: 0;
@@ -1440,7 +1302,7 @@ nav {
   left: 0;
   height: 2px;
   transform: scaleX(0);
-  background: var(--es-action);
+  background: var(--es-fg);
   transition: transform 160ms ease;
 }
 .workspace-tabs button:hover,
@@ -1554,17 +1416,14 @@ nav {
 }
 .workspace-data-form__modes button.is-active {
   background: var(--es-selection-subtle);
-  color: var(--es-action);
+  color: var(--es-fg);
+  box-shadow: inset 0 -2px currentColor;
 }
 .workspace-data-form__connection {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: end;
   gap: 12px;
-}
-.workspace-data-form__connection > button {
-  min-height: var(--es-control-standard);
-  color: var(--es-action);
 }
 .workspace-data-form__submit {
   display: flex;
@@ -1684,20 +1543,6 @@ nav {
   color: var(--es-fg-muted);
   font-size: 10px;
 }
-.data-map-viewer__bar button {
-  min-height: 36px;
-  padding: 0 11px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  border: 1px solid var(--es-border);
-  border-radius: var(--es-radius-control);
-  background: var(--es-bg-raised);
-  color: var(--es-fg);
-  font-weight: 600;
-  cursor: pointer;
-}
 .data-map-viewer__body {
   min-height: 0;
   display: grid;
@@ -1814,7 +1659,7 @@ nav {
 }
 .workspace-create label {
   display: block;
-  margin-bottom: 9px;
+  margin-bottom: 0;
   font-size: 12px;
   font-weight: 600;
 }
@@ -1825,19 +1670,12 @@ nav {
   align-items: end;
 }
 .workspace-create input {
-  height: 46px;
+  min-height: 40px;
   min-width: 0;
   border: 1px solid var(--es-border);
   border-radius: var(--es-radius-control);
-  padding: 11px 12px;
+  padding: 8px 12px;
   background: var(--es-bg-subtle);
-}
-.workspace-create .button {
-  min-width: 154px;
-  height: 46px;
-  padding-inline: 18px;
-  margin: 0;
-  white-space: nowrap;
 }
 .workspace-projects,
 .workspace-examples {
@@ -1900,22 +1738,6 @@ nav {
   display: flex;
   gap: 4px;
   padding-right: 8px;
-}
-.project-list__actions button {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border: 1px solid transparent;
-  border-radius: var(--es-radius-control);
-  background: transparent;
-  color: var(--es-fg-muted);
-  cursor: pointer;
-}
-.project-list__actions button:hover {
-  border-color: var(--es-border);
-  background: var(--es-bg-raised);
-  color: var(--es-action);
 }
 .project-list__number {
   color: var(--es-action);
@@ -2118,9 +1940,6 @@ nav {
   border-bottom: 0;
   font-size: 11px;
 }
-.workflow-status-menu__popover .es-guidance button {
-  min-height: 32px;
-}
 .publish-menu__badge {
   min-width: 19px;
   height: 19px;
@@ -2139,9 +1958,6 @@ nav {
   position: relative;
   align-self: center;
   margin-right: 16px;
-}
-.publish-menu > .button {
-  margin: 0;
 }
 .chapter-field-warning {
   margin: -5px 0 2px;
@@ -2240,17 +2056,6 @@ nav {
   background: color-mix(in srgb, var(--es-bg-raised) 94%, transparent);
   backdrop-filter: blur(12px);
 }
-.story-preview-bar button {
-  padding: 7px 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid var(--es-border);
-  border-radius: var(--es-radius-control);
-  background: var(--es-bg-raised);
-  color: var(--es-fg);
-  cursor: pointer;
-}
 .story-preview-bar__back {
   transform: rotate(90deg);
 }
@@ -2284,21 +2089,6 @@ nav {
 }
 .project-label {
   padding: 14px 14px 16px;
-}
-.project-label > button {
-  margin: 0 0 15px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 0;
-  background: transparent;
-  color: var(--es-fg-muted);
-  font-size: 11px;
-  cursor: pointer;
-}
-.project-label > button:hover {
-  color: var(--es-action);
 }
 .project-label > span {
   margin-bottom: 4px;
@@ -2411,47 +2201,9 @@ nav {
   gap: 4px;
   border-top: 1px solid var(--es-border);
 }
-.chapter-item__actions button {
-  width: 27px;
-  height: 27px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  cursor: pointer;
-}
-.chapter-item__actions button:hover:not(:disabled) {
-  background: var(--es-bg-emphasized);
-  color: var(--es-action);
-}
-.chapter-item__actions button:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
 .chapter-add {
   position: relative;
   padding: 8px 12px;
-}
-.chapter-add__trigger {
-  width: 100%;
-  padding: 10px 11px;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 8px;
-  align-items: center;
-  text-align: left;
-  border: 1px dashed var(--es-border-emphasized);
-  border-radius: var(--es-radius-control);
-  background: transparent;
-  color: var(--es-action);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.chapter-add__trigger:hover {
-  background: var(--es-bg-raised);
-  border-style: solid;
 }
 .chapter-add__menu {
   position: absolute;
@@ -2481,7 +2233,7 @@ nav {
   background: transparent;
   cursor: pointer;
 }
-.chapter-add__menu > button:hover {
+.chapter-add__menu > button:hover:not(:disabled) {
   background: var(--es-bg-emphasized);
 }
 .chapter-add__specialist {
@@ -2499,7 +2251,7 @@ nav {
   border-radius: 6px;
   background: transparent;
 }
-.chapter-add__specialist > button:hover {
+.chapter-add__specialist > button:hover:not(:disabled) {
   background: var(--es-bg-emphasized);
 }
 .chapter-add__menu button span {
@@ -2686,13 +2438,6 @@ nav {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.chapter-data-assets button {
-  min-height: 30px;
-  border: 1px solid var(--es-border);
-  border-radius: var(--es-radius-control);
-  background: var(--es-bg-raised);
-  cursor: pointer;
-}
 .chapter-data-connect summary {
   padding: 8px 0;
   color: var(--es-action);
@@ -2736,8 +2481,7 @@ nav {
   font-size: 11px;
   line-height: 1.45;
 }
-.file-import,
-.data-connect button {
+.file-import {
   width: 100%;
   min-height: 42px;
   position: relative;
@@ -2752,8 +2496,7 @@ nav {
   font-weight: 600;
   cursor: pointer;
 }
-.file-import:hover,
-.data-connect button:hover {
+.file-import:hover {
   border-color: var(--es-border-emphasized);
   background: var(--es-bg-emphasized);
 }
@@ -2818,28 +2561,6 @@ nav {
   display: flex;
   gap: 5px;
 }
-.project-data-item__actions button {
-  min-height: 30px;
-  padding: 6px 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: 1px solid var(--es-border);
-  border-radius: var(--es-radius-control);
-  background: var(--es-bg-subtle);
-  color: var(--es-fg);
-  font-size: 9px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.project-data-item__actions button:hover:not(:disabled) {
-  border-color: var(--es-border-emphasized);
-  background: var(--es-bg-emphasized);
-}
-.project-data-item__actions button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
 .multidim-controls {
   flex: 1 0 100%;
   padding-top: 10px;
@@ -2878,20 +2599,20 @@ nav {
 }
 .data-connect label {
   display: grid;
-  gap: 6px;
-  font-size: 10px;
+  gap: 8px;
+  font-size: 12px;
   font-weight: 600;
 }
 .data-connect select,
 .data-connect input {
   width: 100%;
-  padding: 10px 11px;
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 20px;
   border: 1px solid var(--es-border);
   border-radius: var(--es-radius-control);
   background-color: var(--es-bg-raised);
-}
-.data-connect button {
-  color: var(--es-action);
 }
 .connection-report {
   padding: 10px;
@@ -3222,7 +2943,7 @@ nav {
 }
 .chapter-editor-markdown {
   display: grid;
-  gap: 7px;
+  gap: 8px;
 }
 .chapter-editor-markdown textarea {
   min-height: 150px;
@@ -3275,7 +2996,7 @@ nav {
   display: grid;
   gap: 8px;
 }
-.overlay-picker > button {
+.overlay-picker > button:not(.chakra-button) {
   min-height: 48px;
   padding: 10px 12px;
   display: flex;
@@ -3581,7 +3302,7 @@ nav {
 }
 .map-layer-style {
   min-width: 0;
-  margin: 12px 0;
+  margin: 0;
   padding: 12px;
   border: 1px solid var(--es-border);
   border-radius: var(--es-radius-control);
@@ -3605,10 +3326,6 @@ nav {
   padding-left: 24px;
   display: grid;
   gap: 12px;
-}
-.guided-stops [aria-current="step"] {
-  font-weight: 700;
-  outline: 2px solid var(--es-action);
 }
 .story-labs {
   padding: 16px 0;
@@ -3640,10 +3357,6 @@ nav {
   .editor-topbar .editor-brand {
     padding-inline: 6px;
   }
-  .editor-topbar > button:not(.editor-brand),
-  .editor-topbar .publish-menu > button {
-    padding-inline: 8px;
-  }
 }
 
 .data-panel .project-data-list,
@@ -3667,12 +3380,6 @@ nav {
 }
 .data-panel .project-data-item__actions {
   flex-wrap: wrap;
-}
-.map-layer-style button {
-  max-width: 100%;
-  height: auto;
-  min-height: 36px;
-  white-space: normal;
 }
 
 /* Chapter editing: one padded inspector, one compact layer list. */
@@ -3713,9 +3420,6 @@ nav {
   display: flex;
   gap: 4px;
 }
-.map-layer-style__actions button {
-  width: auto;
-}
 .map-layer-style__settings > summary {
   display: flex;
   gap: 6px;
@@ -3743,4 +3447,171 @@ nav {
 
 .chapter-item__readiness[data-tone="pending"] {
   color: var(--es-fg-muted);
+}
+
+/* Action placement only: appearance belongs to the shared recipe. */
+.chapter-add__trigger {
+  width: 100%;
+  justify-content: space-between;
+}
+.workspace-create__controls > button {
+  min-width: 154px;
+}
+.embed-result > button {
+  margin-top: 8px;
+}
+.project-data-item__actions,
+.chapter-item__actions {
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chapter-item__actions {
+  padding-left: 0;
+}
+.markdown-toolbar {
+  flex-wrap: wrap;
+}
+.workspace-data-form__modes button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.workspace-data-form__modes button:hover {
+  background: var(--es-bg-emphasized);
+}
+.workspace-data-form__modes button:focus-visible {
+  outline-offset: -3px;
+}
+.rail-mode.is-active {
+  background: var(--es-selection-subtle);
+  box-shadow: inset 3px 0 var(--es-fg);
+}
+.chapter-item.is-active {
+  background: var(--es-selection-subtle);
+  box-shadow: inset 3px 0 var(--es-fg);
+}
+.chapter-item .chapter-link:focus-visible {
+  outline-offset: -3px;
+}
+.editor-view-tabs button {
+  cursor: pointer;
+}
+.editor-view-tabs button:hover {
+  background: var(--es-bg-emphasized);
+}
+.editor-view-tabs button[aria-selected="true"] {
+  box-shadow: inset 0 -2px currentColor;
+}
+.chapter-add__menu button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.chapter-add__menu button:not(:disabled):hover {
+  background: var(--es-bg-emphasized);
+}
+.editor-brand:hover {
+  background: var(--es-bg-emphasized);
+}
+.workflow-status-menu__trigger:hover {
+  background: var(--es-bg-emphasized);
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-tabs button::after,
+  .project-list__arrow {
+    transition: none;
+    transform: none;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Labels carry meaning; decorative header icons give way before labels wrap. */
+  .editor-topbar .chakra-button > svg {
+    display: none;
+  }
+}
+
+.overlay-picker > button:not(.chakra-button):hover {
+  background: var(--es-bg-subtle);
+  border-color: var(--es-border-emphasized);
+}
+
+/* Form rhythm: containers own field spacing; labels only space their contents. */
+.story-settings {
+  gap: 16px;
+}
+.story-settings > label,
+.story-settings .field-row > label {
+  margin-bottom: 0;
+  gap: 8px;
+}
+.story-settings .field-row {
+  gap: 16px;
+}
+.chapter-editor-markdown__control {
+  min-width: 0;
+}
+.chapter-editor-markdown__control textarea {
+  display: block;
+}
+.chapter-editor-markdown > small {
+  color: var(--es-fg-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.chapter-inspector .es-inspector-section {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.chapter-inspector > .es-inspector-section:first-child,
+.chapter-inspector
+  > .chapter-type-editor:first-child
+  > .es-inspector-section:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.story-labs[open] > .chakra-button {
+  margin: 8px 8px 0 0;
+}
+.chakra-dialog__body > .data-panel {
+  padding: 0;
+}
+
+.publish-to-web > :not(h3) + p {
+  margin-top: 12px;
+}
+
+/* Keep responsive data rules after their desktop definitions. */
+@media (max-width: 820px) {
+  .data-workspace__intro {
+    align-items: start;
+    flex-direction: column;
+  }
+  .data-workspace__count {
+    min-width: 0;
+  }
+  .data-list__header {
+    display: none;
+  }
+  .data-list__row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .data-list__row > span:nth-child(3),
+  .data-list__row > span:nth-child(4) {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .workspace-data-form__connection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace-data-form__modes button {
+    padding: 8px;
+  }
+}
+
+.project-list__open:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }

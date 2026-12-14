@@ -26,11 +26,19 @@ export function OverlayListEditor({
               <small>{source?.kind ?? id}</small>
             </div>
             {source ? (
-              <ActionButton type="button" onClick={() => onEditSource(id)}>
+              <ActionButton
+                size="sm"
+                variant="ghost"
+                type="button"
+                onClick={() => onEditSource(id)}
+              >
                 Shared settings
               </ActionButton>
             ) : null}
             <ActionButton
+              size="sm"
+              tone="danger"
+              variant="ghost"
               type="button"
               onClick={() =>
                 onChange(overlaySourceIds.filter((sourceId) => sourceId !== id))
@@ -44,7 +52,12 @@ export function OverlayListEditor({
       {!overlaySourceIds.length ? (
         <p className="empty-copy">No overlays selected.</p>
       ) : null}
-      <ActionButton type="button" onClick={() => onAddData("overlay")}>
+      <ActionButton
+        size="sm"
+        variant="surface"
+        type="button"
+        onClick={() => onAddData("overlay")}
+      >
         Add overlay
       </ActionButton>
     </div>

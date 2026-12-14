@@ -1,6 +1,6 @@
+import { ActionButton, PanelShell } from "@earth-stories/ui";
 import { useMemo, useState } from "react";
 import type { ProjectSource } from "@earth-stories/story-schema";
-import { PanelShell } from "@earth-stories/ui";
 
 export function OverlayPickerPanel({
   open,
@@ -54,9 +54,14 @@ export function OverlayPickerPanel({
           </button>
         ))}
         {!visible.length ? <p>No matching overlays.</p> : null}
-        <button type="button" onClick={onAddData}>
+        <ActionButton
+          size="sm"
+          variant="surface"
+          type="button"
+          onClick={onAddData}
+        >
           Add data
-        </button>
+        </ActionButton>
       </div>
     </PanelShell>
   );

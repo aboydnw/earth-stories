@@ -12,8 +12,19 @@ import { makeArtworkProject } from "../../../packages/story-schema/src/test-fixt
 import { repairArtworkSelection } from "./artworkSelection";
 import { ArtworkInspector } from "./ArtworkInspector";
 afterEach(cleanup);
-function Harness() {
-  const [project, setProject] = useState(makeArtworkProject);
+function Harness({ sharedScene = false }: { sharedScene?: boolean }) {
+  const [project, setProject] = useState(() => {
+    const project = makeArtworkProject();
+    if (sharedScene) {
+      project.chapters.push({ ...project.chapters[0]!, id: "closing" });
+      project.visualSequences!.push({
+        ...project.visualSequences![0]!,
+        id: "shared-copy",
+        steps: [{ chapterId: "closing", start: 0, end: 1 }],
+      });
+    }
+    return project;
+  });
   const [selection, setSelection] = useState(() =>
     repairArtworkSelection(project, "opening", null)!,
   );
@@ -84,4 +95,17 @@ it("keeps hidden objects available and explains locked edits", () => {
   expect(
     (screen.getByLabelText("Horizontal position") as HTMLInputElement).disabled,
   ).toBe(false);
+});
+
+it("uses clear action labels when starting and stopping shared editing", () => {
+  render(<Harness sharedScene />);
+  const start = screen.getByRole("button", { name: "Edit shared scene" });
+  expect(start.hasAttribute("aria-pressed")).toBe(false);
+  fireEvent.click(start);
+  const stop = screen.getByRole("button", { name: "Stop shared editing" });
+  expect(stop.hasAttribute("aria-pressed")).toBe(false);
+  fireEvent.click(stop);
+  expect(
+    screen.getByRole("button", { name: "Edit shared scene" }),
+  ).toBeTruthy();
 });

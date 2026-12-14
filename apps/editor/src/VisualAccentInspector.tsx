@@ -59,7 +59,13 @@ export function VisualAccentInspector({
           }}
         />
       </FormField>
-      <ActionButton variant="surface" onClick={onRemove}>
+      <ActionButton
+        size="sm"
+        type="button"
+        tone="danger"
+        variant="ghost"
+        onClick={onRemove}
+      >
         Remove companion artwork
       </ActionButton>
     </InspectorSection>

@@ -23,10 +23,30 @@ const buttonRecipe = defineRecipe({
     fontWeight: "semibold",
     cursor: "pointer",
     ...transition,
-    _hover: { transform: "translateY(-1px)" },
-    _active: { transform: "scale(.985)" },
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: "transparent",
+    height: "auto",
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+    maxWidth: "100%",
+    flexShrink: 0,
+    py: "2",
+    lineHeight: "1.3",
+    _active: { filter: "brightness(.96)" },
+    "&[aria-pressed=true], &[aria-current]": {
+      bg: "selection",
+      color: "fg",
+      borderColor: "border.emphasized",
+      boxShadow: "inset 0 -2px currentColor",
+    },
+    "@media (prefers-reduced-motion: reduce)": {
+      transition: "none",
+      transform: "none",
+    },
     _focusVisible: {
-      outline: "2px solid",
+      outlineWidth: "2px",
+      outlineStyle: "solid",
       outlineColor: "focus.ring",
       outlineOffset: "2px",
     },
@@ -34,28 +54,53 @@ const buttonRecipe = defineRecipe({
   },
   variants: {
     size: {
-      sm: { h: "9", px: "3.5", textStyle: "sm" },
-      md: { h: "10", px: "4", textStyle: "sm" },
-      lg: { h: "11", px: "5", textStyle: "md" },
+      sm: { h: "auto", minH: "9", px: "3.5", py: "1.5", textStyle: "sm" },
+      md: { h: "auto", minH: "10", px: "4", textStyle: "sm" },
+      lg: { h: "auto", minH: "11", px: "5", textStyle: "md" },
     },
     variant: {
       solid: {
         bg: "action.primary",
         color: "action.onPrimary",
-        _hover: { bg: "action.primaryHover", transform: "translateY(-1px)" },
+        _hover: { bg: "action.primaryHover" },
+        _expanded: { bg: "action.primaryHover" },
+        "&[data-tone=danger]": {
+          bg: "status.danger.fg",
+          color: "action.onPrimary",
+          _hover: { bg: "status.danger.hover" },
+        },
       },
       surface: {
         bg: "bg.raised",
         color: "fg",
-        border: "1px solid",
         borderColor: "border",
         shadow: "xs",
+        "&[data-tone=danger]": {
+          color: "status.danger.fg",
+          borderColor: "status.danger.border",
+          _hover: {
+            bg: "status.danger.subtle",
+            color: "status.danger.hover",
+            borderColor: "status.danger.fg",
+          },
+          _expanded: {
+            bg: "status.danger.subtle",
+            color: "status.danger.hover",
+            borderColor: "status.danger.fg",
+          },
+        },
         _hover: { bg: "bg.subtle", borderColor: "border.emphasized" },
+        _expanded: { bg: "bg.subtle", borderColor: "border.emphasized" },
       },
       ghost: {
         bg: "transparent",
         color: "fg.muted",
         _hover: { bg: "bg.emphasized", color: "fg" },
+        _expanded: { bg: "bg.emphasized", color: "fg" },
+        "&[data-tone=danger]": {
+          color: "status.danger.fg",
+          _hover: { bg: "status.danger.subtle", color: "status.danger.hover" },
+        },
       },
     },
   },
@@ -113,20 +158,20 @@ const config = defineConfig({
     semanticTokens: {
       colors: {
         bg: {
-          value: "{colors.brand.bgSubtle}",
+          DEFAULT: { value: "{colors.brand.bgSubtle}" },
           subtle: { value: productTokens.colors.subtle },
           raised: { value: productTokens.colors.raised },
           emphasized: { value: productTokens.colors.emphasized },
           muted: { value: productTokens.colors.mutedSurface },
         },
         fg: {
-          value: "{colors.brand.brown}",
+          DEFAULT: { value: "{colors.brand.brown}" },
           muted: { value: "{colors.brand.textSecondary}" },
           placeholder: { value: productTokens.colors.textPlaceholder },
           disabled: { value: productTokens.colors.textDisabled },
         },
         border: {
-          value: "{colors.brand.border}",
+          DEFAULT: { value: "{colors.brand.border}" },
           emphasized: { value: productTokens.colors.borderEmphasized },
         },
         action: {

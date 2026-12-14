@@ -71,7 +71,8 @@ export function GenerationResult({
           Preview story ↗
         </a>
         <ActionButton
-          variant="surface"
+          type="button"
+          variant="solid"
           disabled={
             job.stage !== "ready" ||
             (needsAcknowledgement && !acknowledged) ||
@@ -96,6 +97,7 @@ export function GenerationResult({
                 : "Create this story"}
         </ActionButton>
         <ActionButton
+          type="button"
           variant="surface"
           disabled={accepting || discarding}
           onClick={onEditInstructions}
@@ -104,6 +106,8 @@ export function GenerationResult({
         </ActionButton>
         {onDiscard ? (
           <ActionButton
+            type="button"
+            tone="danger"
             variant="ghost"
             disabled={accepting || discarding}
             onClick={onDiscard}

@@ -1,3 +1,4 @@
+import { ActionButton } from "@earth-stories/ui";
 import type { Dispatch, SetStateAction } from "react";
 import type {
   StoryProject,
@@ -139,7 +140,9 @@ export function RawDataAssets({
                 </small>
               </div>
               <div className="project-data-item__actions">
-                <button
+                <ActionButton
+                  size="sm"
+                  variant="surface"
                   type="button"
                   disabled={
                     job?.status === "queued" ||
@@ -149,9 +152,11 @@ export function RawDataAssets({
                   onClick={() => onRun(asset, "inspect")}
                 >
                   Inspect
-                </button>
+                </ActionButton>
                 {!asset.preparedSourceId ? (
-                  <button
+                  <ActionButton
+                    size="sm"
+                    variant="surface"
                     type="button"
                     disabled={
                       job?.status === "queued" ||
@@ -161,22 +166,29 @@ export function RawDataAssets({
                     onClick={() => onRun(asset, "prepare")}
                   >
                     Prepare
-                  </button>
+                  </ActionButton>
                 ) : null}
                 {job?.status === "awaiting-approval" && (
-                  <button type="button" onClick={() => onReview(job.id)}>
+                  <ActionButton
+                    size="sm"
+                    variant="surface"
+                    type="button"
+                    onClick={() => onReview(job.id)}
+                  >
                     Review tool installation
-                  </button>
+                  </ActionButton>
                 )}
                 {job?.status === "failed" || job?.status === "cancelled" ? (
-                  <button
+                  <ActionButton
+                    size="sm"
+                    variant="surface"
                     type="button"
                     onClick={() => {
                       onRetry(asset, job);
                     }}
                   >
                     Retry tool installation
-                  </button>
+                  </ActionButton>
                 ) : null}
               </div>
               {isMultidim && multidimVariables.length ? (

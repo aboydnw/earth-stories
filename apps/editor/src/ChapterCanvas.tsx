@@ -1,3 +1,4 @@
+import { ActionButton } from "@earth-stories/ui";
 import { useEffect, useState } from "react";
 import type {
   Camera,
@@ -77,9 +78,14 @@ export function ChapterCanvas({
         {awaitingLayer ? (
           <div className="chapter-canvas__state" role="status">
             <p>Add a layer to start your map.</p>
-            <button type="button" onClick={onAddLayer}>
+            <ActionButton
+              size="sm"
+              variant="surface"
+              type="button"
+              onClick={onAddLayer}
+            >
               Add a layer
-            </button>
+            </ActionButton>
           </div>
         ) : focusedManifest && selectedChapter ? (
           <FocusedChapterViewer
@@ -126,15 +132,19 @@ export function ChapterCanvas({
                   ? "View updated"
                   : "View ready"}
           </span>
-          <button
+          <ActionButton
+            size="sm"
+            variant="ghost"
             type="button"
             aria-label="Undo view change"
             disabled={!cameraDraft.canUndo}
             onClick={cameraDraft.undo}
           >
             Undo
-          </button>
-          <button
+          </ActionButton>
+          <ActionButton
+            size="sm"
+            variant="surface"
             type="button"
             disabled={!fitAvailable}
             onClick={() =>
@@ -145,10 +155,15 @@ export function ChapterCanvas({
             }
           >
             {automaticFit ? "Use fitted view" : "Fit to data"}
-          </button>
-          <button type="button" onClick={cameraDraft.resetToSaved}>
+          </ActionButton>
+          <ActionButton
+            size="sm"
+            variant="ghost"
+            type="button"
+            onClick={cameraDraft.resetToSaved}
+          >
             Reset to saved view
-          </button>
+          </ActionButton>
         </div>
       ) : null}
     </section>

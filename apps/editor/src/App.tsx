@@ -704,6 +704,7 @@ export function App() {
       : null;
   const selectedSourceDetails =
     project?.sources.find(({ id }) => id === selectedSourceId) ?? null;
+  const dataDialogOpen = inspectorMode === "data" && !selectedSourceDetails;
   async function handleCreate(event: React.FormEvent) {
     event.preventDefault();
     try {
@@ -2012,7 +2013,8 @@ export function App() {
     return (
       <div className="story-preview-shell">
         <header className="story-preview-bar">
-          <button
+          <ActionButton
+            variant="surface"
             type="button"
             onClick={() =>
               navigate(
@@ -2023,7 +2025,7 @@ export function App() {
           >
             <ArrowDown className="story-preview-bar__back" size={17} /> Back to
             editor
-          </button>
+          </ActionButton>
           <div>
             <strong>Preview</strong>
             <span>Draft · not published</span>
@@ -2167,14 +2169,15 @@ export function App() {
       <header className="editor-topbar">
         <EditorBrand onClick={leaveProject} />
         <ActionButton
+          type="button"
           variant="surface"
-          className="button button--save"
           disabled={saveState !== "changed" && saveState !== "save-error"}
           onClick={() => void persist()}
         >
           <FloppyDisk size={17} /> Save
         </ActionButton>
         <ActionButton
+          type="button"
           variant="surface"
           disabled={!publication || saveState === "exporting"}
           onClick={() => void openReaderPreview()}
@@ -2182,6 +2185,9 @@ export function App() {
           <Eye size={17} /> Preview
         </ActionButton>
         <PublishMenu
+          subdued={
+            publishOpen || Boolean(pendingProvisioning) || dataDialogOpen
+          }
           open={publishMenuOpen}
           onOpenChange={setPublishMenuOpen}
           serverReadiness={publicationReadiness.state}
@@ -2269,7 +2275,7 @@ export function App() {
         canvas={editorCanvas}
         inspector={
           <div className="author-panel" id="top">
-            {error && !(inspectorMode === "data" && !selectedSourceDetails) ? (
+            {error && !dataDialogOpen ? (
               <p className="error-message" role="alert">
                 {error}
               </p>
@@ -2352,6 +2358,8 @@ export function App() {
                     stays editable in its chapter.
                   </p>
                   <ActionButton
+                    type="button"
+                    variant="surface"
                     disabled={saveState === "saving"}
                     onClick={() =>
                       void (async () => {
@@ -2375,6 +2383,8 @@ export function App() {
                     Enhance with AI
                   </ActionButton>
                   <ActionButton
+                    type="button"
+                    variant="surface"
                     onClick={() => {
                       const sceneId = crypto.randomUUID();
                       addChapter(
@@ -2579,8 +2589,7 @@ export function App() {
                 </details>
               </div>
             ) : null}
-            {inspectorMode === "chapter" ||
-            (inspectorMode === "data" && !selectedSourceDetails) ? (
+            {inspectorMode === "chapter" || dataDialogOpen ? (
               <>
                 {selectedChapter?.type === "scrolly" && (
                   <GuidedStopsEditor
@@ -2671,12 +2680,16 @@ export function App() {
                   <>
                     <div aria-label="Artwork history">
                       <ActionButton
+                        type="button"
+                        variant="ghost"
                         disabled={!artworkHistory.canUndo}
                         onClick={() => restoreArtwork(false)}
                       >
                         Undo artwork
                       </ActionButton>
                       <ActionButton
+                        type="button"
+                        variant="ghost"
                         disabled={!artworkHistory.canRedo}
                         onClick={() => restoreArtwork(true)}
                       >
@@ -2756,10 +2769,7 @@ export function App() {
         }
       />
       <PanelShell
-        open={
-          Boolean(pendingProvisioning) ||
-          (inspectorMode === "data" && !selectedSourceDetails)
-        }
+        open={Boolean(pendingProvisioning) || dataDialogOpen}
         closeOnInteractOutside={!pendingProvisioning}
         title={
           provisioningDisclosure
@@ -2806,12 +2816,13 @@ export function App() {
                     The chapter will be created as soon as a compatible file is
                     imported.
                   </span>
-                  <button
+                  <ActionButton
+                    variant="ghost"
                     type="button"
                     onClick={() => setPendingChapterType(null)}
                   >
                     Cancel
-                  </button>
+                  </ActionButton>
                 </div>
               ) : null}
               <section id="story-data-import">
@@ -2874,7 +2885,8 @@ export function App() {
                       placeholder="https://…"
                     />
                   </label>
-                  <button
+                  <ActionButton
+                    variant="surface"
                     type="button"
                     disabled={discoveringConnection || !connectedUrl.trim()}
                     onClick={() => void inspectConnection()}
@@ -2882,7 +2894,7 @@ export function App() {
                     {discoveringConnection
                       ? "Inspecting connection…"
                       : "Inspect connection"}
-                  </button>
+                  </ActionButton>
                   {connectionDiscovery ? (
                     <div
                       className={
@@ -2935,7 +2947,8 @@ export function App() {
                       ) : null}
                     </div>
                   ) : null}
-                  <button
+                  <ActionButton
+                    variant="surface"
                     type="submit"
                     disabled={
                       connectionDiscovery?.reachable === false ||
@@ -2950,7 +2963,7 @@ export function App() {
                       : dataTarget
                         ? "Connect to chapter"
                         : "Connect and add chapter"}
-                  </button>
+                  </ActionButton>
                 </form>
               </section>
               <DataLibraryPanel

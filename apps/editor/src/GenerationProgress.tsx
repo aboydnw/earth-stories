@@ -41,7 +41,13 @@ export function GenerationProgress({
       {working ? <p>Composing editable chapters and vector scenes.</p> : null}
       {error ? <p>{error}</p> : null}
       {working ? (
-        <ActionButton variant="surface" disabled={busy} onClick={onCancel}>
+        <ActionButton
+          size="sm"
+          type="button"
+          variant="ghost"
+          disabled={busy}
+          onClick={onCancel}
+        >
           Cancel generation
         </ActionButton>
       ) : null}

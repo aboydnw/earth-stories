@@ -1,3 +1,4 @@
+import { IconButton } from "@earth-stories/ui";
 import type { RefObject } from "react";
 import {
   LinkSimple,
@@ -81,10 +82,12 @@ export function MarkdownToolbar({
       aria-label="Markdown formatting"
     >
       {actions.map(([label, icon, prefix, suffix, placeholder]) => (
-        <button
+        <IconButton
+          size="sm"
+          variant="ghost"
           key={label}
           type="button"
-          aria-label={label}
+          label={label}
           title={label}
           onClick={() => {
             if (textareaRef.current)
@@ -99,11 +102,13 @@ export function MarkdownToolbar({
           }}
         >
           {icon}
-        </button>
+        </IconButton>
       ))}
-      <button
+      <IconButton
+        size="sm"
+        variant="ghost"
         type="button"
-        aria-label="Bulleted list"
+        label="Bulleted list"
         title="Bulleted list"
         onClick={() =>
           textareaRef.current &&
@@ -111,10 +116,12 @@ export function MarkdownToolbar({
         }
       >
         <ListBullets />
-      </button>
-      <button
+      </IconButton>
+      <IconButton
+        size="sm"
+        variant="ghost"
         type="button"
-        aria-label="Numbered list"
+        label="Numbered list"
         title="Numbered list"
         onClick={() =>
           textareaRef.current &&
@@ -122,7 +129,7 @@ export function MarkdownToolbar({
         }
       >
         <ListNumbers />
-      </button>
+      </IconButton>
       <span>Markdown supported</span>
     </div>
   );

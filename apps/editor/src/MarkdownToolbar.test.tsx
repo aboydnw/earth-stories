@@ -1,6 +1,18 @@
 // @vitest-environment jsdom
+import { EarthStoriesProvider } from "@earth-stories/ui";
+import type { ReactElement } from "react";
+
+function render(ui: ReactElement) {
+  return testingRender(ui, { wrapper: EarthStoriesProvider });
+}
+
 import { createRef } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render as testingRender,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownToolbar } from "./MarkdownToolbar";
 

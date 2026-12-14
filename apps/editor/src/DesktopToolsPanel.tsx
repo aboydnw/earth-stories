@@ -1,3 +1,4 @@
+import { ActionButton } from "@earth-stories/ui";
 import { useEffect, useState } from "react";
 import {
   CAPABILITY_INSTALL_ESTIMATES,
@@ -102,7 +103,10 @@ export function DesktopToolsPanel({ desktop }: { desktop: DesktopBridge }) {
                   </small>
                 </span>
                 {tool ? (
-                  <button
+                  <ActionButton
+                    size="sm"
+                    tone="danger"
+                    variant="ghost"
                     type="button"
                     disabled={preparing}
                     onClick={(event) => {
@@ -111,7 +115,7 @@ export function DesktopToolsPanel({ desktop }: { desktop: DesktopBridge }) {
                     }}
                   >
                     Remove {capability} tools
-                  </button>
+                  </ActionButton>
                 ) : null}
               </label>
             );
@@ -123,7 +127,9 @@ export function DesktopToolsPanel({ desktop }: { desktop: DesktopBridge }) {
         to prepare missing tools
       </p>
       {error ? <p role="alert">{error}</p> : null}
-      <button
+      <ActionButton
+        size="sm"
+        variant="surface"
         type="button"
         disabled={selected.length === 0 || preparing}
         onClick={() => void prepare()}
@@ -131,7 +137,7 @@ export function DesktopToolsPanel({ desktop }: { desktop: DesktopBridge }) {
         {preparing
           ? "Preparing pinned tools…"
           : "Prepare this computer for offline work"}
-      </button>
+      </ActionButton>
     </section>
   );
 }

@@ -255,6 +255,9 @@ export function SuppliedArtworkFields({
             Allow adapted artwork from this reference
           </label>
           <ActionButton
+            size="sm"
+            type="button"
+            tone="danger"
             variant="ghost"
             disabled={disabled}
             onClick={() =>

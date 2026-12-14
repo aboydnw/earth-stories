@@ -5,10 +5,15 @@ product behavior is needed, tokenized primitives for local composition, shared
 components for reusable semantics, and feature components for domain-specific
 state or layout. A wrapper that merely shortens syntax is not a contract.
 
+For button emphasis, interactive semantics, state behavior, and refinement rules,
+use the [button and action style guide](actions.md).
+
 ## Established
 
 - `ActionButton` and `IconButton`: product action, focus, disabled, and loading
-  behavior. Icon buttons require an accessible label.
+  behavior, explicit `solid`/`surface`/`ghost` emphasis, and independent danger
+  tone. Icon buttons require an accessible label. Both default to
+  `type="button"`; actions fall back to neutral surface and icons to ghost.
 - `FormField` with `TextInput`, `NumberInput`, `SelectInput`, `TextArea`,
   `CheckboxField`, and `FileInput`: label, help, validation, and control
   association.

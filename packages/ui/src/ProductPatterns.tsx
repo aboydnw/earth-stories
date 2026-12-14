@@ -1,12 +1,9 @@
-import type { PropsWithChildren, ReactNode } from "react";
 import {
-  Box,
-  Button,
-  Collapsible,
-  Flex,
-  Text,
-  type ButtonProps,
-} from "@chakra-ui/react";
+  ActionButton as Button,
+  type ActionButtonProps,
+} from "./ActionButton.js";
+import type { PropsWithChildren, ReactNode } from "react";
+import { Box, Collapsible, Flex, Text } from "@chakra-ui/react";
 import {
   CaretDown,
   Check,
@@ -85,11 +82,7 @@ export function GuidancePrompt({
       role={tone === "danger" ? "alert" : "status"}
     >
       <p>{children}</p>
-      <Button
-        size="sm"
-        variant={tone === "danger" ? "solid" : "surface"}
-        onClick={onAction}
-      >
+      <Button size="sm" variant="surface" onClick={onAction}>
         {actionLabel}
       </Button>
     </div>
@@ -281,7 +274,9 @@ export function StatusBadge({
       as="span"
       display="inline-flex"
       px="2"
-      py="0.5"
+      py="1"
+      width="fit-content"
+      maxW="100%"
       border="1px solid"
       borderColor={colors.border}
       borderRadius="control"
@@ -297,10 +292,25 @@ export function StatusBadge({
 export function IconButton({
   label,
   children,
+  variant = "ghost",
+  size = "md",
   ...props
-}: PropsWithChildren<{ label: string } & ButtonProps>) {
+}: PropsWithChildren<
+  { label: string; size?: "sm" | "md" | "lg" } & Omit<ActionButtonProps, "size">
+>) {
+  const dimension = { sm: "9", md: "10", lg: "11" }[size];
   return (
-    <Button {...props} aria-label={label} title={label} minW="10" px="0">
+    <Button
+      variant={variant}
+      size={size}
+      aria-label={label}
+      title={label}
+      minW={dimension}
+      w={dimension}
+      h={dimension}
+      px="0"
+      {...props}
+    >
       {children}
     </Button>
   );
@@ -313,7 +323,7 @@ export function InspectorSection({
 }: PropsWithChildren<{ title: string; description?: ReactNode }>) {
   return (
     <Box as="section" className="es-inspector-section">
-      <Box mb="3">
+      <Box>
         <Text textStyle="label">{title}</Text>
         {description ? (
           <Text color="fg.muted" fontSize="sm" mt="1">

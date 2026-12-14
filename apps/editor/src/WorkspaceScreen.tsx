@@ -138,7 +138,12 @@ export function WorkspaceScreen({
                     placeholder="Untitled story"
                   />
                 </FormField>
-                <ActionButton className="button button--primary" type="submit">
+                <ActionButton
+                  variant={
+                    deleteTarget || workspaceSettingsOpen ? "surface" : "solid"
+                  }
+                  type="submit"
+                >
                   <Plus size={17} /> Create story
                 </ActionButton>
               </div>
@@ -189,6 +194,7 @@ export function WorkspaceScreen({
                       <>
                         {onShowProjectFolder ? (
                           <IconButton
+                            type="button"
                             size="sm"
                             variant="ghost"
                             label={`Show project folder for ${item.title}`}
@@ -198,6 +204,7 @@ export function WorkspaceScreen({
                           </IconButton>
                         ) : null}
                         <IconButton
+                          type="button"
                           size="sm"
                           variant="ghost"
                           disabled={Boolean(item.invalidReason)}
@@ -207,6 +214,8 @@ export function WorkspaceScreen({
                           <PencilSimple size={16} />
                         </IconButton>
                         <IconButton
+                          type="button"
+                          tone="danger"
                           size="sm"
                           variant="ghost"
                           label={`Remove ${item.title}`}
@@ -255,9 +264,13 @@ export function WorkspaceScreen({
         <span>Built for portable geospatial storytelling</span>
         {applicationVersion ? <span>Version {applicationVersion}</span> : null}
         {onOpenWorkspaceSettings ? (
-          <button type="button" onClick={onOpenWorkspaceSettings}>
+          <ActionButton
+            variant="ghost"
+            type="button"
+            onClick={onOpenWorkspaceSettings}
+          >
             Workspace settings
-          </button>
+          </ActionButton>
         ) : null}
         <span>No account required</span>
       </footer>
@@ -273,27 +286,30 @@ export function WorkspaceScreen({
           <code>{workspacePath ?? "Loading workspace…"}</code>
           {toolsPanel}
           <div>
-            <button
+            <ActionButton
+              variant="surface"
               type="button"
               disabled={workspaceBusy}
               onClick={onShowWorkspaceFolder}
             >
               Show folder
-            </button>
-            <button
+            </ActionButton>
+            <ActionButton
+              variant="surface"
               type="button"
               disabled={workspaceBusy}
               onClick={onChooseWorkspace}
             >
               Choose workspace
-            </button>
-            <button
+            </ActionButton>
+            <ActionButton
+              variant="ghost"
               type="button"
               disabled={workspaceBusy}
               onClick={onCloseWorkspaceSettings}
             >
               Close
-            </button>
+            </ActionButton>
           </div>
         </div>
       ) : null}

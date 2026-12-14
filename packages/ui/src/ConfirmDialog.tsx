@@ -1,4 +1,5 @@
-import { Button, Dialog, Portal, Text } from "@chakra-ui/react";
+import { ActionButton as Button } from "./ActionButton.js";
+import { Dialog, Portal, Text } from "@chakra-ui/react";
 
 export function ConfirmDialog({
   open,
@@ -59,9 +60,8 @@ export function ConfirmDialog({
                 </Button>
               </Dialog.ActionTrigger>
               <Button
-                bg="status.danger.fg"
-                color="action.onPrimary"
-                _hover={{ bg: "status.danger.hover" }}
+                variant="solid"
+                tone="danger"
                 loading={loading}
                 onClick={onConfirm}
               >

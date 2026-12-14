@@ -430,10 +430,10 @@
   position: fixed;
   top: 16px;
   right: 16px;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--story-paper);
   color: var(--story-ink);
   font-size: 24px;
@@ -684,10 +684,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .story-map__time button {
-  padding: 4px 8px;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 6px 8px;
   border: 1px solid var(--story-border);
   border-radius: 4px;
   background: var(--story-paper);
@@ -700,14 +703,8 @@
   opacity: 0.4;
 }
 .story-map__time-play {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 50% !important;
-  background: var(--story-accent) !important;
-  color: #fff !important;
+  min-width: 36px;
+  font-weight: 700;
 }
 .story-map__time-transport,
 .story-map__time-speeds {
@@ -716,13 +713,14 @@
   gap: 3px;
 }
 .story-map__time-speeds button {
-  padding: 2px 5px;
-  font-size: 9px;
+  padding: 6px;
+  font-size: 12px;
 }
 .story-map__time-speeds button.is-active {
-  border-color: var(--story-accent);
-  background: color-mix(in srgb, var(--story-accent) 10%, white);
-  color: var(--story-accent);
+  border-color: var(--story-ink);
+  background: var(--story-canvas);
+  color: var(--story-ink);
+  box-shadow: inset 0 -2px currentColor;
   font-weight: 700;
 }
 .story-map__time-calendar {
@@ -764,8 +762,10 @@
   text-align: left;
 }
 .story-map__time-dates button.is-active {
-  background: var(--story-accent);
-  color: #fff;
+  background: var(--story-canvas);
+  color: var(--story-ink);
+  box-shadow: inset 3px 0 currentColor;
+  font-weight: 700;
 }
 .story-map__time > input[type="range"] {
   width: 100%;
@@ -1389,4 +1389,48 @@
   color: var(--story-ink);
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+/* Reader interaction rules use publication colors, never product recipes. */
+.story-publication :is(button, a, summary, input, select):focus-visible {
+  outline: 2px solid var(--story-ink);
+  outline-offset: 2px;
+}
+.story-publication :is(button, summary) {
+  font-family: inherit;
+}
+.story-publication button:disabled {
+  cursor: not-allowed;
+}
+.story-publication
+  :is(.story-map__time button, .composition-motion):hover:not(:disabled) {
+  background: var(--story-canvas);
+  border-color: var(--story-ink);
+}
+.story-publication
+  :is(.atlas-view-toggle, .atlas-scene-controls button)[aria-pressed="true"] {
+  background: var(--story-canvas);
+  box-shadow: inset 0 -2px currentColor;
+}
+.story-publication
+  :is(
+    .composition-motion,
+    .story-chart__data summary,
+    .story-provenance summary
+  ) {
+  min-height: 44px;
+}
+.story-publication :is(.story-provenance a, .story-chart__data summary) {
+  text-underline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .story-map__time button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-publication :is(button, a, summary) {
+    transition: none;
+  }
 }

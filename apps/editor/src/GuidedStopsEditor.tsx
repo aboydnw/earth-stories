@@ -1,5 +1,5 @@
+import { ActionButton, InspectorSection } from "@earth-stories/ui";
 import type { Camera, ProjectChapter } from "@earth-stories/story-schema";
-import { InspectorSection } from "@earth-stories/ui";
 import { captureStop, moveStop, tourStops } from "./guidedStops";
 export function GuidedStopsEditor({
   chapters,
@@ -24,31 +24,40 @@ export function GuidedStopsEditor({
       <ol className="guided-stops">
         {stops.map((stop, index) => (
           <li key={stop.id}>
-            <button
+            <ActionButton
+              size="sm"
+              variant="surface"
               type="button"
               aria-current={stop.id === selectedId ? "step" : undefined}
               onClick={() => onSelect(stop.id)}
             >
               {stop.title || `Stop ${index + 1}`}
-            </button>
+            </ActionButton>
             <div>
-              <button
+              <ActionButton
+                size="sm"
+                variant="ghost"
                 type="button"
                 aria-label={`Move stop ${index + 1} up`}
                 disabled={index === 0}
                 onClick={() => onChange(moveStop(chapters, stop.id, -1))}
               >
                 Up
-              </button>
-              <button
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                variant="ghost"
                 type="button"
                 aria-label={`Move stop ${index + 1} down`}
                 disabled={index === stops.length - 1}
                 onClick={() => onChange(moveStop(chapters, stop.id, 1))}
               >
                 Down
-              </button>
-              <button
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                tone="danger"
+                variant="ghost"
                 type="button"
                 disabled={stops.length === 1}
                 aria-label={`Remove stop ${index + 1}`}
@@ -59,12 +68,14 @@ export function GuidedStopsEditor({
                 }}
               >
                 Remove
-              </button>
+              </ActionButton>
             </div>
           </li>
         ))}
       </ol>
-      <button
+      <ActionButton
+        size="sm"
+        variant="surface"
         type="button"
         disabled={!camera}
         onClick={() => {
@@ -75,8 +86,10 @@ export function GuidedStopsEditor({
         }}
       >
         Capture new stop
-      </button>
-      <button
+      </ActionButton>
+      <ActionButton
+        size="sm"
+        variant="surface"
         type="button"
         disabled={!camera}
         onClick={() => {
@@ -91,7 +104,7 @@ export function GuidedStopsEditor({
         }}
       >
         Recapture selected stop
-      </button>
+      </ActionButton>
     </InspectorSection>
   );
 }

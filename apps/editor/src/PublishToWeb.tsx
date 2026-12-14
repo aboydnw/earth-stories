@@ -233,6 +233,8 @@ function PublishToWebSession({
 
       <div className="publish-to-web__actions">
         <ActionButton
+          size="sm"
+          type="button"
           variant="surface"
           disabled={disabled || running || !repository || !recordLoaded}
           onClick={() => void publish()}
@@ -245,7 +247,12 @@ function PublishToWebSession({
               : "Publish to the web"}
         </ActionButton>
         {publishedUrl ? (
-          <ActionButton variant="surface" onClick={() => void copyLink()}>
+          <ActionButton
+            size="sm"
+            type="button"
+            variant="ghost"
+            onClick={() => void copyLink()}
+          >
             <Copy size={18} /> {copied ? "Link copied" : "Copy link"}
           </ActionButton>
         ) : null}
@@ -279,6 +286,8 @@ function PublishToWebSession({
       {error ? <StatusNotice tone="danger">{error}</StatusNotice> : null}
       {!recordLoaded && error ? (
         <ActionButton
+          size="sm"
+          type="button"
           variant="surface"
           onClick={() => {
             setError(null);

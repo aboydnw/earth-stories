@@ -39,23 +39,25 @@ export function ChapterContentSection({
         {!titleOnly ? (
           <div className="chapter-editor-markdown">
             <label htmlFor={narrativeId}>Narrative</label>
-            <MarkdownToolbar
-              textareaRef={narrativeRef}
-              value={chapter.narrative}
-              onChange={(narrative) => onChange({ ...chapter, narrative })}
-            />
-            <TextArea
-              id={narrativeId}
-              ref={narrativeRef}
-              rows={7}
-              aria-describedby={
-                !chapter.narrative.trim() ? narrativeHintId : undefined
-              }
-              value={chapter.narrative}
-              onChange={(event) =>
-                onChange({ ...chapter, narrative: event.target.value })
-              }
-            />
+            <div className="chapter-editor-markdown__control">
+              <MarkdownToolbar
+                textareaRef={narrativeRef}
+                value={chapter.narrative}
+                onChange={(narrative) => onChange({ ...chapter, narrative })}
+              />
+              <TextArea
+                id={narrativeId}
+                ref={narrativeRef}
+                rows={7}
+                aria-describedby={
+                  !chapter.narrative.trim() ? narrativeHintId : undefined
+                }
+                value={chapter.narrative}
+                onChange={(event) =>
+                  onChange({ ...chapter, narrative: event.target.value })
+                }
+              />
+            </div>
             {!chapter.narrative.trim() ? (
               <small id={narrativeHintId}>
                 Add context so readers know what to notice.

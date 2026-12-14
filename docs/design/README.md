@@ -9,8 +9,13 @@ geospatial authoring tool; it does not recreate that system independently.
 
 - [Foundations](foundations.md) defines tokens, typography, density, motion,
   layering, responsive behavior, and accessibility.
+- [Control inventory](action-inventory.md) records individual action assignments
+  and native/reader exceptions from the button refinement.
 - [Components](components.md) catalogues supported shared contracts and explains
   when layout CSS should remain feature-owned.
+- [Buttons and clickable elements](actions.md) defines primary, secondary,
+  tertiary, destructive, navigation, selection, and disclosure rules, plus the
+  implementation checklist for coding agents.
 - [Patterns](patterns.md) defines recurring workspace, save, conversion, data,
   editor, publication, map, and reader states.
 - [Audit](audit.md) explains how to classify apparent inconsistencies.

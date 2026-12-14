@@ -37,11 +37,15 @@ data, and avoid important interface copy below 12px.
 
 ## Spacing and density
 
-Use the shared spacing scale. Product inspectors have three control densities:
+Use the shared spacing scale. Buttons use three densities, matching the shared recipe; see the
+[action guide](actions.md) for usage:
 
-- Compact: 32px for repeated secondary controls in dense inspectors.
+- Compact: 36px for repeated secondary controls in dense inspectors.
 - Standard: 40px for ordinary editor controls.
 - Comfortable: 44px for primary/touch-oriented workspace controls.
+
+The general `density.compactControl` token remains 32px for other compact
+controls; button heights come from the shared button recipe.
 
 Inspector fields use a 12px internal gap and major sections use a 20px gap.
 One- or two-pixel optical adjustments belong inside a component, not repeated

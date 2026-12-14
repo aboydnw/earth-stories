@@ -52,6 +52,25 @@ see the reconciliation notes in `docs/product.md` before repeating them.
 - Do not turn packaging success into a supported-release claim. Signing,
   licensing, platform validation, and release ownership remain separate gates.
 
+## Buttons and clickable UI
+
+Before adding or changing interactive product UI, read the
+[button and action style guide](docs/design/actions.md). In every UI change:
+
+- Choose semantics first: button for an action, link for navigation, and the
+  established control for selection or disclosure. Do not use clickable divs.
+- Set explicit shared variants: primary `solid`, secondary `surface`, tertiary
+  `ghost`. Use at most one primary action per active task area; none is valid.
+- Use shared `ActionButton`/`IconButton`; specify `type` and accessible names.
+  Keep destructive, selected, disabled, and loading meanings distinct.
+- Refine reusable appearance in shared tokens/recipes/components. Feature CSS
+  owns layout, not competing button colors, focus, borders, or typography.
+  Remove conflicting legacy selectors when migrating a touched control.
+- Cover relevant states, keyboard/focus behavior, narrow layouts and reduced
+  motion. Update Storybook and durable guidance when shared contracts change.
+- Preserve the reader/product boundary. The guide records adoption gaps; do not
+  claim existing screens are compliant merely because the guide exists.
+
 ## Develop and verify
 
 Use Node.js 22+ and Corepack with the repository-pinned Yarn version

@@ -50,9 +50,9 @@ export function SourceDetailsEditor({
           <p>Shared source</p>
           <h3>{source.label}</h3>
         </div>
-        <button type="button" onClick={onClose}>
+        <ActionButton size="sm" variant="ghost" type="button" onClick={onClose}>
           Back to data library
-        </button>
+        </ActionButton>
       </header>
       <StatusNotice tone="info">
         <strong>Affects every chapter using this source.</strong>
@@ -81,6 +81,7 @@ export function SourceDetailsEditor({
             every chapter that uses this source. Review and save when ready.
           </StatusNotice>
           <ActionButton
+            size="sm"
             type="button"
             variant="surface"
             onClick={() =>

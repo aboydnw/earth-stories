@@ -495,7 +495,7 @@ export function StoryCreationScreen({
       <header className="editor-topbar story-creation-topbar">
         <EditorBrand onClick={onWorkspace} />
         <nav aria-label="Story navigation">
-          <ActionButton variant="surface" onClick={onBack}>
+          <ActionButton type="button" variant="ghost" onClick={onBack}>
             {enhancing ? "Back to story" : "Back to stories"}
           </ActionButton>
         </nav>
@@ -727,6 +727,8 @@ export function StoryCreationScreen({
                       <option value="background">Background context</option>
                     </SelectInput>
                     <ActionButton
+                      type="button"
+                      tone="danger"
                       variant="ghost"
                       onClick={() =>
                         setBrief({
@@ -802,6 +804,7 @@ export function StoryCreationScreen({
                 </ActionButton>
               ) : null}
               <ActionButton
+                variant="solid"
                 type="submit"
                 disabled={
                   !configured ||
@@ -851,6 +854,8 @@ export function StoryCreationScreen({
             >
               {job.stage === "failed" || job.stage === "cancelled" ? (
                 <ActionButton
+                  type="button"
+                  variant="surface"
                   disabled={busy}
                   onClick={() => void editInstructions()}
                 >
@@ -859,6 +864,8 @@ export function StoryCreationScreen({
               ) : null}
               {job.stage === "failed" || job.stage === "cancelled" ? (
                 <ActionButton
+                  type="button"
+                  variant="solid"
                   disabled={busy}
                   onClick={() =>
                     void action(async () => {
@@ -876,6 +883,7 @@ export function StoryCreationScreen({
             ) : null}
             {reviewError ? (
               <ActionButton
+                type="button"
                 variant="surface"
                 disabled={selectionPending}
                 onClick={() => setPollVersion((n) => n + 1)}
@@ -912,6 +920,8 @@ export function StoryCreationScreen({
             ) : null}
             {job.stage === "accepted" && job.acceptance ? (
               <ActionButton
+                type="button"
+                variant="solid"
                 onClick={() => void onCreated(job.acceptance!.projectId)}
               >
                 Open created story
@@ -919,6 +929,8 @@ export function StoryCreationScreen({
             ) : null}
             {terminal.has(job.stage) && !job.candidate ? (
               <ActionButton
+                type="button"
+                tone="danger"
                 variant="ghost"
                 disabled={busy || accepting}
                 onClick={() => void discard()}

@@ -106,7 +106,12 @@ export function ArtworkRecovery({
       {loadError ? (
         <p role="status">
           Previous artwork could not be checked.{" "}
-          <ActionButton variant="ghost" onClick={() => setReload((n) => n + 1)}>
+          <ActionButton
+            size="sm"
+            type="button"
+            variant="ghost"
+            onClick={() => setReload((n) => n + 1)}
+          >
             Retry artwork history
           </ActionButton>
         </p>
@@ -123,7 +128,13 @@ export function ArtworkRecovery({
               .join(", ")}
             .
           </p>
-          <ActionButton disabled={busy} onClick={() => void restore()}>
+          <ActionButton
+            size="sm"
+            type="button"
+            variant="surface"
+            disabled={busy}
+            onClick={() => void restore()}
+          >
             {busy ? "Checking previous artwork…" : "Restore previous artwork"}
           </ActionButton>
         </div>
@@ -133,6 +144,9 @@ export function ArtworkRecovery({
         <StatusNotice>
           {result.reason}
           <ActionButton
+            size="sm"
+            type="button"
+            variant="surface"
             onClick={() => {
               if (project.artworkScenes.some((s) => s.id === result.scene.id)) {
                 setError("The previous scene was already added.");

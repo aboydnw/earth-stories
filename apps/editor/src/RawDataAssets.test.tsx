@@ -1,6 +1,18 @@
 // @vitest-environment jsdom
+import { EarthStoriesProvider } from "@earth-stories/ui";
+import type { ReactElement } from "react";
+
+function render(ui: ReactElement) {
+  return testingRender(ui, { wrapper: EarthStoriesProvider });
+}
+
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render as testingRender,
+  screen,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import type { StoryProject } from "@earth-stories/story-schema";
