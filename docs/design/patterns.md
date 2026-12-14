@@ -437,3 +437,23 @@ The workspace data map fills the available viewport below navigation, with a
 280px controls sidebar and direct trackpad/wheel zoom. On narrow screens the map
 stays above a separately scrollable controls area; controls do not push the map
 below a long page.
+
+### Layer order and source credits
+
+Layer cards and chapter cards use the same neutral item-card contract. Chapter
+selection is communicated by expanded actions and `aria-current`, without a
+colored fill or accent stripe. Keep the chapter number vertically centered
+beside the title/type pair, including wrapped titles.
+
+Map layers can move across the whole list. The bottom layer occupies the
+existing primary-source slot, with remaining layers stored bottom-to-top as
+overlays; preserve local visibility, styles, legend choices, and camera on
+reorder. Primary-source fit and playback controls follow the new bottom layer.
+The shared renderer uses one interleaved deck overlay so raster and native
+vector layers follow that same draw order, including asynchronous arrivals.
+
+Do not show freshness disclosures below individual visuals. Detailed source
+metadata stays in Story data and in the publication manifest. Authored
+attribution and license links remain available once in Sources and credits at
+the end of the reader; map attribution remains on the map. Do not invent
+missing metadata or add empty placeholder credit panels.

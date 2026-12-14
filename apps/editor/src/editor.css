@@ -2153,14 +2153,6 @@ nav {
 }
 .chapter-item {
   margin-top: 5px;
-  overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: var(--es-radius-control);
-}
-.chapter-item.is-active {
-  border-color: var(--es-border);
-  background: var(--es-bg-raised);
-  box-shadow: var(--es-shadow-sm);
 }
 .chapter-item .chapter-link {
   border: 0;
@@ -2193,13 +2185,6 @@ nav {
 }
 .chapter-item__readiness[data-tone="error"] {
   color: var(--es-danger);
-}
-.chapter-item__actions {
-  margin: 0 10px;
-  padding: 7px 0 9px 38px;
-  display: flex;
-  gap: 4px;
-  border-top: 1px solid var(--es-border);
 }
 .chapter-add {
   position: relative;
@@ -2776,7 +2761,7 @@ nav {
   .chapter-item {
     min-width: 190px;
   }
-  .chapter-item__actions {
+  .es-item-card__actions {
     opacity: 1;
   }
   .chapter-add {
@@ -3300,20 +3285,6 @@ nav {
 .chapter-editor-shell--expanded .chapter-canvas__viewport {
   min-height: 65vh;
 }
-.map-layer-style {
-  min-width: 0;
-  margin: 0;
-  padding: 12px;
-  border: 1px solid var(--es-border);
-  border-radius: var(--es-radius-control);
-  background: var(--es-bg-raised);
-  box-shadow: var(--es-shadow-sm);
-  display: grid;
-  gap: 12px;
-}
-.map-layer-style > strong {
-  font-weight: 600;
-}
 .map-layer-style__actions,
 .guided-stops li > div {
   display: flex;
@@ -3403,24 +3374,9 @@ nav {
   margin: 12px 0 0;
   width: 100%;
 }
-.map-layer-style {
-  position: relative;
-  min-width: 0;
-  padding: 12px;
-}
-.map-layer-style__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.map-layer-style__row > * {
-  min-width: 0;
-}
 .map-layer-style__actions {
   display: flex;
-  gap: 4px;
+  gap: 8px;
 }
 .data-panel {
   min-width: 0;
@@ -3450,14 +3406,10 @@ nav {
 .embed-result > button {
   margin-top: 8px;
 }
-.project-data-item__actions,
-.chapter-item__actions {
+.project-data-item__actions {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-.chapter-item__actions {
-  padding-left: 0;
 }
 .markdown-toolbar {
   flex-wrap: wrap;
@@ -3474,10 +3426,6 @@ nav {
   outline-offset: -3px;
 }
 .rail-mode.is-active {
-  background: var(--es-selection-subtle);
-  box-shadow: inset 3px 0 var(--es-fg);
-}
-.chapter-item.is-active {
   background: var(--es-selection-subtle);
   box-shadow: inset 3px 0 var(--es-fg);
 }
@@ -3645,4 +3593,29 @@ nav {
   flex: 1;
   height: auto;
   min-height: 0;
+}
+
+.chapter-link {
+  padding: 12px;
+  align-items: center;
+  line-height: 1.5;
+}
+.chapter-link > span {
+  align-self: center;
+  color: var(--es-fg-muted);
+}
+.chapter-link strong,
+.chapter-link small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.map-layer-style__title {
+  display: block;
+  padding: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.map-layer-style .es-item-card__actions {
+  justify-content: space-between;
 }

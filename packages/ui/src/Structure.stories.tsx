@@ -2,6 +2,9 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Stack, Text } from "@chakra-ui/react";
 import {
+  ItemCard,
+  ItemActions,
+  ReorderActions,
   BrandSpinner,
   CollapsibleSection,
   ConfirmDialog,
@@ -96,6 +99,52 @@ export const LongPanelTitle: Story = {
           </Text>
         </PanelShell>
       </>
+    );
+  },
+};
+
+export const OrderedCards: Story = {
+  render: function Render() {
+    const [items, setItems] = useState([
+      "Opening",
+      "A longer chapter or layer title that wraps naturally",
+      "Map",
+    ]);
+    const [selected, setSelected] = useState("Opening");
+    return (
+      <div style={{ width: 280, maxWidth: "100%" }}>
+        {items.map((title, index) => (
+          <ItemCard key={title} selected={selected === title}>
+            <button
+              type="button"
+              onClick={() => setSelected(title)}
+              style={{ padding: 12, width: "100%", textAlign: "left" }}
+              aria-current={selected === title ? "true" : undefined}
+            >
+              {title}
+            </button>
+            {selected === title && (
+              <ItemActions label={`Actions for ${title}`}>
+                <ReorderActions
+                  label={title}
+                  index={index}
+                  count={items.length}
+                  onMove={(direction) =>
+                    setItems((current) => {
+                      const next = [...current];
+                      [next[index], next[index + direction]] = [
+                        next[index + direction]!,
+                        next[index]!,
+                      ];
+                      return next;
+                    })
+                  }
+                />
+              </ItemActions>
+            )}
+          </ItemCard>
+        ))}
+      </div>
     );
   },
 };

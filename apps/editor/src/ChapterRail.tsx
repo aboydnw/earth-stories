@@ -1,8 +1,11 @@
-import { IconButton } from "@earth-stories/ui";
+import {
+  IconButton,
+  ItemCard,
+  ItemActions,
+  ReorderActions,
+} from "@earth-stories/ui";
 import type { ReactNode, Ref } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
   CircleDashed,
   Copy,
   Database,
@@ -91,8 +94,9 @@ export function ChapterRail({
             ? `chapter-readiness-${encodeURIComponent(chapter.id)}`
             : undefined;
           return (
-            <div
-              className={active ? "chapter-item is-active" : "chapter-item"}
+            <ItemCard
+              selected={active}
+              className="chapter-item"
               key={chapter.id}
             >
               <button
@@ -127,31 +131,15 @@ export function ChapterRail({
                 </span>
               ) : null}
               {active ? (
-                <div
-                  className="chapter-item__actions"
-                  role="group"
-                  aria-label={`Actions for ${chapter.title || "Untitled chapter"}`}
+                <ItemActions
+                  label={`Actions for ${chapter.title || "Untitled chapter"}`}
                 >
-                  <IconButton
-                    size="sm"
-                    variant="ghost"
-                    type="button"
-                    onClick={() => onMove(chapter.id, -1)}
-                    disabled={index === 0}
-                    label="Move chapter up"
-                  >
-                    <ArrowUp size={14} />
-                  </IconButton>
-                  <IconButton
-                    size="sm"
-                    variant="ghost"
-                    type="button"
-                    onClick={() => onMove(chapter.id, 1)}
-                    disabled={index === chapters.length - 1}
-                    label="Move chapter down"
-                  >
-                    <ArrowDown size={14} />
-                  </IconButton>
+                  <ReorderActions
+                    label="chapter"
+                    index={index}
+                    count={chapters.length}
+                    onMove={(direction) => onMove(chapter.id, direction)}
+                  />
                   <IconButton
                     size="sm"
                     variant="ghost"
@@ -159,7 +147,7 @@ export function ChapterRail({
                     onClick={onDuplicate}
                     label="Duplicate chapter"
                   >
-                    <Copy size={14} />
+                    <Copy size={16} />
                   </IconButton>
                   <IconButton
                     size="sm"
@@ -170,11 +158,11 @@ export function ChapterRail({
                     disabled={chapters.length === 1}
                     label="Delete chapter"
                   >
-                    <Trash size={14} />
+                    <Trash size={16} />
                   </IconButton>
-                </div>
+                </ItemActions>
               ) : null}
-            </div>
+            </ItemCard>
           );
         })}
       </nav>

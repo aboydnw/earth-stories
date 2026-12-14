@@ -14,6 +14,7 @@ if (
 export default defineConfig({
   plugins: [react()],
   worker: { format: "es" },
+  optimizeDeps: { exclude: ["@developmentseed/geotiff"] },
   server: {
     port: 5173,
     proxy: {
