@@ -702,16 +702,18 @@ function DataMapViewer({
           <p>Map controls</p>
           <h2>{item.source.label}</h2>
           {onSave && (
-            <ActionButton
-              variant="surface"
-              type="button"
-              onClick={() => {
-                setDraft(item.source);
-                setSaveError(null);
-              }}
-            >
-              Edit details
-            </ActionButton>
+            <div className="data-map-viewer__actions">
+              <ActionButton
+                variant="surface"
+                type="button"
+                onClick={() => {
+                  setDraft(item.source);
+                  setSaveError(null);
+                }}
+              >
+                Edit details
+              </ActionButton>
+            </div>
           )}
           <PanelShell
             open={draft !== null}
