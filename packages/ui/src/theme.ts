@@ -4,6 +4,7 @@ import {
   defineConfig,
   defineRecipe,
 } from "@chakra-ui/react";
+import { dialogAnatomy } from "@chakra-ui/react/anatomy";
 import { productCssVariables, productTokens } from "./tokens.js";
 
 const transition = {
@@ -246,6 +247,12 @@ const config = defineConfig({
       },
     },
     recipes: { button: buttonRecipe },
+    slotRecipes: {
+      dialog: {
+        slots: dialogAnatomy.keys(),
+        base: { content: { bg: "bg.raised" } },
+      },
+    },
   },
 });
 

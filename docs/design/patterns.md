@@ -406,7 +406,34 @@ Terrain checkbox so authors can switch it off.
 The authored stroke preservation test uses an explicit fixture color, recorded in
 `scripts/ui-color-exceptions.json`; it is test data, not a product palette token.
 
-`PanelShell` uses the generated `--es-bg-raised` product token for its portalled
-surface: the Chakra `bg.raised` alias resolved transparent in browser verification.
-This preserves the executable token source, rather than adding a new palette.
-The browser proof checks that the dialog is opaque.
+The shared dialog recipe uses the `bg.raised` semantic token for portalled
+surfaces. `PanelShell` and `ConfirmDialog` inherit that surface instead of
+overriding it individually. Nested semantic tokens must stay registered alongside
+their defaults; browser checks verify both dialog surfaces remain opaque.
+
+## Media chapters, map layers, and legends
+
+Image and chart chapters are created immediately, even when no compatible data
+exists. Their editor canvas explains the next step. Images are uploaded or
+selected from existing story images in the right inspector; an invalid upload
+keeps the chapter intact. Charts select their source kind in the inspector and
+open a chooser restricted to that kind. Incomplete chapters remain drafts and
+publication validation continues to require their sources.
+
+Map layers use compact neutral cards with visibility, reorder, settings, and
+remove actions. The primary layer stays below overlays; removing it promotes the
+first overlay, or returns an ordinary map to its empty state. Layer settings open
+in a dialog. Save changes commits the local override; Cancel, Escape, and closing
+the dialog discard it. Reset to shared defaults is also staged until Save.
+
+Every map legend has the fixed heading **Legend**. Simple swatches use dataset
+labels; categorical legends retain their category labels and dataset grouping.
+There is no legend-heading editor. Legacy `legendTitle` fields remain readable
+for project/publication compatibility but do not control the displayed heading.
+The shared viewer applies this rule in data preview, editor preview, and static
+publications, with navigation controls kept clear of the legend.
+
+The workspace data map fills the available viewport below navigation, with a
+280px controls sidebar and direct trackpad/wheel zoom. On narrow screens the map
+stays above a separately scrollable controls area; controls do not push the map
+below a long page.

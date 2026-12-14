@@ -47,3 +47,31 @@ it("does not attach an incompatible upload or redirect a deleted target", () => 
     }),
   ).toEqual([chapter]);
 });
+
+it("keeps chart selections compatible with their series kind", () => {
+  const chart = {
+    id: "chart",
+    type: "chart",
+    title: "Chart",
+    narrative: "",
+    sourceId: "missing-chart",
+    series: { kind: "table" },
+    chartType: "bar",
+    xColumn: "label",
+    yColumn: "value",
+  } as ProjectChapter;
+  const cog = { id: "raster", kind: "cog" } as ProjectSource;
+  expect(
+    assignChapterSource([chart], cog, { chapterId: "chart", mode: "primary" }),
+  ).toEqual([chart]);
+  const histogram = {
+    ...chart,
+    series: { kind: "histogram", bins: 20 },
+  } as ProjectChapter;
+  expect(
+    assignChapterSource([histogram], cog, {
+      chapterId: "chart",
+      mode: "primary",
+    })[0],
+  ).toMatchObject({ sourceId: "raster", series: { kind: "histogram" } });
+});

@@ -164,3 +164,43 @@ it("treats only the generated empty-map reference as neutral, preserving publish
     ).map?.tone,
   ).toBe("error");
 });
+
+it.each([
+  ["image", "Add an image before publishing"],
+  ["chart", "Choose chart data before publishing"],
+])("keeps a new %s pending but preserves real errors", (type, label) => {
+  const chapter = {
+    ...project.chapters.find((chapter) => chapter.type === type)!,
+    sourceId: `missing-${type}`,
+  } as ProjectChapter;
+  const draft = { ...project, chapters: [chapter] };
+  const missing = finding({
+    id: `chapter-source-${type}`,
+    chapterId: type,
+    resourceId: `missing-${type}`,
+    area: "data",
+    severity: "error",
+  });
+  expect(deriveChapterReadiness(draft, [missing])[type]).toMatchObject({
+    tone: "pending",
+    label,
+  });
+  const blocker = finding({
+    id: `chapter-title-${type}`,
+    chapterId: type,
+    severity: "error",
+  });
+  expect(deriveChapterReadiness(draft, [missing, blocker])[type]?.tone).toBe(
+    "error",
+  );
+  expect(
+    deriveChapterReadiness(
+      {
+        ...draft,
+        chapters: [{ ...chapter, sourceId: "deleted" } as ProjectChapter],
+      },
+      [{ ...missing, resourceId: "deleted" }],
+    )[type]?.tone,
+  ).toBe("error");
+  expect(missing.severity).toBe("error");
+});

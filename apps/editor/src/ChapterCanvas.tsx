@@ -26,9 +26,11 @@ export function ChapterCanvas({
   snapshotMode = false,
   registerCameraFlush,
   awaitingLayer = false,
+  awaitingMedia = false,
   onAddLayer,
 }: {
   awaitingLayer?: boolean;
+  awaitingMedia?: boolean;
   onAddLayer?: () => void;
   selectedChapter: ProjectChapter | null;
   focusedManifest: PublicationManifest | null;
@@ -75,7 +77,15 @@ export function ChapterCanvas({
   return (
     <section className="chapter-canvas" aria-label="Chapter canvas">
       <div className="chapter-canvas__viewport">
-        {awaitingLayer ? (
+        {awaitingMedia ? (
+          <div className="chapter-canvas__state" role="status">
+            <p>
+              {selectedChapter?.type === "image"
+                ? "Upload an image in the right sidebar to start this chapter."
+                : "Choose chart data in the right sidebar to start this chapter."}
+            </p>
+          </div>
+        ) : awaitingLayer ? (
           <div className="chapter-canvas__state" role="status">
             <p>Add a layer to start your map.</p>
             <ActionButton

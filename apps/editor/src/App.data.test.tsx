@@ -244,7 +244,7 @@ it("keeps raw project files visible when shared data has the same relative path"
   expect(screen.getByRole("button", { name: "Inspect" })).toBeTruthy();
 });
 
-it("explains an incompatible upload without changing the target chapter", async () => {
+it("rejects an incompatible inline image upload without changing the chapter", async () => {
   project.chapters = [
     {
       id: "image",
@@ -257,18 +257,53 @@ it("explains an incompatible upload without changing the target chapter", async 
     },
   ];
   await openEditor();
-  fireEvent.click(screen.getByRole("button", { name: /Choose data/ }));
-  fireEvent.change(await screen.findByLabelText(/Choose a file/), {
+  fireEvent.change(screen.getByLabelText("Upload image"), {
     target: {
       files: [new File(["{}"], "roads.geojson", { type: "application/json" })],
     },
   });
-  await screen.findByText("Choose a source compatible with this chapter.");
-  fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  const saved = await save();
-  expect(saved.chapters[0]).toMatchObject({ sourceId: "missing-image" });
+  await screen.findByText("Choose a PNG, JPEG, WebP, or GIF image.");
+  expect(api.importAsset).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("creates an empty image chapter then uploads in the sidebar without adding a second chapter", async () => {
+  await openEditor();
+  fireEvent.click(screen.getByRole("button", { name: /Add chapter/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Image/ }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  let saved = await save();
+  expect(saved.chapters).toHaveLength(2);
+  expect(saved.chapters[1]).toMatchObject({ type: "image" });
+  fireEvent.change(screen.getByLabelText("Upload image"), {
+    target: {
+      files: [new File(["image"], "photo.png", { type: "image/png" })],
+    },
+  });
+  await screen.findByLabelText("Replace image");
+  saved = await save();
+  expect(saved.chapters).toHaveLength(2);
   expect(saved.sources).toHaveLength(1);
+  expect(saved.chapters[1]).toMatchObject({ sourceId: saved.sources[0]!.id });
+});
+
+it("creates an empty chart and offers only table data for its initial source", async () => {
+  await openEditor();
+  fireEvent.click(screen.getByRole("button", { name: /Add chapter/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /More chapter types/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Chart/ }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Choose data" }));
+  expect(
+    await screen.findByRole("dialog", { name: "Choose chart data" }),
+  ).toBeTruthy();
+  expect(screen.queryByText("Connect a public source")).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: /States and provinces/ }),
+  ).toBeNull();
+  expect(screen.getByLabelText(/Choose a file/).getAttribute("accept")).toBe(
+    ".csv",
+  );
 });
 
 it("refreshes saved preview routing even when the draft changes during save", async () => {
@@ -304,3 +339,30 @@ it("refreshes saved preview routing even when the draft changes during save", as
     (screen.getByLabelText("Chapter title") as HTMLInputElement).value,
   ).toBe("Edited while saving");
 });
+
+it.each([
+  ["histogram", ".tif,.tiff", "wrong.nc"],
+  ["timeseries", ".nc,.netcdf,.h5,.hdf5", "wrong.tif"],
+])(
+  "restricts %s chart uploads before importing",
+  async (kind, accept, filename) => {
+    await openEditor();
+    fireEvent.click(screen.getByRole("button", { name: /Add chapter/ }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: /More chapter types/ }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Chart/ }));
+    fireEvent.change(screen.getByLabelText("Chart source"), {
+      target: { value: kind },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Choose data" }));
+    await screen.findByRole("dialog", { name: "Choose chart data" });
+    const input = screen.getByLabelText(/Choose a file/);
+    expect(input.getAttribute("accept")).toBe(accept);
+    fireEvent.change(input, {
+      target: { files: [new File(["data"], filename)] },
+    });
+    await screen.findByText(/Choose a compatible chart file/);
+    expect(api.importAsset).not.toHaveBeenCalled();
+  },
+);

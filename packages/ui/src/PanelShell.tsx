@@ -29,21 +29,17 @@ export function PanelShell({
       <Portal>
         <Dialog.Backdrop bg="overlay" />
         <Dialog.Positioner>
-          {/* Use the generated product CSS token: bg.raised resolved transparent
-              in the portalled dialog. Both derive from tokens.ts; keep the
-              browser opacity assertion when changing this surface. */}
           <Dialog.Content
-            bg="var(--es-bg-raised)"
             borderRadius="panel"
             shadow="lg"
             maxW="720px"
             maxH="calc(100dvh - 32px)"
             width="calc(100% - 32px)"
           >
-            <Dialog.Header>
+            <Dialog.Header paddingEnd="14">
               <div>
                 {eyebrow ? <small>{eyebrow}</small> : null}
-                <Dialog.Title>{title}</Dialog.Title>
+                <Dialog.Title overflowWrap="anywhere">{title}</Dialog.Title>
               </div>
               <Dialog.CloseTrigger asChild>
                 <Button variant="ghost" aria-label="Close panel">

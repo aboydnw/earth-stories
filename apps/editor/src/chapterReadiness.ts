@@ -1,4 +1,4 @@
-import { awaitsFirstMapLayer } from "./chapterDataTarget";
+import { awaitsFirstSource } from "./chapterDataTarget";
 import {
   referencedSourceIds,
   type ReadinessFinding,
@@ -29,7 +29,7 @@ export function deriveChapterReadiness(
               )),
         ),
       );
-      if (awaitsFirstMapLayer(chapter, project.sources)) {
+      if (awaitsFirstSource(chapter, project.sources)) {
         const placeholderId = "sourceId" in chapter ? chapter.sourceId : null;
         const actionable = relevant.filter(
           (finding) =>
@@ -44,7 +44,12 @@ export function deriveChapterReadiness(
             chapter.id,
             {
               tone: "pending",
-              label: "Add a layer before publishing",
+              label:
+                chapter.type === "image"
+                  ? "Add an image before publishing"
+                  : chapter.type === "chart"
+                    ? "Choose chart data before publishing"
+                    : "Add a layer before publishing",
               findings: actionable,
             },
           ];

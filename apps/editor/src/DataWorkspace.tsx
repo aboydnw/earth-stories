@@ -815,7 +815,10 @@ function DataMapViewer({
             ) : null}
           </dl>
         </aside>
-        <section className="data-map-viewer__map" aria-label="Dataset map">
+        <section
+          className="data-map-viewer__map story-map-theme"
+          aria-label="Dataset map"
+        >
           {asset ? (
             <Suspense
               fallback={
@@ -830,6 +833,7 @@ function DataMapViewer({
                 asset={asset}
                 basemapStyle={item.project.basemap.styleUrl}
                 autoFit
+                scrollZoom
               />
             </Suspense>
           ) : (

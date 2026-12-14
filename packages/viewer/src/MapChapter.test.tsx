@@ -590,6 +590,7 @@ it("keeps legacy overlay legends hidden until explicitly enabled locally", () =>
   const overlay = {
     ...primary,
     id: "overlay",
+    label: "Overlay data",
     presentation: { ...primary.presentation, legendTitle: "Overlay legend" },
   };
   const props = {
@@ -599,8 +600,8 @@ it("keeps legacy overlay legends hidden until explicitly enabled locally", () =>
     basemapStyle: "/style.json",
   };
   const view = render(<MapChapter {...props} />);
-  expect(screen.getByText("Primary legend")).toBeTruthy();
-  expect(screen.queryByText("Overlay legend")).toBeNull();
+  expect(screen.getByText("Legend")).toBeTruthy();
+  expect(screen.queryByText("Overlay data")).toBeNull();
   view.rerender(
     <MapChapter
       {...props}
@@ -610,7 +611,7 @@ it("keeps legacy overlay legends hidden until explicitly enabled locally", () =>
       }}
     />,
   );
-  expect(screen.getByText("Overlay legend")).toBeTruthy();
+  expect(screen.getByText("Overlay data")).toBeTruthy();
   view.rerender(
     <MapChapter
       {...props}
@@ -622,10 +623,10 @@ it("keeps legacy overlay legends hidden until explicitly enabled locally", () =>
       }}
     />,
   );
-  expect(screen.queryByText("Overlay legend")).toBeNull();
+  expect(screen.queryByText("Overlay data")).toBeNull();
 });
 
-it("updates the visible legend title from chapter-local settings without changing shared data", () => {
+it("uses the fixed Legend heading despite legacy shared and chapter titles", () => {
   const primary = {
     ...asset,
     presentation: {
@@ -642,7 +643,8 @@ it("updates the visible legend title from chapter-local settings without changin
       basemapStyle="/style.json"
     />,
   );
-  expect(screen.getByText("Shared title")).toBeTruthy();
+  expect(screen.getByText("Legend")).toBeTruthy();
+  expect(screen.queryByText("Shared title")).toBeNull();
   view.rerender(
     <MapChapter
       chapter={{
@@ -656,7 +658,8 @@ it("updates the visible legend title from chapter-local settings without changin
       basemapStyle="/style.json"
     />,
   );
-  expect(screen.getByText("Three counties")).toBeTruthy();
+  expect(screen.getByText("Legend")).toBeTruthy();
+  expect(screen.queryByText("Three counties")).toBeNull();
   expect(screen.queryByText("Shared title")).toBeNull();
   expect(primary.presentation.legendTitle).toBe("Shared title");
 });

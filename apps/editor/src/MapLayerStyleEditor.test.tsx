@@ -56,13 +56,16 @@ it("edits visibility locally and resets inheritance without editing a source", a
     </EarthStoriesProvider>,
   );
   await userEvent.click(
+    screen.getByRole("button", { name: "Settings for Places" }),
+  );
+  await userEvent.click(
     screen.getByRole("button", { name: "Reset Places to shared defaults" }),
   );
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
   expect(onChange.mock.lastCall?.[0].layerOverrides).toEqual({});
-  expect(screen.getByText(/Used in 2 chapters/)).toBeTruthy();
 });
 
-it("does not save an empty opacity as zero, but accepts an explicit zero", () => {
+it("does not save an empty opacity as zero, but accepts an explicit zero", async () => {
   const onChange = vi.fn();
   render(
     <EarthStoriesProvider>
@@ -75,6 +78,9 @@ it("does not save an empty opacity as zero, but accepts an explicit zero", () =>
       />
     </EarthStoriesProvider>,
   );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Settings for Places" }),
+  );
   fireEvent.change(screen.getByLabelText("Places opacity"), {
     target: { value: "" },
   });
@@ -82,6 +88,8 @@ it("does not save an empty opacity as zero, but accepts an explicit zero", () =>
   fireEvent.change(screen.getByLabelText("Places opacity"), {
     target: { value: "0" },
   });
+  expect(onChange).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
   expect(
     onChange.mock.lastCall?.[0].layerOverrides.data.presentation.opacity,
   ).toBe(0);
@@ -131,7 +139,7 @@ it.each(["map", "flyover"] as const)(
   },
 );
 
-it("preserves authored stroke while editing a local legend title", () => {
+it("preserves authored stroke while saving local style changes", async () => {
   const onChange = vi.fn();
   render(
     <EarthStoriesProvider>
@@ -150,12 +158,18 @@ it("preserves authored stroke while editing a local legend title", () => {
     </EarthStoriesProvider>,
   );
   expect(screen.queryByLabelText(/stroke/i)).toBeNull();
-  fireEvent.change(screen.getByLabelText("Places legend title"), {
-    target: { value: "Three counties" },
+  await userEvent.click(
+    screen.getByRole("button", { name: "Settings for Places" }),
+  );
+  expect(screen.queryByLabelText("Places legend title")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Places opacity"), {
+    target: { value: "0.5" },
   });
+  expect(onChange).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
   expect(onChange.mock.lastCall?.[0].layerOverrides.data.presentation).toEqual({
     strokeColor: "#123456",
-    legendTitle: "Three counties",
+    opacity: 0.5,
   });
 });
 
@@ -215,4 +229,67 @@ it("preserves the basemap-only flyover option", async () => {
     sourceId: null,
     overlaySourceIds: ["overlay"],
   });
+});
+
+it("discards settings on Cancel and Escape and reopens saved values", async () => {
+  const onChange = vi.fn();
+  render(
+    <EarthStoriesProvider>
+      <MapLayerStyleEditor
+        chapter={chapter}
+        sources={sources}
+        sourceUsage={{}}
+        onChange={onChange}
+        onEditSource={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  for (const dismissal of ["Cancel", "Escape"]) {
+    await userEvent.click(
+      screen.getByRole("button", { name: "Settings for Places" }),
+    );
+    const opacity = screen.getByLabelText("Places opacity") as HTMLInputElement;
+    expect(opacity.value).not.toBe("0.2");
+    fireEvent.change(opacity, { target: { value: "0.2" } });
+    if (dismissal === "Cancel")
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    else await userEvent.keyboard("{Escape}");
+    expect(onChange).not.toHaveBeenCalled();
+  }
+});
+
+it("removes the primary layer, promotes an overlay, then permits an empty map", async () => {
+  const onChange = vi.fn();
+  const view = render(
+    <EarthStoriesProvider>
+      <MapLayerStyleEditor
+        chapter={{ ...chapter, overlaySourceIds: ["overlay"] }}
+        sources={[
+          ...sources,
+          { ...sources[0]!, id: "overlay", label: "Overlay" },
+        ]}
+        sourceUsage={{}}
+        onChange={onChange}
+        onEditSource={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Remove Places" }));
+  expect(onChange.mock.lastCall?.[0]).toMatchObject({
+    sourceId: "overlay",
+    overlaySourceIds: [],
+  });
+  view.rerender(
+    <EarthStoriesProvider>
+      <MapLayerStyleEditor
+        chapter={chapter}
+        sources={sources}
+        sourceUsage={{}}
+        onChange={onChange}
+        onEditSource={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Remove Places" }));
+  expect(onChange.mock.lastCall?.[0].sourceId).toBe("missing-map");
 });

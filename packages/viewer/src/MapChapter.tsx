@@ -905,9 +905,12 @@ export function MapChapter({
       ) : null}
       {legendAssets.length ? (
         <aside className="story-map__legend" aria-label="Map legend">
+          <strong>Legend</strong>
           {legendAssets.map((asset) => (
             <div key={asset.id}>
-              <strong>{asset.presentation.legendTitle || asset.label}</strong>
+              {Object.keys(asset.presentation.categoryColors).length ? (
+                <b>{asset.label}</b>
+              ) : null}
               {Object.keys(asset.presentation.categoryColors).length ? (
                 Object.entries(asset.presentation.categoryColors).map(
                   ([value, color]) => (
@@ -924,7 +927,7 @@ export function MapChapter({
                       background: hexOpacity(asset.presentation.color, 0.9),
                     }}
                   />
-                  Data
+                  {asset.label}
                 </span>
               )}
             </div>

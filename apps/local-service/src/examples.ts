@@ -121,7 +121,7 @@ export const exampleConnections: ExampleConnection[] = [
   },
   {
     id: "imerg-precipitation-zarr",
-    title: "IMERG Final Precipitation",
+    title: "IMERG Early Precipitation",
     description:
       "Global satellite precipitation estimates in a temporal Zarr store.",
     kind: "zarr",

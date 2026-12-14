@@ -13,6 +13,7 @@ import {
   TextArea,
   TextInput,
 } from "@earth-stories/ui";
+import { emptyChapterSourceId } from "../chapterDataTarget";
 import { ChapterDataSelector } from "../ChapterDataSelector";
 import { ChapterContentSection } from "./ChapterContentSection";
 
@@ -67,7 +68,7 @@ export function ChartChapterEditor({
                 const next = event.target.value as ChartSeries["kind"];
                 onChange({
                   ...chapter,
-                  sourceId: "",
+                  sourceId: emptyChapterSourceId(chapter.id),
                   series:
                     next === "histogram"
                       ? { kind: "histogram", bins: 20 }
