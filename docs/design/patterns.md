@@ -42,9 +42,10 @@ prerequisites. Destructive removal names dependent data effects and remains
 recoverable where the product supports it.
 
 The center canvas mounts the selected chapter through the viewer-owned renderer.
-**Publish → Preview** opens the complete saved reader publication. Focused maps
-have a definite height with narrative below, so neither prose nor controls obscure
-the map in the narrow editor column. Moving an authoring map updates the project draft
+**Preview** opens the complete saved reader publication. Focused maps
+have a definite height. Guided-tour stops place text over the left or right side
+of the map, or below it, following the authored Text position. Narrow canvases
+place the text below the map. Moving an authoring map updates the project draft
 after a short pause and offers one-step Undo. `View updated` means the in-memory
 project draft changed; only the global Save action means it is persisted on this
 computer. **Starting view** coordinates are an advanced path—ordinary map composition
@@ -52,13 +53,15 @@ happens directly on the map with Fit and Reset actions.
 
 Chapter-only content and behavior stay in the chapter inspector. Source label,
 delivery, interpretation, shared appearance, filtering, legend, and provenance
-live in Story data and always state that they affect every chapter using the
-source. Secondary chapter controls use task-based disclosure rather than a
+live in Story data and are also available under Shared source defaults in the
+layer dialog. The scope notice explains that shared changes affect other chapters
+and preserve local overrides. Dialog edits are staged until Save changes; Cancel
+discards both local overrides and shared edits. Secondary chapter controls use task-based disclosure rather than a
 single long settings form.
 
 At 960px and below, Chapters, Canvas, and Edit become keyboard-operable tabs.
-Only the active region mounts, preserving the selected chapter and draft values
-without leaving hidden map runtimes active.
+The regions stay mounted while only the active one is visible, preserving the
+map view, selected chapter, and draft values.
 
 ## Publishing — Established
 
@@ -72,7 +75,8 @@ result is discoverable by keyboard and at enlarged text sizes. A failed folder
 reveal must not erase a successful build or its saved location. Building is
 explicitly local; hosting instructions and provider links never upload files on
 the author's behalf. The resulting folder/ZIP carries the same instructions.
-Keep the editor’s Publish menu focused on **Preview** and **Publish publicly**.
+The editor’s **Publish** button opens the workshop directly; **Preview** is a
+separate header action.
 Preflight still runs and authorizes builds; omit routine check summaries and
 optional-warning panels. Show actionable blocking errors and operation failures.
 Network requirements, publication profiles, and delivery guarantees remain
@@ -474,3 +478,19 @@ and caption values remain in the project and reader. Each selected stop's title
 and narrative stay in the separate Content section. Other chapter types retain
 their Layout controls. The editor no longer offers Expand map; desktop uses the
 three-column workspace and narrow screens use Chapters, Canvas, and Edit tabs.
+
+## Guided tours and source controls — Established
+
+A guided tour occupies one chapter-rail card. Its stops appear only in the tour
+inspector. Chapter reorder, duplicate, and delete operate on the whole tour;
+stop actions operate on one stop. The rail uses the first stop's title and shows
+the stop count. The selected stop remains selected when returning to the tour.
+Explicit tour IDs preserve boundaries between adjacent tours. Legacy stories
+without IDs retain contiguous-stop grouping until an operation assigns stable
+boundaries; no authored content or camera is discarded.
+
+Source settings omit empty connection sections and use summaries appropriate to
+the source type. Filters explain the field/value match. Category styling uses a
+category property, named values, color inputs, and explicit add/remove controls,
+not a comma-separated syntax. Source-library navigation uses an arrow back
+button that returns to the data library.

@@ -1469,3 +1469,54 @@
   color: inherit;
   text-decoration: underline;
 }
+
+/* Focused tour stops use the reader's text position while the map stays editable. */
+.story-publication.story-publication--focused
+  .story-chapter--focused[data-tour-position] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  isolation: isolate;
+}
+.story-publication.story-publication--focused
+  .story-chapter--focused[data-tour-position]
+  > .story-copy {
+  grid-area: 1 / 1;
+  z-index: 2;
+  align-self: center;
+  width: min(430px, 52%);
+  margin: 24px;
+  padding: 22px;
+  border-radius: 12px;
+  background: var(--story-paper, rgba(255, 255, 255, 0.9));
+  box-shadow: 0 10px 28px rgba(68, 63, 63, 0.13);
+}
+.story-publication.story-publication--focused
+  .story-chapter--focused[data-tour-position="right"]
+  > .story-copy {
+  justify-self: end;
+}
+.story-publication.story-publication--focused
+  .story-chapter--focused[data-tour-position]
+  > .story-map-boundary {
+  grid-area: 1 / 1;
+}
+.story-publication.story-publication--focused
+  .story-chapter--focused[data-tour-position="below"]
+  > .story-copy {
+  grid-area: 2 / 1;
+  width: 100%;
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+}
+@container (max-width: 480px) {
+  .story-publication.story-publication--focused
+    .story-chapter--focused[data-tour-position]
+    > .story-copy {
+    grid-area: 2 / 1;
+    width: 100%;
+    margin: 0;
+    box-shadow: none;
+  }
+}

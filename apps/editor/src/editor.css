@@ -3525,3 +3525,35 @@ nav {
 .editor-topbar > .publish-action {
   margin-inline-end: 16px;
 }
+
+.source-details-editor__heading {
+  flex-direction: column-reverse;
+  padding: 0 0 16px;
+  background: transparent;
+}
+
+.layer-settings-fields .source-details-editor {
+  padding: 0;
+}
+.category-colors {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.category-colors > p {
+  margin: 0;
+  color: var(--es-fg-muted);
+}
+.category-colors__row {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.category-colors__row > [data-scope="field"] {
+  flex: 1 1 120px;
+  min-width: 0;
+}

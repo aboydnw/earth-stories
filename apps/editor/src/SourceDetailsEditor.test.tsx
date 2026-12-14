@@ -117,6 +117,14 @@ describe("SourceDetailsEditor", () => {
       screen.getByText(/affects every chapter using this source/i),
     ).toBeTruthy();
     expect(screen.getByText(/Opening map/)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", {
+        name: /data interpretation|data connection/i,
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /map appearance/i }).textContent,
+    ).not.toContain("viridis");
     const label = screen.getByRole("textbox", { name: "Source label" });
     await userEvent.clear(label);
     await userEvent.type(label, "Updated coast");

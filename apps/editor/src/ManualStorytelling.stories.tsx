@@ -41,16 +41,18 @@ const chapter: Extract<ProjectChapter, { type: "map" }> = {
 };
 function Controls({ missing = false }: { missing?: boolean }) {
   const [value, setValue] = useState<ProjectChapter>(chapter);
+  const [sharedSource, setSharedSource] = useState(source);
   return (
     <div style={{ maxWidth: 360, padding: 20 }}>
       <ChapterLayoutEditor chapter={value} onChange={setValue} />
       {value.type === "map" && (
         <MapLayerStyleEditor
           chapter={value}
-          sources={missing ? [] : [source]}
+          sources={missing ? [] : [sharedSource]}
           sourceUsage={{ places: 2 }}
           onChange={setValue}
           onEditSource={() => {}}
+          onUpdateSource={setSharedSource}
         />
       )}
     </div>

@@ -11,7 +11,7 @@ import {
   acceptsChapterSource,
   type ChapterDataTarget,
 } from "./chapterDataTarget";
-import { tourStops } from "./guidedStops";
+import { tourStops, chapterGroups, preserveTourGroups } from "./guidedStops";
 import { GuidedStopsEditor } from "./GuidedStopsEditor";
 import { StoryPresentationEditor } from "./StoryPresentationEditor";
 import {
@@ -1011,7 +1011,11 @@ export function App() {
       overlaySourceIds: [],
       camera,
       ...(type === "scrolly"
-        ? { transition: "fly-to" as const, overlayPosition: "left" as const }
+        ? {
+            tourId: crypto.randomUUID(),
+            transition: "fly-to" as const,
+            overlayPosition: "left" as const,
+          }
         : {}),
     });
   }
@@ -1091,34 +1095,34 @@ export function App() {
   }
   function duplicateChapter() {
     if (!selectedChapter) return;
-    const duplicate = {
-      ...structuredClone(selectedChapter),
+    const chapters = preserveTourGroups(project!.chapters);
+    const group = chapterGroups(chapters).find((items) =>
+      items.some((item) => item.id === selectedChapter.id),
+    )!;
+    const tourId = crypto.randomUUID();
+    const copies = group.map((chapter, index) => ({
+      ...structuredClone(chapter),
       id: crypto.randomUUID(),
-      title: `${selectedChapter.title} copy`,
-    } as ProjectChapter;
-    changeProject((current) => {
-      const index = current.chapters.findIndex(
-        (chapter) => chapter.id === selectedChapter.id,
-      );
-      const chapters = [...current.chapters];
-      chapters.splice(index + 1, 0, duplicate);
-      return { ...current, chapters };
-    });
-    setActiveChapter(duplicate.id);
+      title: index === 0 ? `${chapter.title} copy` : chapter.title,
+      ...(chapter.type === "scrolly" ? { tourId } : {}),
+    }));
+    const index = chapters.findIndex(
+      (chapter) => chapter.id === group.at(-1)!.id,
+    );
+    chapters.splice(index + 1, 0, ...copies);
+    changeProject((current) => ({ ...current, chapters }));
+    setActiveChapter(copies[0]!.id);
   }
   function deleteChapter() {
-    if (!selectedChapter || !project || project.chapters.length === 1) return;
-    const index = project.chapters.findIndex(
-      (chapter) => chapter.id === selectedChapter.id,
+    if (!selectedChapter || !project) return;
+    const groups = chapterGroups(preserveTourGroups(project.chapters));
+    if (groups.length === 1) return;
+    const index = groups.findIndex((group) =>
+      group.some((chapter) => chapter.id === selectedChapter.id),
     );
-    const next = project.chapters[index + 1] ?? project.chapters[index - 1];
-    changeProject((current) => {
-      const chapters = current.chapters.filter(
-        (chapter) => chapter.id !== selectedChapter.id,
-      );
-      return { ...current, chapters };
-    });
-    setActiveChapter(next?.id ?? "");
+    groups.splice(index, 1);
+    changeProject((current) => ({ ...current, chapters: groups.flat() }));
+    setActiveChapter((groups[index] ?? groups[index - 1])![0]!.id);
   }
   async function handleFile(file: File, targetChapterId?: string) {
     if (!project) return;
@@ -1716,7 +1720,11 @@ export function App() {
       sourceId: id,
       camera,
       ...(pendingChapterType === "scrolly"
-        ? { transition: "fly-to" as const, overlayPosition: "left" as const }
+        ? {
+            tourId: crypto.randomUUID(),
+            transition: "fly-to" as const,
+            overlayPosition: "left" as const,
+          }
         : {}),
     };
     changeProject((current) => ({
@@ -1834,7 +1842,11 @@ export function App() {
       sourceId: id,
       camera: example.camera,
       ...(requestedType === "scrolly"
-        ? { transition: "fly-to" as const, overlayPosition: "left" as const }
+        ? {
+            tourId: crypto.randomUUID(),
+            transition: "fly-to" as const,
+            overlayPosition: "left" as const,
+          }
         : {}),
     };
     changeProject((current) => ({
@@ -2271,25 +2283,11 @@ export function App() {
                 {error}
               </p>
             ) : null}
-            {inspectorMode === "story" || selectedSourceDetails ? (
+            {inspectorMode === "story" ? (
               <header className="inspector-heading">
-                <p>
-                  {inspectorMode === "story" ? "Story settings" : "Story data"}
-                </p>
-                <h2>
-                  {inspectorMode === "story"
-                    ? "Story details"
-                    : selectedSourceDetails
-                      ? "Source settings"
-                      : "Add data"}
-                </h2>
-                <span>
-                  {inspectorMode === "story"
-                    ? "Settings shared by the whole publication."
-                    : selectedSourceDetails
-                      ? "Shared settings apply everywhere this source is used."
-                      : "Import a local file or connect a public source."}
-                </span>
+                <p>Story settings</p>
+                <h2>Story details</h2>
+                <span>Settings shared by the whole publication.</span>
               </header>
             ) : null}
             {inspectorMode === "data" && selectedSourceDetails ? (
@@ -2315,7 +2313,9 @@ export function App() {
                 }
                 onClose={() => {
                   setSelectedSourceId(null);
-                  setInspectorMode("chapter");
+                  setDataTarget(null);
+                  setDataSearch("");
+                  setInspectorMode("data");
                 }}
               />
             ) : null}
@@ -2608,7 +2608,13 @@ export function App() {
                   sourceUsage={Object.fromEntries(
                     project.sources.map((source) => [
                       source.id,
-                      sourceChapterIds(project, source.id).length,
+                      chapterGroups(project.chapters).filter((group) =>
+                        group.some((chapter) =>
+                          sourceChapterIds(project, source.id).includes(
+                            chapter.id,
+                          ),
+                        ),
+                      ).length,
                     ]),
                   )}
                   currentCamera={currentCanvasCamera}
@@ -2638,6 +2644,14 @@ export function App() {
                       };
                     });
                   }}
+                  onUpdateSource={(nextSource) =>
+                    changeProject((current) => ({
+                      ...current,
+                      sources: current.sources.map((source) =>
+                        source.id === nextSource.id ? nextSource : source,
+                      ),
+                    }))
+                  }
                   onEditSource={(sourceId) => {
                     setSelectedSourceId(sourceId);
                     setInspectorMode("data");

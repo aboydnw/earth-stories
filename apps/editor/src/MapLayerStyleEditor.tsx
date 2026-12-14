@@ -1,3 +1,4 @@
+import { SourceDetailsEditor } from "./SourceDetailsEditor";
 import { useEffect, useState } from "react";
 import {
   IconButton,
@@ -33,6 +34,7 @@ export function MapLayerStyleEditor({
   sourceUsage,
   onChange,
   onEditSource,
+  onUpdateSource,
   onAddData,
   onSettingsOpenChange,
 }: {
@@ -41,10 +43,13 @@ export function MapLayerStyleEditor({
   sourceUsage: Record<string, number>;
   onChange: (chapter: MapChapter) => void;
   onEditSource: (id: string) => void;
+  onUpdateSource?: (source: ProjectSource) => void;
   onSettingsOpenChange?: (open: boolean) => void;
   onAddData?: (mode?: "primary" | "overlay") => void;
 }) {
   const [editing, setEditing] = useState<{
+    source: ProjectSource;
+    originalSource: ProjectSource;
     chapterId: string;
     id: string;
     override: NonNullable<MapChapter["layerOverrides"]>[string] | undefined;
@@ -79,6 +84,8 @@ export function MapLayerStyleEditor({
     };
     if (editing.override) overrides[editing.id] = editing.override;
     else delete overrides[editing.id];
+    if (editing.source !== editing.originalSource)
+      onUpdateSource?.(editing.source);
     onChange({ ...chapter, layerOverrides: overrides });
     setEditing(null);
   };
@@ -181,7 +188,9 @@ export function MapLayerStyleEditor({
           );
         const style = {
           ...sourcePresentationSchema.parse({}),
-          ...source.presentation,
+          ...(editing?.id === id && editing.chapterId === chapter.id
+            ? editing.source.presentation
+            : source.presentation),
           ...(editing?.id === id && editing.chapterId === chapter.id
             ? editing.override?.presentation
             : chapter.layerOverrides?.[id]?.presentation),
@@ -231,6 +240,8 @@ export function MapLayerStyleEditor({
                   label={`Settings for ${source.label}`}
                   onClick={() =>
                     setEditing({
+                      source,
+                      originalSource: source,
                       chapterId: chapter.id,
                       id,
                       override: chapter.layerOverrides?.[id],
@@ -366,17 +377,30 @@ export function MapLayerStyleEditor({
                     affect uses that inherit these settings; local overrides
                     remain.
                   </p>
-                  <ActionButton
-                    size="sm"
-                    variant="ghost"
-                    type="button"
-                    onClick={() => {
-                      setEditing(null);
-                      onEditSource(id);
-                    }}
-                  >
-                    Edit shared source defaults
-                  </ActionButton>
+                  {onUpdateSource && editing?.id === id ? (
+                    <SourceDetailsEditor
+                      embedded
+                      source={editing.source}
+                      chapterTitles={[]}
+                      onChange={(source) =>
+                        setEditing((current) =>
+                          current ? { ...current, source } : null,
+                        )
+                      }
+                    />
+                  ) : (
+                    <ActionButton
+                      size="sm"
+                      variant="ghost"
+                      type="button"
+                      onClick={() => {
+                        setEditing(null);
+                        onEditSource(id);
+                      }}
+                    >
+                      Edit shared source defaults
+                    </ActionButton>
+                  )}
                 </details>
                 {id === chapter.sourceId ? (
                   <ActionButton

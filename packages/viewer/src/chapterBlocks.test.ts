@@ -28,3 +28,17 @@ describe("groupChaptersIntoBlocks", () => {
     expect(blocks[3]).toMatchObject({ startIndex: 4 });
   });
 });
+
+it("keeps adjacent explicitly identified tours separate", () => {
+  const first = {
+    ...chapter("a", "scrolly"),
+    tourId: "first",
+  } as PublicationChapter;
+  const second = {
+    ...chapter("b", "scrolly"),
+    tourId: "second",
+  } as PublicationChapter;
+  expect(
+    groupChaptersIntoBlocks([first, second]).map((block) => block.type),
+  ).toEqual(["scrolly", "scrolly"]);
+});

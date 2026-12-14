@@ -142,6 +142,11 @@ export function PublicationChapterRenderer({
       className={`story-chapter story-chapter--${chapter.type}${focused ? " story-chapter--focused" : ""}${visualAccent ? " story-chapter--has-accent" : ""}`}
       id={mediaOnly ? undefined : chapter.id}
       data-chapter-id={chapter.id}
+      data-tour-position={
+        focused && chapter.type === "scrolly"
+          ? (chapter.overlayPosition ?? "left")
+          : undefined
+      }
       data-layout-width={
         composition === "atlas" ? undefined : chapter.layout?.width
       }

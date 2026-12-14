@@ -1,3 +1,4 @@
+import { chapterGroups } from "./guidedStops";
 import {
   IconButton,
   ItemCard,
@@ -54,6 +55,7 @@ export function ChapterRail({
   addChapter: ReactNode;
   addChapterRef?: Ref<HTMLDivElement>;
 }) {
+  const groups = chapterGroups(chapters);
   return (
     <aside className="editor-rail">
       <div className="project-label">
@@ -75,13 +77,15 @@ export function ChapterRail({
         <div className="rail-section-heading">
           <p>Chapters</p>
         </div>
-        {chapters.map((chapter, index) => {
-          const active = chapter.id === activeChapterId && mode !== "story";
-          const status = ["error", "pending"].includes(
-            readiness[chapter.id]?.tone ?? "",
-          )
-            ? readiness[chapter.id]
-            : undefined;
+        {groups.map((group, index) => {
+          const chapter = group[0]!;
+          const active =
+            group.some((item) => item.id === activeChapterId) &&
+            mode !== "story";
+          const statuses = group.map((item) => readiness[item.id]);
+          const status =
+            statuses.find((item) => item?.tone === "error") ??
+            statuses.find((item) => item?.tone === "pending");
           const StatusIcon =
             status?.tone === "pending" ? CircleDashed : WarningCircle;
           const readinessText = status
@@ -105,13 +109,17 @@ export function ChapterRail({
                 aria-current={active ? "page" : undefined}
                 aria-describedby={readinessDescriptionId}
                 onClick={() => {
-                  onSelectChapter(chapter.id);
+                  onSelectChapter(active ? activeChapterId : chapter.id);
                   onRequestRegion("edit");
                 }}
               >
                 <span>{String(index + 1).padStart(2, "0")}</span>
                 <strong>{chapter.title || "Untitled"}</strong>
-                <small>{chapter.type}</small>
+                <small>
+                  {chapter.type === "scrolly"
+                    ? `Guided tour · ${group.length} ${group.length === 1 ? "stop" : "stops"}`
+                    : chapter.type}
+                </small>
                 {status ? (
                   <small
                     className="chapter-item__readiness"
@@ -137,7 +145,7 @@ export function ChapterRail({
                   <ReorderActions
                     label="chapter"
                     index={index}
-                    count={chapters.length}
+                    count={groups.length}
                     onMove={(direction) => onMove(chapter.id, direction)}
                   />
                   <IconButton
@@ -155,7 +163,7 @@ export function ChapterRail({
                     variant="ghost"
                     type="button"
                     onClick={onDelete}
-                    disabled={chapters.length === 1}
+                    disabled={groups.length === 1}
                     label="Delete chapter"
                   >
                     <Trash size={16} />

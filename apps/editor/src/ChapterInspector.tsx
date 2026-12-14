@@ -22,6 +22,7 @@ export function ChapterInspector({
   currentCamera,
   onUpdateChapter,
   onEditSource,
+  onUpdateSource,
   onAddData,
   onUploadFile,
   onSettingsOpenChange,
@@ -36,6 +37,7 @@ export function ChapterInspector({
   currentCamera: Camera | null;
   onUpdateChapter: (next: ProjectChapter) => void;
   onEditSource: (sourceId: string) => void;
+  onUpdateSource?: (source: ProjectSource) => void;
   onSettingsOpenChange?: (open: boolean) => void;
   onUploadFile?: (file: File, chapterId: string) => Promise<void>;
   onAddData: (mode?: "primary" | "overlay") => void;
@@ -66,6 +68,7 @@ export function ChapterInspector({
           sourceUsage={sourceUsage}
           onChange={onUpdateChapter}
           onEditSource={onEditSource}
+          onUpdateSource={onUpdateSource}
           onAddData={onAddData}
         />
       )}

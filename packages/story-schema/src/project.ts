@@ -341,6 +341,7 @@ export const legacyProjectChapterSchema = z.discriminatedUnion("type", [
   }),
   chapterBaseSchema.extend({
     type: z.literal("scrolly"),
+    tourId: z.string().min(1).optional(),
     caption: z.string().optional(),
     camera: cameraSchema,
     sourceId: z.string().min(1),

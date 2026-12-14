@@ -1,3 +1,4 @@
+import { ArrowLeft } from "@phosphor-icons/react";
 import {
   createDefaultSourceProvenance,
   type ProjectSource,
@@ -27,11 +28,13 @@ export function SourceDetailsEditor({
   chapterTitles,
   onChange,
   onClose,
+  embedded = false,
 }: {
   source: ProjectSource;
   chapterTitles: string[];
   onChange: (next: ProjectSource) => void;
-  onClose: () => void;
+  onClose?: () => void;
+  embedded?: boolean;
 }) {
   const legacyRegions =
     source.kind === "pmtiles" &&
@@ -45,15 +48,23 @@ export function SourceDetailsEditor({
       className="source-details-editor"
       aria-label={`Shared source settings for ${source.label}`}
     >
-      <header className="source-details-editor__heading">
-        <div>
-          <p>Shared source</p>
-          <h3>{source.label}</h3>
-        </div>
-        <ActionButton size="sm" variant="ghost" type="button" onClick={onClose}>
-          Back to data library
-        </ActionButton>
-      </header>
+      {!embedded && (
+        <header className="source-details-editor__heading">
+          <div>
+            <p>Shared source</p>
+            <h3>{source.label}</h3>
+          </div>
+          <ActionButton
+            size="sm"
+            variant="ghost"
+            type="button"
+            onClick={onClose}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to data library
+          </ActionButton>
+        </header>
+      )}
       <StatusNotice tone="info">
         <strong>Affects every chapter using this source.</strong>
         {chapterTitles.length ? (
@@ -68,6 +79,8 @@ export function SourceDetailsEditor({
             ))}
             .
           </span>
+        ) : embedded ? (
+          <span> Chapter-specific overrides are preserved.</span>
         ) : (
           <span> This source is not currently used by a chapter.</span>
         )}
@@ -153,78 +166,80 @@ export function SourceDetailsEditor({
           </SelectInput>
         </FormField>
       </CollapsibleSection>
-      <CollapsibleSection title="Data interpretation" summary={source.kind}>
-        <div className="chapter-editor-fields">
-          {"locator" in source ? (
-            <FormField label="Source location">
-              <TextInput
-                value={source.locator}
-                onChange={(event) =>
-                  onChange({ ...source, locator: event.target.value })
-                }
-              />
-            </FormField>
-          ) : null}
-          {source.kind === "pmtiles" ? (
-            <FormField label="PMTiles content">
-              <SelectInput
-                value={source.tileType}
-                onChange={(event) =>
-                  onChange({
-                    ...source,
-                    tileType: event.target.value as "vector" | "raster",
-                  })
-                }
-              >
-                <option value="vector">Vector tiles</option>
-                <option value="raster">Raster tiles</option>
-              </SelectInput>
-            </FormField>
-          ) : null}
-          {source.kind === "zarr" ? (
-            <FormField label="Variable">
-              <TextInput
-                value={source.variable}
-                onChange={(event) =>
-                  onChange({ ...source, variable: event.target.value })
-                }
-              />
-            </FormField>
-          ) : null}
-          {source.kind === "trajectory" ? (
-            <FormField label="Trail length">
-              <TextInput
-                type="number"
-                value={source.trailLength}
-                onChange={(event) =>
-                  onChange({
-                    ...source,
-                    trailLength: Number(event.target.value),
-                  })
-                }
-              />
-            </FormField>
-          ) : null}
-          {source.kind === "copc" ? (
-            <FormField label="Point color">
-              <SelectInput
-                value={source.colorMode}
-                onChange={(event) =>
-                  onChange({
-                    ...source,
-                    colorMode: event.target.value as typeof source.colorMode,
-                  })
-                }
-              >
-                <option value="elevation">Elevation</option>
-                <option value="intensity">Intensity</option>
-                <option value="classification">Classification</option>
-                <option value="rgb">RGB</option>
-              </SelectInput>
-            </FormField>
-          ) : null}
-        </div>
-      </CollapsibleSection>
+      {"locator" in source ? (
+        <CollapsibleSection title="Data connection" summary={source.kind}>
+          <div className="chapter-editor-fields">
+            {"locator" in source ? (
+              <FormField label="Source location">
+                <TextInput
+                  value={source.locator}
+                  onChange={(event) =>
+                    onChange({ ...source, locator: event.target.value })
+                  }
+                />
+              </FormField>
+            ) : null}
+            {source.kind === "pmtiles" ? (
+              <FormField label="PMTiles content">
+                <SelectInput
+                  value={source.tileType}
+                  onChange={(event) =>
+                    onChange({
+                      ...source,
+                      tileType: event.target.value as "vector" | "raster",
+                    })
+                  }
+                >
+                  <option value="vector">Vector tiles</option>
+                  <option value="raster">Raster tiles</option>
+                </SelectInput>
+              </FormField>
+            ) : null}
+            {source.kind === "zarr" ? (
+              <FormField label="Variable">
+                <TextInput
+                  value={source.variable}
+                  onChange={(event) =>
+                    onChange({ ...source, variable: event.target.value })
+                  }
+                />
+              </FormField>
+            ) : null}
+            {source.kind === "trajectory" ? (
+              <FormField label="Trail length">
+                <TextInput
+                  type="number"
+                  value={source.trailLength}
+                  onChange={(event) =>
+                    onChange({
+                      ...source,
+                      trailLength: Number(event.target.value),
+                    })
+                  }
+                />
+              </FormField>
+            ) : null}
+            {source.kind === "copc" ? (
+              <FormField label="Point color">
+                <SelectInput
+                  value={source.colorMode}
+                  onChange={(event) =>
+                    onChange({
+                      ...source,
+                      colorMode: event.target.value as typeof source.colorMode,
+                    })
+                  }
+                >
+                  <option value="elevation">Elevation</option>
+                  <option value="intensity">Intensity</option>
+                  <option value="classification">Classification</option>
+                  <option value="rgb">RGB</option>
+                </SelectInput>
+              </FormField>
+            ) : null}
+          </div>
+        </CollapsibleSection>
+      ) : null}
       {source.kind !== "image" && source.kind !== "csv" ? (
         <SourcePresentationFields source={source} onChange={onChange} />
       ) : null}
