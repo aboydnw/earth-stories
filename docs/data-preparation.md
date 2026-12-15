@@ -51,6 +51,37 @@ already installed, and removes an incomplete environment after failure so a
 retry starts from a safe state. This is optional and does not change whether an
 offline publication is verified.
 
+## Faster maps for workspace TIFFs
+
+In **Data**, open an uploaded TIFF and choose **Prepare faster map copy**.
+The existing local raster tool runtime creates a separate validated COG with
+lossless DEFLATE compression, 512-pixel tiles, and nearest-neighbor overviews.
+Overviews let the shared viewer read a small image when zoomed out instead of
+fetching hundreds of full-resolution tiles. No renderer-library upgrade is
+required for this improvement.
+
+Preparation preserves the source grid, CRS, full-resolution samples, nodata and
+embedded palette. Numeric class rasters without palettes receive the existing
+categorical presentation defaults when no presentation has been authored.
+First use discloses the raster tool download and waits for **Install tools and
+continue**. Progress, cancellation and retry use the ordinary conversion jobs.
+Closing the panel or returning to the Data list leaves preparation running;
+the completed copy appears in the library.
+The service must remain running; preparation jobs do not survive a service restart.
+
+The original remains available. When its original dataset is still open,
+successful preparation opens the new dataset with **(prepared)** in its name;
+choose that copy for story layers to get the faster loading.
+Existing story sources are not replaced. The copy records its original dataset
+as its provenance parent and the preparation tools as a transformation. Failed or
+cancelled work is not added to the library. Abrupt termination may leave hidden
+staging files under the existing `.pending-*` retention policy.
+
+Workspace TIFF upload remains a direct import, not a COG certification. The `cog`
+source kind denotes the TIFF reader path; use preparation for ordinary TIFFs or
+files without overviews. Already optimized COGs can be used directly. Connected
+remote datasets are not downloaded or rewritten by this action.
+
 ## Pilot workflow
 
 1. Create a story and open **Story data**.
@@ -65,3 +96,13 @@ offline publication is verified.
    archival HTML, embed, attributed PNGs, or animated capture.
 7. Open the built publication and confirm connected resources work from the
    intended host. The dependency and verification reports document exceptions.
+
+### Raster regression checks
+
+Run `python -m unittest discover -s conversion/tests -v` in an environment
+with the raster capability installed (`rasterio`, `numpy`, `rio-cogeo`, and
+`rio` on PATH). These checks include strict COG validation and preservation
+of pixels, masks, palettes, nodata, and the source grid on generated fixtures.
+The editor and local-service Vitest suites cover preparation progress,
+installation approval, retries, cancellation, atomic publication, and returning
+to Data while a preparation runs.

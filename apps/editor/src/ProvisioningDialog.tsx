@@ -8,6 +8,7 @@ type Disclosure = Extract<
 
 export function ProvisioningDialog(props: {
   disclosure: Disclosure;
+  returnHint?: string;
   onAcknowledge(): void;
   onCancel(): void;
 }) {
@@ -19,8 +20,9 @@ export function ProvisioningDialog(props: {
         available offline until this installation finishes.
       </p>
       <p>
-        Closing this panel leaves preparation awaiting your approval. Use Add
-        layer or Choose data in the chapter to review it later.
+        Closing this panel leaves preparation awaiting your approval.{" "}
+        {props.returnHint ??
+          "Use Add layer or Choose data in the chapter to review it later."}
       </p>
       <dl>
         <dt>Estimated apparent installed size</dt>

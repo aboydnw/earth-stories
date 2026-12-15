@@ -245,7 +245,7 @@ def prepare_multidim(
             destination.write(values, 1)
             destination.set_band_description(1, variable_name)
         run_tool(["rio", "cogeo", "create", str(temporary), str(output), "--quiet"])
-        run_tool(["rio", "cogeo", "validate", str(output)])
+        run_tool(["rio", "cogeo", "validate", str(output), "--strict"])
     finally:
         dataset.close()
         temporary.unlink(missing_ok=True)
@@ -259,8 +259,15 @@ def prepare_multidim(
 def prepare_raster(
     path: Path, output: Path
 ) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
-    run_tool(["rio", "cogeo", "create", str(path), str(output), "--quiet"])
-    run_tool(["rio", "cogeo", "validate", str(output)])
+    # Keep the source grid, values, palette and nodata; nearest overviews also
+    # preserve class codes in thematic rasters. Do not reproject to Web Mercator.
+    run_tool([
+        "rio", "cogeo", "create", str(path), str(output),
+        "--cog-profile", "deflate", "--blocksize", "512",
+        "--overview-resampling", "nearest", "--resampling", "nearest",
+        "--forward-band-tags", "--forward-ns-tags", "--quiet",
+    ])
+    run_tool(["rio", "cogeo", "validate", str(output), "--strict"])
     try:
         categories = detect_categories(output)
     except Exception:
@@ -471,6 +478,11 @@ def main(raw: dict[str, Any]) -> None:
         output = {"path": str(output_path), "sizeBytes": output_path.stat().st_size}
         if categories:
             output["categories"] = categories
+        if request.capability.value == "raster":
+            import rasterio
+            from rasterio.enums import ColorInterp
+            with rasterio.open(output_path) as prepared:
+                output["hasColorTable"] = ColorInterp.palette in prepared.colorinterp
     else:
         if request.capability.value == "raster":
             run_tool(["rio", "cogeo", "validate", str(path)])

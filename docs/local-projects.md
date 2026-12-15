@@ -83,6 +83,18 @@ independent of the workspace. Missing library files block the build without
 replacing the previous successful publication. Existing project-local assets
 and historical project versions retain their behavior.
 
+**Prepare faster map copy** stages a new immutable TIFF in the library using the
+local conversion runtime. Only a verified worker result and a nonempty regular
+file can be atomically promoted to a new dataset ID. The original file and any
+existing story references remain intact. The prepared source keeps attribution,
+provenance and authored presentation, adds its parent source ID and conversion
+history, and publishes through the ordinary included-asset path.
+
+`POST /api/data-library/:id/prepare` starts this job for uploaded workspace TIFFs.
+It accepts no caller-supplied filesystem paths or output options. Job polling,
+installation approval, cancellation and retry use `/api/conversion-jobs/:id`.
+Concurrent requests for the same source reattach to its active job.
+
 The loopback API adds `GET/POST /api/data-library`,
 `GET /api/data-library/:id/content` (including byte ranges), and
 `POST /api/data-library/:id/stories/:storyId`. The browser receives source records

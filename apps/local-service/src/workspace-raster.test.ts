@@ -1,0 +1,169 @@
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, expect, it } from "vitest";
+import {
+  ProjectStore,
+  WorkspaceDataStore,
+  resolveProjectAsset,
+} from "@earth-stories/project-store";
+import {
+  CONVERSION_PROTOCOL_VERSION,
+  type ConversionJobEvent,
+} from "@earth-stories/story-schema";
+import { ConversionJobs } from "./conversion-jobs.js";
+import type { ConversionRuntime } from "./conversion-runtime.js";
+
+const roots: string[] = [];
+afterEach(async () => {
+  for (const root of roots.splice(0))
+    await rm(root, { recursive: true, force: true });
+});
+async function fixture(execute: ConversionRuntime["execute"]) {
+  const root = await mkdtemp(join(tmpdir(), "workspace-raster-"));
+  roots.push(root);
+  const store = new ProjectStore(root);
+  const library = new WorkspaceDataStore(root);
+  const source = await library.importFile(
+    "classes.tif",
+    (async function* () {
+      yield Buffer.from("original");
+    })(),
+    1024,
+  );
+  const jobs = new ConversionJobs(store, { execute } as ConversionRuntime);
+  return { root, store, library, source, jobs };
+}
+function result(
+  request: any,
+  output: Record<string, unknown>,
+): ConversionJobEvent {
+  return {
+    protocol: CONVERSION_PROTOCOL_VERSION,
+    requestId: request.requestId,
+    type: "result",
+    status: "succeeded",
+    output,
+    tools: [{ name: "rio-cogeo", version: "test" }],
+    warnings: [],
+  };
+}
+it("publishes a prepared workspace copy only after worker success, preserving original and provenance", async () => {
+  const f = await fixture(async (raw, emit) => {
+    const request = raw as any;
+    expect(request).toMatchObject({
+      operation: "prepare",
+      capability: "raster",
+    });
+    expect(await readFile(request.input.path, "utf8")).toBe("original");
+    await writeFile(request.options.outputPath, "optimized");
+    emit(
+      result(request, {
+        path: request.options.outputPath,
+        categories: [
+          { value: 0, color: "#440154" },
+          { value: 1, color: "#fde725" },
+        ],
+      }),
+    );
+    expect((await f.library.list()).sources).toHaveLength(1);
+  });
+  const job = await f.jobs.createWorkspaceRaster(f.source.id);
+  await f.jobs.whenIdle();
+  expect(job.status).toBe("succeeded");
+  const terminal = job.events.at(-1);
+  expect(terminal?.type).toBe("result");
+  if (terminal?.type !== "result") throw Error("missing result");
+  const prepared = terminal.output.source as any;
+  expect(prepared).toMatchObject({
+    kind: "cog",
+    sizeBytes: 9,
+    provenance: { parentSourceId: f.source.id },
+    presentation: {
+      rescale: [0, 1],
+      categoryColors: { "0": "#440154", "1": "#fde725" },
+    },
+  });
+  expect(prepared.id).not.toBe(f.source.id);
+  expect(JSON.stringify(job)).not.toContain(f.root);
+  expect(await f.library.read(f.source.id)).toEqual(f.source);
+  expect(
+    await readFile(
+      await resolveProjectAsset(join(f.root, "preview"), prepared.locator),
+      "utf8",
+    ),
+  ).toBe("optimized");
+  expect((await f.library.list()).sources).toHaveLength(2);
+  expect(
+    (await readdir(join(f.root, ".data-library"))).filter((x) =>
+      x.startsWith(".pending"),
+    ),
+  ).toEqual([]);
+});
+it.each(["failure", "missing-result", "wrong-path"])(
+  "does not publish %s and can retry",
+  async (mode) => {
+    let fail = true;
+    const f = await fixture(async (raw, emit) => {
+      const request = raw as any;
+      await writeFile(request.options.outputPath, "partial");
+      if (fail && mode === "failure") throw Error("worker failed");
+      if (fail && mode === "missing-result") return;
+      emit(
+        result(request, {
+          path: fail ? "/tmp/not-the-output" : request.options.outputPath,
+        }),
+      );
+    });
+    const job = await f.jobs.createWorkspaceRaster(f.source.id);
+    await f.jobs.whenIdle();
+    expect(job.status).toBe("failed");
+    expect((await f.library.list()).sources).toEqual([f.source]);
+    expect(
+      (await readdir(join(f.root, ".data-library"))).filter((x) =>
+        x.startsWith(".pending"),
+      ),
+    ).toEqual([]);
+    fail = false;
+    expect(f.jobs.retry(job.id)).not.toBeNull();
+    await f.jobs.whenIdle();
+    expect(job.status).toBe("succeeded");
+  },
+);
+it("cancels a running workspace preparation without publishing partial data", async () => {
+  let entered!: () => void;
+  const started = new Promise<void>((r) => (entered = r));
+  const f = await fixture(async (raw, emit, signal) => {
+    entered();
+    await new Promise<void>((r) =>
+      signal!.addEventListener("abort", () => r(), { once: true }),
+    );
+    const request = raw as any;
+    await writeFile(request.options.outputPath, "partial");
+    emit(result(request, { path: request.options.outputPath }));
+  });
+  const job = await f.jobs.createWorkspaceRaster(f.source.id);
+  await started;
+  expect(f.jobs.cancel(job.id)).toBe(true);
+  await f.jobs.whenIdle();
+  expect(job.status).toBe("cancelled");
+  expect((await f.library.list()).sources).toEqual([f.source]);
+});
+it("rejects remote sources and refuses workspace jobs during shutdown", async () => {
+  const f = await fixture(async () => {});
+  const remote = await f.library.connect({
+    id: "remote",
+    kind: "cog",
+    label: "Remote",
+    locator: "https://example.org/file.tif",
+    delivery: "connected",
+  });
+  await expect(f.jobs.createWorkspaceRaster(remote.id)).rejects.toThrow(
+    /uploaded/i,
+  );
+  f.jobs.refuseNewJobs();
+  await expect(f.jobs.createWorkspaceRaster(f.source.id)).rejects.toThrow(
+    /shutting down/i,
+  );
+  expect(f.jobs.activity()).toBe(0);
+});

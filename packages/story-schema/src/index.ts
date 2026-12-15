@@ -38,3 +38,5 @@ export * from "./publicationComposition.js";
 export * from "./manualStorytelling.js";
 
 export * from "./mapCapabilities.js";
+
+export { categoricalPresentation } from "./categoricalPreparation.js";

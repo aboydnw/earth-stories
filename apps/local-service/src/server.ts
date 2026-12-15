@@ -464,6 +464,19 @@ export function createLocalServer(
         json(response, 201, source);
         return;
       }
+      const libraryPreparation = url.pathname.match(
+        /^\/api\/data-library\/([^/]+)\/prepare$/,
+      );
+      if (libraryPreparation && request.method === "POST") {
+        json(
+          response,
+          202,
+          await conversionJobs.createWorkspaceRaster(
+            decodeURIComponent(libraryPreparation[1]),
+          ),
+        );
+        return;
+      }
       const libraryDetails = url.pathname.match(
         /^\/api\/data-library\/([^/]+)$/,
       );

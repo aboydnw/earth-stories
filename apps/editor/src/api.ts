@@ -281,6 +281,17 @@ export async function startConversion(
   );
 }
 
+export async function startWorkspaceRasterPreparation(
+  id: string,
+): Promise<ConversionJobSnapshot> {
+  return parseConversionJob(
+    await request<unknown>(
+      `/api/data-library/${encodeURIComponent(id)}/prepare`,
+      { method: "POST" },
+    ),
+  );
+}
+
 export async function getConversionJob(
   id: string,
 ): Promise<ConversionJobSnapshot> {

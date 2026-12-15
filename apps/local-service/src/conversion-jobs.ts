@@ -3,11 +3,16 @@ import type { Stats } from "node:fs";
 import { basename, extname, relative, resolve } from "node:path";
 import {
   CONVERSION_PROTOCOL_VERSION,
+  categoricalPresentation,
+  sourcePresentationSchema,
   conversionCapabilitySchema,
   conversionOperationSchema,
   type ConversionJobEvent,
 } from "@earth-stories/story-schema";
-import type { ProjectStore } from "@earth-stories/project-store";
+import {
+  WorkspaceDataStore,
+  type ProjectStore,
+} from "@earth-stories/project-store";
 import { ConversionRuntime } from "./conversion-runtime.js";
 
 export type ConversionJobStatus =
@@ -44,6 +49,7 @@ export class ConversionJobs {
   readonly #jobs = new Map<string, ConversionJobSnapshot>();
   readonly #controllers = new Map<string, AbortController>();
   readonly #requests = new Map<string, Record<string, unknown>>();
+  readonly #workspaceSources = new Map<string, string>();
   readonly #idleWaiters = new Set<() => void>();
   readonly #runtime: ConversionRuntime;
   readonly #store: ProjectStore;
@@ -78,7 +84,12 @@ export class ConversionJobs {
   cancel(id: string): boolean {
     const controller = this.#controllers.get(id);
     const snapshot = this.#jobs.get(id);
-    if (!controller || !snapshot) return false;
+    if (
+      !controller ||
+      !snapshot ||
+      !["queued", "running", "awaiting-approval"].includes(snapshot.status)
+    )
+      return false;
     snapshot.status = "cancelled";
     snapshot.updatedAt = new Date().toISOString();
     controller.abort();
@@ -125,6 +136,121 @@ export class ConversionJobs {
   whenIdle(): Promise<void> {
     if (this.#controllers.size === 0) return Promise.resolve();
     return new Promise((resolveIdle) => this.#idleWaiters.add(resolveIdle));
+  }
+
+  async createWorkspaceRaster(
+    sourceId: string,
+  ): Promise<ConversionJobSnapshot> {
+    if (!this.#accepting)
+      throw new Error(
+        "The local service is shutting down and cannot start new jobs.",
+      );
+    const source = await new WorkspaceDataStore(this.#store.root).read(
+      sourceId,
+    );
+    if (
+      source.kind !== "cog" ||
+      !source.locator.startsWith(`workspace-data/${sourceId}/`)
+    )
+      throw new Error("Choose an uploaded workspace TIFF to prepare.");
+    if (!this.#accepting)
+      throw new Error(
+        "The local service is shutting down and cannot start new jobs.",
+      );
+    // Repeated clicks/reconnecting clients reattach to the same active preparation.
+    for (const [id, existing] of this.#workspaceSources) {
+      if (existing === sourceId && this.#controllers.has(id))
+        return this.#jobs.get(id)!;
+    }
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const snapshot: ConversionJobSnapshot = {
+      id,
+      projectId: `workspace:${sourceId}`,
+      status: "queued",
+      events: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.#jobs.set(id, snapshot);
+    this.#workspaceSources.set(id, sourceId);
+    this.#requests.set(id, {});
+    const controller = new AbortController();
+    this.#controllers.set(id, controller);
+    void this.#run(snapshot, {}, controller);
+    return snapshot;
+  }
+
+  async #prepareWorkspaceRaster(
+    snapshot: ConversionJobSnapshot,
+    sourceId: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const library = new WorkspaceDataStore(this.#store.root);
+    let completed: Extract<ConversionJobEvent, { type: "result" }> | undefined;
+    const source = await library.prepareRasterCopy(
+      sourceId,
+      async (input, output) => {
+        await this.#runtime.execute(
+          {
+            protocol: CONVERSION_PROTOCOL_VERSION,
+            requestId: snapshot.id,
+            projectId: snapshot.projectId,
+            operation: "prepare",
+            capability: "raster",
+            input: {
+              path: input,
+              filename: basename(input),
+              sizeBytes: (await this.#stat(input)).size,
+              mediaType: null,
+            },
+            options: { outputPath: output },
+          },
+          (event) => {
+            if (signal.aborted) return;
+            if (event.type === "result") {
+              completed = event;
+              return;
+            }
+            if (event.type === "failure") throw new Error(event.message);
+            snapshot.events.push(event);
+            snapshot.updatedAt = new Date().toISOString();
+            snapshot.status =
+              event.type === "provisioning-disclosure"
+                ? "awaiting-approval"
+                : "running";
+          },
+          signal,
+        );
+        signal.throwIfAborted();
+        if (!completed || completed.output.path !== output)
+          throw new Error(
+            "The raster worker did not return the expected verified output.",
+          );
+        // Embedded palettes already render natively; do not quantize their class indices.
+        const categorical = completed.output.hasColorTable
+          ? null
+          : categoricalPresentation(completed.output);
+        return {
+          presentation: categorical
+            ? sourcePresentationSchema.parse(categorical)
+            : undefined,
+          transformation: `Prepared a compressed, tiled COG with nearest-neighbor overviews using ${completed.tools.map((tool) => `${tool.name} ${tool.version}`).join(", ")}.`,
+        };
+      },
+      signal,
+    );
+    // Atomic publication is the commit point: cancellation cannot undo this copy.
+    snapshot.events.push({
+      protocol: CONVERSION_PROTOCOL_VERSION,
+      requestId: snapshot.id,
+      type: "result",
+      status: "succeeded",
+      output: { source },
+      tools: completed!.tools,
+      warnings: completed!.warnings,
+    });
+    snapshot.status = "succeeded";
   }
 
   async create(
@@ -216,6 +342,15 @@ export class ConversionJobs {
     snapshot.status = "running";
     snapshot.updatedAt = new Date().toISOString();
     try {
+      const workspaceSource = this.#workspaceSources.get(snapshot.id);
+      if (workspaceSource) {
+        await this.#prepareWorkspaceRaster(
+          snapshot,
+          workspaceSource,
+          controller.signal,
+        );
+        return;
+      }
       await this.#runtime.execute(
         request,
         (event) => {

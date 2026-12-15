@@ -9,6 +9,7 @@ import {
   readdir,
   realpath,
   rename,
+  lstat,
   rm,
 } from "node:fs/promises";
 import {
@@ -239,6 +240,72 @@ export class WorkspaceDataStore {
       );
       await this.writeRecord(staging, source);
       await rename(staging, join(directory, id));
+      return source;
+    } catch (cause) {
+      await rm(staging, { recursive: true, force: true });
+      throw cause;
+    }
+  }
+  /** Stage a new immutable raster; only the service supplies the preparation callback. */
+  async prepareRasterCopy(
+    id: string,
+    prepare: (
+      input: string,
+      output: string,
+    ) => Promise<{
+      presentation?: ProjectSource["presentation"];
+      transformation: string;
+    }>,
+    signal: AbortSignal,
+  ): Promise<ProjectSource> {
+    const original = await this.read(id);
+    if (
+      original.kind !== "cog" ||
+      !original.locator.startsWith(`workspace-data/${id}/`)
+    )
+      throw new Error("Choose an uploaded workspace TIFF to prepare.");
+    const input = await resolveProjectAsset(
+      join(this.root, "library-preview"),
+      original.locator,
+    );
+    const library = await this.directory();
+    const nextId = randomUUID();
+    const staging = join(library, `.pending-${nextId}`);
+    await mkdir(staging);
+    try {
+      signal.throwIfAborted();
+      const output = join(staging, "data.tif");
+      const metadata = await prepare(input, output);
+      signal.throwIfAborted();
+      const info = await lstat(output);
+      if (
+        !info.isFile() ||
+        info.size === 0 ||
+        !inside(await realpath(staging), await realpath(output))
+      )
+        throw new Error(
+          "Prepared raster is missing, empty, or outside its staging directory.",
+        );
+      const source = projectSourceSchema.parse({
+        ...original,
+        id: nextId,
+        label: `${original.label} (prepared)`,
+        locator: `workspace-data/${nextId}/data.tif`,
+        delivery: "included",
+        sizeBytes: info.size,
+        presentation: original.presentation ?? metadata.presentation,
+        provenance: {
+          ...original.provenance,
+          parentSourceId: original.id,
+          transformations: [
+            ...original.provenance.transformations,
+            metadata.transformation,
+          ],
+        },
+      });
+      await this.writeRecord(staging, source);
+      signal.throwIfAborted();
+      await rename(staging, join(library, nextId));
       return source;
     } catch (cause) {
       await rm(staging, { recursive: true, force: true });

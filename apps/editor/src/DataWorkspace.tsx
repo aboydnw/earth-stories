@@ -1,3 +1,4 @@
+import { WorkspaceRasterPreparation } from "./WorkspaceRasterPreparation";
 import { SourceDetailsEditor } from "./SourceDetailsEditor";
 import { sourceChapterIds } from "./sourceUsage";
 import {
@@ -106,6 +107,9 @@ export function DataWorkspace({
   selectedDatasetId: string | null;
   onDatasetChange: (id: string | null) => void;
 }) {
+  const [preparations, setPreparations] = useState<
+    Record<string, { source: ProjectSource; openRequest: number }>
+  >({});
   const [librarySources, setLibrarySources] = useState<ProjectSource[]>([]);
   const [invalidEntries, setInvalidEntries] = useState<
     { id: string; reason: string }[]
@@ -282,44 +286,50 @@ export function DataWorkspace({
     }
   }
 
-  if (selected)
-    return (
-      <DataMapViewer
-        item={selected}
-        key={selected.key}
-        onSave={
-          selected.example
-            ? undefined
-            : async (source) => {
-                if (selected.library) {
-                  const saved = await updateWorkspaceData(source);
-                  setLibrarySources((current) =>
-                    current.map((s) => (s.id === saved.id ? saved : s)),
-                  );
-                } else {
-                  const latest = await openProject(selected.project.id);
-                  const saved = await saveProject({
-                    ...latest,
-                    sources: latest.sources.map((s) =>
-                      s.id === source.id ? source : s,
-                    ),
-                  });
-                  setLoadedProjects((current) =>
-                    current.map((p) => (p.id === saved.id ? saved : p)),
-                  );
-                }
+  const content = selected ? (
+    <DataMapViewer
+      item={selected}
+      key={selected.key}
+      onSave={
+        selected.example
+          ? undefined
+          : async (source) => {
+              if (selected.library) {
+                const saved = await updateWorkspaceData(source);
+                setLibrarySources((current) =>
+                  current.map((s) => (s.id === saved.id ? saved : s)),
+                );
+              } else {
+                const latest = await openProject(selected.project.id);
+                const saved = await saveProject({
+                  ...latest,
+                  sources: latest.sources.map((s) =>
+                    s.id === source.id ? source : s,
+                  ),
+                });
+                setLoadedProjects((current) =>
+                  current.map((p) => (p.id === saved.id ? saved : p)),
+                );
               }
-        }
-        onBack={() => onDatasetChange(null)}
-        onOpenStory={
-          selected.example || selected.library
-            ? undefined
-            : () => onOpenStory(selected.project.id)
-        }
-      />
-    );
-
-  return (
+            }
+      }
+      onPrepare={() =>
+        setPreparations((current) => ({
+          ...current,
+          [selected.source.id]: {
+            source: selected.source,
+            openRequest: (current[selected.source.id]?.openRequest ?? 0) + 1,
+          },
+        }))
+      }
+      onBack={() => onDatasetChange(null)}
+      onOpenStory={
+        selected.example || selected.library
+          ? undefined
+          : () => onOpenStory(selected.project.id)
+      }
+    />
+  ) : (
     <>
       <main className="workspace-main data-workspace" id="main-content">
         <header className="data-workspace__intro">
@@ -490,7 +500,7 @@ export function DataWorkspace({
           {addMode === "upload" ? (
             <FormField
               label="Local dataset"
-              hint="GeoTIFF, GeoJSON, PMTiles, or GeoParquet"
+              hint="GeoTIFF, GeoJSON, PMTiles, or GeoParquet. After uploading a TIFF, open it and choose Prepare faster map copy."
               required
             >
               <FileInput
@@ -589,6 +599,32 @@ export function DataWorkspace({
       </PanelShell>
     </>
   );
+  return (
+    <>
+      {content}
+      {Object.values(preparations).map(({ source, openRequest }) => (
+        <WorkspaceRasterPreparation
+          key={source.id}
+          source={source}
+          openRequest={openRequest}
+          onPrepared={(prepared) => {
+            setLibrarySources((current) => [
+              ...current.filter((item) => item.id !== prepared.id),
+              prepared,
+            ]);
+            setPreparations((current) => {
+              const next = { ...current };
+              delete next[source.id];
+              return next;
+            });
+            setAddNotice(`${prepared.label} is ready to use.`);
+            if (selectedDatasetId === `library:${source.id}`)
+              onDatasetChange(`library:${prepared.id}`);
+          }}
+        />
+      ))}
+    </>
+  );
 }
 
 function DataMapViewer({
@@ -596,8 +632,10 @@ function DataMapViewer({
   onBack,
   onOpenStory,
   onSave,
+  onPrepare,
 }: {
   item: DataItem;
+  onPrepare: () => void;
   onSave?: (source: ProjectSource) => Promise<void>;
   onBack: () => void;
   onOpenStory?: () => void;
@@ -715,6 +753,15 @@ function DataMapViewer({
               </ActionButton>
             </div>
           )}
+          {item.library &&
+          item.source.kind === "cog" &&
+          item.source.locator.startsWith("workspace-data/") ? (
+            <div className="data-map-viewer__actions">
+              <ActionButton variant="surface" type="button" onClick={onPrepare}>
+                Prepare faster map copy
+              </ActionButton>
+            </div>
+          ) : null}
           <PanelShell
             open={draft !== null}
             title="Dataset details"

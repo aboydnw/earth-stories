@@ -8,6 +8,7 @@ import {
   render,
   screen,
   within,
+  waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
@@ -18,6 +19,8 @@ import {
 import { EarthStoriesProvider } from "@earth-stories/ui";
 import { DataWorkspace } from "./DataWorkspace";
 import {
+  startWorkspaceRasterPreparation,
+  getConversionJob,
   listWorkspaceData,
   uploadWorkspaceData,
   updateWorkspaceData,
@@ -25,6 +28,9 @@ import {
   type ProjectSummary,
 } from "./api";
 vi.mock("./api", () => ({
+  startWorkspaceRasterPreparation: vi.fn(),
+  getConversionJob: vi.fn(),
+  actOnConversionJob: vi.fn(),
   listWorkspaceData: vi.fn(),
   uploadWorkspaceData: vi.fn(),
   updateWorkspaceData: vi.fn(),
@@ -151,4 +157,70 @@ it("shows an unreadable entry without hiding usable shared data", async () => {
   ).toBeTruthy();
   expect(screen.getByText("Unavailable dataset broken")).toBeTruthy();
   expect(screen.getByText("Dataset record is invalid.")).toBeTruthy();
+});
+
+it("keeps preparation alive after closing the panel and returning to Data", async () => {
+  const raster = projectSourceSchema.parse({
+    ...source,
+    label: "classes.tif",
+    kind: "cog",
+    locator: "workspace-data/" + source.id + "/data.tif",
+  });
+  const prepared = projectSourceSchema.parse({
+    ...raster,
+    id: "prepared-copy",
+    label: "classes.tif (prepared)",
+  });
+  vi.mocked(listWorkspaceData).mockResolvedValue({
+    sources: [raster],
+    invalidEntries: [],
+  });
+  const job = {
+    id: "preparation",
+    projectId: "workspace:" + source.id,
+    status: "running" as const,
+    events: [],
+    createdAt: "now",
+    updatedAt: "now",
+  };
+  vi.mocked(startWorkspaceRasterPreparation).mockResolvedValue(job);
+  let finish!: (value: any) => void;
+  vi.mocked(getConversionJob).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  render(<Harness projects={[]} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: /classes.tif, cog/ }),
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Prepare faster map copy" }),
+  );
+  await screen.findByRole("status", { name: "Preparing raster" });
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(screen.getByRole("button", { name: "Back to data" }));
+  await waitFor(() => expect(finish).toBeTypeOf("function"), { timeout: 2000 });
+  finish({
+    ...job,
+    status: "succeeded",
+    events: [
+      {
+        protocol: "earth-stories/conversion/v1",
+        requestId: job.id,
+        type: "result",
+        status: "succeeded",
+        output: { source: prepared },
+        tools: [],
+        warnings: [],
+      },
+    ],
+  });
+  expect(
+    await screen.findByRole("button", {
+      name: /classes.tif \(prepared\), cog/,
+    }),
+  ).toBeTruthy();
+  expect(startWorkspaceRasterPreparation).toHaveBeenCalledTimes(1);
 });

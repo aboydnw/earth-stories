@@ -1,0 +1,207 @@
+import { useEffect, useRef, useState } from "react";
+import { ActionButton, BrandSpinner, PanelShell } from "@earth-stories/ui";
+import {
+  projectSourceSchema,
+  type ProjectSource,
+} from "@earth-stories/story-schema";
+import {
+  actOnConversionJob,
+  getConversionJob,
+  startWorkspaceRasterPreparation,
+  type ConversionJobSnapshot,
+} from "./api";
+import { isMissingJobError } from "./httpErrors";
+import { ProvisioningDialog } from "./ProvisioningDialog";
+
+export function WorkspaceRasterPreparation({
+  source,
+  openRequest,
+  onPrepared,
+}: {
+  source: ProjectSource;
+  openRequest: number;
+  onPrepared(source: ProjectSource): void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [job, setJob] = useState<ConversionJobSnapshot | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const handled = useRef<string | null>(null);
+  const onPreparedRef = useRef(onPrepared);
+  onPreparedRef.current = onPrepared;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  async function action(kind?: "acknowledge" | "cancel" | "retry" | "check") {
+    setPending(true);
+    setError(null);
+    try {
+      const next =
+        job && kind
+          ? kind === "check"
+            ? await getConversionJob(job.id)
+            : await actOnConversionJob(job.id, kind)
+          : await startWorkspaceRasterPreparation(source.id);
+      if (mounted.current) setJob(next);
+    } catch (cause) {
+      if (mounted.current) {
+        if (isMissingJobError(cause)) setJob(null);
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Could not prepare this raster.",
+        );
+      }
+    } finally {
+      if (mounted.current) setPending(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!job || error || pending) return;
+    if (job.status === "succeeded" && handled.current !== job.id) {
+      handled.current = job.id;
+      try {
+        const result = [...job.events]
+          .reverse()
+          .find((event) => event.type === "result");
+        if (result?.type !== "result")
+          throw new Error("The prepared copy was not returned.");
+        onPreparedRef.current(projectSourceSchema.parse(result.output.source));
+      } catch (cause) {
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Could not open the prepared copy.",
+        );
+      }
+      return;
+    }
+    if (job.status !== "running" && job.status !== "queued") return;
+    let active = true;
+    const timer = setTimeout(() => {
+      getConversionJob(job.id)
+        .then((next) => {
+          if (active) setJob(next);
+        })
+        .catch((cause) => {
+          if (active) {
+            if (isMissingJobError(cause)) setJob(null);
+            setError(
+              cause instanceof Error
+                ? cause.message
+                : "Could not check preparation progress.",
+            );
+          }
+        });
+    }, 750);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [job, error, pending]);
+
+  const requested = useRef(0);
+  useEffect(() => {
+    if (requested.current === openRequest) return;
+    requested.current = openRequest;
+    setOpen(true);
+    if (!job && !pending) void action();
+  }, [openRequest]);
+
+  const disclosure = [...(job?.events ?? [])]
+    .reverse()
+    .find((event) => event.type === "provisioning-disclosure");
+  const progress = [...(job?.events ?? [])]
+    .reverse()
+    .find((event) => event.type === "progress");
+  const failure = [...(job?.events ?? [])]
+    .reverse()
+    .find((event) => event.type === "failure");
+  const busy = job?.status === "running" || job?.status === "queued";
+  const failed = job?.status === "failed" || job?.status === "cancelled";
+  return (
+    <>
+      <PanelShell
+        open={open}
+        onOpenChange={setOpen}
+        title="Prepare faster map copy"
+      >
+        <p>
+          Create a compressed, tiled copy with lower-resolution overviews for
+          faster maps. Your original and existing stories stay unchanged. Use
+          the prepared copy in new map layers.
+        </p>
+        <p>
+          Closing this panel leaves preparation running. The prepared copy is
+          saved in the workspace library.
+        </p>
+        {error || (failed && failure?.type === "failure") ? (
+          <p role="alert">
+            {error ??
+              (failure?.type === "failure"
+                ? failure.message
+                : "Preparation failed.")}
+          </p>
+        ) : null}
+        {pending || (busy && !error) ? (
+          <div aria-live="polite">
+            <BrandSpinner size="sm" label="Preparing raster" />
+            {progress?.type === "progress"
+              ? progress.message
+              : "Preparing raster…"}
+          </div>
+        ) : null}
+        {job?.status === "awaiting-approval" &&
+        disclosure?.type === "provisioning-disclosure" ? (
+          <fieldset disabled={pending}>
+            <ProvisioningDialog
+              disclosure={disclosure}
+              returnHint="Reopen Prepare faster map copy on this dataset to review the installation."
+              onAcknowledge={() => void action("acknowledge")}
+              onCancel={() => void action("cancel")}
+            />
+          </fieldset>
+        ) : null}
+        {busy ? (
+          <ActionButton
+            variant="ghost"
+            type="button"
+            disabled={pending}
+            onClick={() => void action("cancel")}
+          >
+            Cancel preparation
+          </ActionButton>
+        ) : null}
+        {failed ? (
+          <ActionButton
+            variant="surface"
+            type="button"
+            disabled={pending}
+            onClick={() => void action("retry")}
+          >
+            Retry preparation
+          </ActionButton>
+        ) : null}
+        {error && !failed ? (
+          <ActionButton
+            variant="surface"
+            type="button"
+            disabled={pending}
+            onClick={() => void action(job ? "check" : undefined)}
+          >
+            {job ? "Check preparation" : "Retry preparation"}
+          </ActionButton>
+        ) : null}
+        {job?.status === "cancelled" && !failure ? (
+          <p>Preparation cancelled. Your original is unchanged.</p>
+        ) : null}
+      </PanelShell>
+    </>
+  );
+}

@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import { EarthStoriesProvider } from "@earth-stories/ui";
+import { projectSourceSchema } from "@earth-stories/story-schema";
+import { WorkspaceRasterPreparation } from "./WorkspaceRasterPreparation";
+import {
+  startWorkspaceRasterPreparation,
+  getConversionJob,
+  actOnConversionJob,
+} from "./api";
+vi.mock("./api", () => ({
+  startWorkspaceRasterPreparation: vi.fn(),
+  getConversionJob: vi.fn(),
+  actOnConversionJob: vi.fn(),
+}));
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+const source = projectSourceSchema.parse({
+  id: "12345678-1234-1234-1234-123456789012",
+  label: "Classes",
+  kind: "cog",
+  locator: "workspace-data/12345678-1234-1234-1234-123456789012/data.tif",
+  delivery: "included",
+});
+const job = {
+  id: "job",
+  projectId: "workspace:source",
+  status: "running" as const,
+  events: [],
+  createdAt: "now",
+  updatedAt: "now",
+};
+function show(onPrepared = vi.fn()) {
+  render(
+    <EarthStoriesProvider>
+      <WorkspaceRasterPreparation
+        source={source}
+        openRequest={1}
+        onPrepared={onPrepared}
+      />
+    </EarthStoriesProvider>,
+  );
+  return onPrepared;
+}
+it("prepares a copy and reports the validated source only after completion", async () => {
+  vi.mocked(startWorkspaceRasterPreparation).mockResolvedValue(job);
+  const prepared = { ...source, id: "prepared", label: "Classes (prepared)" };
+  let finish!: (value: any) => void;
+  vi.mocked(getConversionJob).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const done = show();
+  expect(
+    await screen.findByRole("status", { name: "Preparing raster" }),
+  ).toBeTruthy();
+  await waitFor(() => expect(finish).toBeTypeOf("function"), { timeout: 2000 });
+  finish({
+    ...job,
+    status: "succeeded",
+    events: [
+      {
+        protocol: "earth-stories/conversion/v1",
+        requestId: "job",
+        type: "result",
+        status: "succeeded",
+        output: { source: prepared },
+        tools: [],
+        warnings: [],
+      },
+    ],
+  });
+  await waitFor(
+    () =>
+      expect(done).toHaveBeenCalledWith(projectSourceSchema.parse(prepared)),
+    { timeout: 2000 },
+  );
+  expect(startWorkspaceRasterPreparation).toHaveBeenCalledWith(source.id);
+});
+it("waits for explicit tool-install approval and permits cancellation", async () => {
+  const pending = {
+    ...job,
+    status: "awaiting-approval" as const,
+    events: [
+      {
+        protocol: "earth-stories/conversion/v1" as const,
+        requestId: "job",
+        type: "provisioning-disclosure" as const,
+        capability: "raster" as const,
+        capabilityName: "Raster preparation",
+        versions: ["GDAL test"],
+        estimatedBytes: 1000000,
+        estimateKind: "estimated-apparent-installed-footprint" as const,
+        destination: "tools",
+        credits: [{ name: "rio-cogeo", license: "BSD-3-Clause" }],
+      },
+    ],
+  };
+  vi.mocked(startWorkspaceRasterPreparation).mockResolvedValue(pending);
+  vi.mocked(actOnConversionJob).mockResolvedValue({
+    ...job,
+    status: "cancelled",
+  });
+  show();
+  expect(
+    await screen.findByRole("button", { name: "Install tools and continue" }),
+  ).toBeTruthy();
+  expect(actOnConversionJob).not.toHaveBeenCalled();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Cancel preparation" }),
+  );
+  expect(actOnConversionJob).toHaveBeenCalledWith("job", "cancel");
+  expect(
+    await screen.findByRole("button", { name: "Retry preparation" }),
+  ).toBeTruthy();
+});
+it("keeps worker failures recoverable without reporting a prepared source", async () => {
+  vi.mocked(startWorkspaceRasterPreparation).mockResolvedValue({
+    ...job,
+    status: "failed",
+    events: [
+      {
+        protocol: "earth-stories/conversion/v1",
+        requestId: "job",
+        type: "failure",
+        status: "failed",
+        code: "runtime-error",
+        message: "Disk full",
+        retryable: true,
+        details: {},
+      },
+    ],
+  });
+  vi.mocked(actOnConversionJob).mockResolvedValue(job);
+  vi.mocked(getConversionJob).mockImplementation(() => new Promise(() => {}));
+  const done = show();
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    "Disk full",
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Retry preparation" }),
+  );
+  expect(actOnConversionJob).toHaveBeenCalledWith("job", "retry");
+  expect(done).not.toHaveBeenCalled();
+});
