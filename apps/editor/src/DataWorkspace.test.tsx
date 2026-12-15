@@ -21,6 +21,7 @@ import { DataWorkspace } from "./DataWorkspace";
 import {
   startWorkspaceRasterPreparation,
   getConversionJob,
+  deleteWorkspaceData,
   listWorkspaceData,
   uploadWorkspaceData,
   updateWorkspaceData,
@@ -31,6 +32,7 @@ vi.mock("./api", () => ({
   startWorkspaceRasterPreparation: vi.fn(),
   getConversionJob: vi.fn(),
   actOnConversionJob: vi.fn(),
+  deleteWorkspaceData: vi.fn(),
   listWorkspaceData: vi.fn(),
   uploadWorkspaceData: vi.fn(),
   updateWorkspaceData: vi.fn(),
@@ -223,4 +225,101 @@ it("keeps preparation alive after closing the panel and returning to Data", asyn
     }),
   ).toBeTruthy();
   expect(startWorkspaceRasterPreparation).toHaveBeenCalledTimes(1);
+});
+
+it("offers original download and deletion separately from opening a dataset", async () => {
+  vi.mocked(listWorkspaceData).mockResolvedValue({
+    sources: [source],
+    invalidEntries: [],
+  });
+  vi.mocked(deleteWorkspaceData).mockResolvedValue(undefined);
+  render(<Harness projects={[]} />);
+  const download = await screen.findByRole("link", {
+    name: /Download original/,
+  });
+  expect(download.getAttribute("href")).toBe(
+    `/api/data-library/${source.id}/original`,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Delete places.geojson" }),
+  );
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+  expect(deleteWorkspaceData).not.toHaveBeenCalled();
+  await userEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Delete dataset",
+    }),
+  );
+  await waitFor(() =>
+    expect(deleteWorkspaceData).toHaveBeenCalledWith(source.id),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: /places.geojson, local-geojson/ }),
+    ).toBeNull(),
+  );
+});
+
+it("automatically prepares an uploaded TIFF and opens only its ready representation", async () => {
+  const raster = projectSourceSchema.parse({
+    id: source.id,
+    label: "survey.tif",
+    kind: "cog",
+    locator: `workspace-data/${source.id}/data.tif`,
+    delivery: "included",
+  });
+  const ready = {
+    ...raster,
+    locator: `workspace-data/${source.id}/prepared.tif`,
+  };
+  vi.mocked(listWorkspaceData).mockResolvedValue({
+    sources: [],
+    invalidEntries: [],
+  });
+  vi.mocked(uploadWorkspaceData).mockResolvedValue(raster);
+  vi.mocked(startWorkspaceRasterPreparation).mockResolvedValue({
+    id: "auto",
+    projectId: `workspace:${source.id}`,
+    status: "succeeded",
+    createdAt: "now",
+    updatedAt: "now",
+    events: [
+      {
+        protocol: "earth-stories/conversion/v1",
+        requestId: "auto",
+        type: "result",
+        status: "succeeded",
+        output: { source: ready },
+        tools: [],
+        warnings: [],
+      },
+    ],
+  });
+  render(<Harness projects={[]} />);
+  await userEvent.click(screen.getAllByRole("button", { name: "Add data" })[0]);
+  const dialog = screen.getByRole("dialog");
+  await userEvent.upload(
+    within(dialog).getByLabelText(/Local dataset/),
+    new File(["pixels"], "survey.tif", { type: "image/tiff" }),
+  );
+  fireEvent.submit(
+    within(dialog).getByRole("button", { name: "Add data" }).closest("form")!,
+  );
+  await screen.findByText("Dataset preview");
+  expect(startWorkspaceRasterPreparation).toHaveBeenCalledWith(source.id);
+  expect(
+    screen.queryByRole("button", { name: "Prepare faster map copy" }),
+  ).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Edit details" }));
+  expect(
+    within(screen.getByRole("dialog")).getByRole("link", {
+      name: /Download original/,
+    }),
+  ).toBeTruthy();
+  await userEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Delete dataset",
+    }),
+  );
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
 });

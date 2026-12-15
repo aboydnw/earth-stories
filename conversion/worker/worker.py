@@ -256,17 +256,51 @@ def prepare_multidim(
     ]
 
 
+def raster_is_map_ready(path: Path) -> bool:
+    """Require valid COG layout and enough overview coverage for map display."""
+    import rasterio
+    from rio_cogeo.cogeo import cog_validate
+
+    try:
+        valid, _, _ = cog_validate(str(path), strict=True, quiet=True)
+        if not valid:
+            return False
+        with rasterio.open(path) as dataset:
+            if not dataset.crs or not dataset.count:
+                return False
+            if max(dataset.width, dataset.height) <= 512:
+                return True
+            return all(
+                dataset.overviews(band)
+                and max(dataset.width, dataset.height) / max(dataset.overviews(band)) <= 1024
+                for band in dataset.indexes
+            )
+    except Exception:
+        return False
+
+
 def prepare_raster(
-    path: Path, output: Path
+    path: Path, output: Path, optimize_if_needed: bool = False
 ) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
     # Keep the source grid, values, palette and nodata; nearest overviews also
     # preserve class codes in thematic rasters. Do not reproject to Web Mercator.
-    run_tool([
-        "rio", "cogeo", "create", str(path), str(output),
-        "--cog-profile", "deflate", "--blocksize", "512",
-        "--overview-resampling", "nearest", "--resampling", "nearest",
-        "--forward-band-tags", "--forward-ns-tags", "--quiet",
-    ])
+    if optimize_if_needed:
+        import rasterio
+        with rasterio.open(path) as dataset:
+            if not dataset.crs:
+                raise ValueError("This TIFF has no coordinate reference system (CRS). Define its CRS before importing it as map data.")
+            if not dataset.count or not dataset.width or not dataset.height:
+                raise ValueError("This TIFF has no usable raster bands or dimensions.")
+    if optimize_if_needed and raster_is_map_ready(path):
+        import shutil
+        shutil.copyfile(path, output)
+    else:
+        run_tool([
+            "rio", "cogeo", "create", str(path), str(output),
+            "--cog-profile", "deflate", "--blocksize", "512",
+            "--overview-resampling", "nearest", "--resampling", "nearest",
+            "--forward-band-tags", "--forward-ns-tags", "--quiet",
+        ])
     run_tool(["rio", "cogeo", "validate", str(output), "--strict"])
     try:
         categories = detect_categories(output)
@@ -464,7 +498,7 @@ def main(raw: dict[str, Any]) -> None:
         output_path = Path(str(options["outputPath"]))
         output_path.parent.mkdir(parents=True, exist_ok=True)
         if request.capability.value == "raster":
-            tools, categories = prepare_raster(path, output_path)
+            tools, categories = prepare_raster(path, output_path, optimize_if_needed=bool(options.get("optimizeIfNeeded")))
         elif request.capability.value == "vector":
             tools, warnings = prepare_vector(path, output_path, options)
         elif request.capability.value == "pointcloud":

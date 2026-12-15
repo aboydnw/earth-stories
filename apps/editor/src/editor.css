@@ -3568,3 +3568,30 @@ nav {
   display: grid;
   gap: 12px;
 }
+
+/* Dataset actions remain separate from the button that opens its map. */
+.data-list__entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--es-border);
+}
+.data-list__entry > .data-list__row {
+  flex: 1;
+  min-width: 0;
+}
+.data-list__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 700px) {
+  .data-list__entry {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .data-list__actions {
+    padding: 8px;
+  }
+}

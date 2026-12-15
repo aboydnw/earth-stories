@@ -51,6 +51,22 @@ function assertPublicHttpLocator(locator: string): void {
   )
     throw new Error(CONNECTION_MESSAGE);
 }
+/** Serializes library deletion against project reference commits. */
+export async function acquireLibraryReferenceLock(
+  root: string,
+): Promise<() => Promise<void>> {
+  const path = join(root, ".data-references.lock");
+  const lock = await acquireWriteLock(path, {
+    recoverDeadOwner: true,
+    busyMessage: "Workspace data is being updated. Try again in a moment.",
+    invalidMessage: "Invalid workspace data lock.",
+  });
+  return async () => {
+    await lock.close();
+    await rm(path, { force: true });
+  };
+}
+
 /** Resolve only local project files or the explicit managed library namespace. */
 export async function resolveProjectAsset(
   projectDirectory: string,
@@ -64,7 +80,9 @@ export async function resolveProjectAsset(
     if (
       parts.length !== 3 ||
       !ID.test(parts[1]) ||
-      !/^data\.(geojson|json|tif|tiff|pmtiles|parquet)$/.test(parts[2])
+      !/^(data\.(geojson|json|tif|tiff|pmtiles|parquet)|prepared\.tif)$/.test(
+        parts[2],
+      )
     )
       throw new Error("Invalid workspace data reference");
     const workspace = await realpath(dirname(root));
@@ -239,6 +257,11 @@ export class WorkspaceDataStore {
               },
       );
       await this.writeRecord(staging, source);
+      await copyFile(
+        join(staging, "source.json"),
+        join(staging, "original.json"),
+        constants.COPYFILE_EXCL,
+      );
       await rename(staging, join(directory, id));
       return source;
     } catch (cause) {
@@ -246,7 +269,64 @@ export class WorkspaceDataStore {
       throw cause;
     }
   }
-  /** Stage a new immutable raster; only the service supplies the preparation callback. */
+  /** The original is an attachment, never an alternate map layer. */
+  async original(
+    id: string,
+    visited = new Set<string>(),
+  ): Promise<{ path: string; filename: string }> {
+    if (visited.has(id)) throw new Error("Invalid original dataset chain");
+    visited.add(id);
+    const source = await this.read(id);
+    const directory = await this.directory();
+    let original = source;
+    try {
+      const file = await realpath(join(directory, id, "original.json"));
+      if (!inside(directory, file))
+        throw new Error("Original record points outside the library");
+      original = projectSourceSchema.parse(
+        JSON.parse(await readFile(file, "utf8")),
+      );
+      if (original.id !== id) throw new Error("Original dataset ID mismatch");
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code !== "ENOENT") throw cause;
+      if (
+        source.provenance.parentSourceId &&
+        workspaceDataLocator(source).startsWith(`workspace-data/${id}/`)
+      )
+        return this.original(source.provenance.parentSourceId, visited);
+    }
+    const locator = workspaceDataLocator(original);
+    if (!locator.startsWith(`workspace-data/${id}/`))
+      throw new Error("This dataset has no locally uploaded original.");
+    return {
+      path: await resolveProjectAsset(join(this.root, "preview"), locator),
+      filename: original.label,
+    };
+  }
+
+  async pendingRasterIds(snapshot?: ProjectSource[]): Promise<string[]> {
+    const sources = snapshot ?? (await this.list()).sources;
+    const directory = await this.directory();
+    const pending = await Promise.all(
+      sources.map(async (source) => {
+        if (
+          source.kind !== "cog" ||
+          !/^workspace-data\/[^/]+\/data\.tiff?$/.test(source.locator)
+        )
+          return null;
+        try {
+          await lstat(join(directory, source.id, "original.json"));
+          return source.id;
+        } catch (cause) {
+          if ((cause as NodeJS.ErrnoException).code === "ENOENT") return null;
+          throw cause;
+        }
+      }),
+    );
+    return pending.filter((id): id is string => id !== null);
+  }
+
+  /** Promote a validated map representation while preserving the uploaded bytes. */
   async prepareRasterCopy(
     id: string,
     prepare: (
@@ -258,23 +338,45 @@ export class WorkspaceDataStore {
     }>,
     signal: AbortSignal,
   ): Promise<ProjectSource> {
-    const original = await this.read(id);
+    const library = await this.directory();
+    const current = await this.read(id);
     if (
-      original.kind !== "cog" ||
-      !original.locator.startsWith(`workspace-data/${id}/`)
+      current.kind !== "cog" ||
+      !current.locator.startsWith(`workspace-data/${id}/`)
     )
       throw new Error("Choose an uploaded workspace TIFF to prepare.");
-    const input = await resolveProjectAsset(
-      join(this.root, "library-preview"),
-      original.locator,
-    );
-    const library = await this.directory();
-    const nextId = randomUUID();
-    const staging = join(library, `.pending-${nextId}`);
-    await mkdir(staging);
+    const directory = await realpath(join(library, id));
+    if (!inside(library, directory))
+      throw new Error("Dataset points outside the library");
+    const lockPath = join(directory, ".write.lock");
+    const lock = await acquireWriteLock(lockPath, {
+      recoverDeadOwner: true,
+      busyMessage:
+        "This dataset is busy. Wait for preparation or saving to finish.",
+      invalidMessage: "Invalid dataset lock.",
+    });
+    const staging = join(directory, `.pending-${randomUUID()}`);
     try {
+      const original = await this.read(id);
+      if (original.kind !== "cog") throw new Error("Choose a TIFF to prepare.");
+      if (original.locator.endsWith("/prepared.tif")) return original;
       signal.throwIfAborted();
-      const output = join(staging, "data.tif");
+      const input = await resolveProjectAsset(
+        join(this.root, "preview"),
+        original.locator,
+      );
+      // Older uploads did not snapshot original metadata at import time.
+      try {
+        await copyFile(
+          join(directory, "source.json"),
+          join(directory, "original.json"),
+          constants.COPYFILE_EXCL,
+        );
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
+      }
+      await mkdir(staging);
+      const output = join(staging, "prepared.tif");
       const metadata = await prepare(input, output);
       signal.throwIfAborted();
       const info = await lstat(output);
@@ -288,15 +390,11 @@ export class WorkspaceDataStore {
         );
       const source = projectSourceSchema.parse({
         ...original,
-        id: nextId,
-        label: `${original.label} (prepared)`,
-        locator: `workspace-data/${nextId}/data.tif`,
-        delivery: "included",
+        locator: `workspace-data/${id}/prepared.tif`,
         sizeBytes: info.size,
         presentation: original.presentation ?? metadata.presentation,
         provenance: {
           ...original.provenance,
-          parentSourceId: original.id,
           transformations: [
             ...original.provenance.transformations,
             metadata.transformation,
@@ -305,13 +403,56 @@ export class WorkspaceDataStore {
       });
       await this.writeRecord(staging, source);
       signal.throwIfAborted();
-      await rename(staging, join(library, nextId));
+      await rename(output, join(directory, "prepared.tif"));
+      // The record is the commit point. Original paths remain valid for older stories.
+      await rename(
+        join(staging, "source.json"),
+        join(directory, "source.json"),
+      );
       return source;
-    } catch (cause) {
+    } finally {
       await rm(staging, { recursive: true, force: true });
-      throw cause;
+      await lock.close();
+      await rm(lockPath, { force: true });
     }
   }
+  async remove(id: string, usage: () => Promise<string[]>): Promise<void> {
+    await this.read(id);
+    const library = await this.directory();
+    const directory = join(library, id);
+    if (
+      (await lstat(directory)).isSymbolicLink() ||
+      !inside(library, await realpath(directory))
+    )
+      throw new Error("Dataset points outside the library");
+    const lockPath = join(directory, ".write.lock");
+    const lock = await acquireWriteLock(lockPath, {
+      recoverDeadOwner: true,
+      busyMessage:
+        "This dataset is busy. Wait for preparation or saving to finish.",
+      invalidMessage: "Invalid dataset lock.",
+    });
+    let release: (() => Promise<void>) | undefined;
+    let removed = false;
+    const trash = join(library, `.deleted-${randomUUID()}`);
+    try {
+      release = await acquireLibraryReferenceLock(this.root);
+      const stories = await usage();
+      if (stories.length)
+        throw new Error(
+          `Remove this dataset from these stories before deleting it: ${stories.join(", ")}.`,
+        );
+      await rename(directory, trash);
+      removed = true;
+    } finally {
+      await release?.();
+      await lock.close();
+      if (!removed) await rm(lockPath, { force: true });
+    }
+    // Only an unreferenced managed directory can reach this point.
+    await rm(trash, { recursive: true, force: true });
+  }
+
   async connect(value: unknown): Promise<ProjectSource> {
     const source = projectSourceSchema.parse(value);
     if (source.delivery !== "connected" || "path" in source)

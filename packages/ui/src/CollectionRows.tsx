@@ -52,6 +52,7 @@ export function DataSourceRow({
   leading,
   badge,
   onOpen,
+  actions,
 }: {
   label: string;
   kind: string;
@@ -60,23 +61,27 @@ export function DataSourceRow({
   leading?: ReactNode;
   badge?: ReactNode;
   onOpen: () => void;
+  actions?: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      className="data-list__row"
-      aria-label={`${label}, ${kind}, ${usage}`}
-      onClick={onOpen}
-    >
-      <span className="data-list__name">
-        {leading}
-        <strong>{label}</strong>
-        {badge}
-      </span>
-      <span className="data-list__type">{kind}</span>
-      <span>{delivery}</span>
-      <span>{usage}</span>
-      <CaretRight size={18} />
-    </button>
+    <div className="data-list__entry">
+      <button
+        type="button"
+        className="data-list__row"
+        aria-label={`${label}, ${kind}, ${usage}`}
+        onClick={onOpen}
+      >
+        <span className="data-list__name">
+          {leading}
+          <strong>{label}</strong>
+          {badge}
+        </span>
+        <span className="data-list__type">{kind}</span>
+        <span>{delivery}</span>
+        <span>{usage}</span>
+        <CaretRight size={18} />
+      </button>
+      {actions ? <div className="data-list__actions">{actions}</div> : null}
+    </div>
   );
 }

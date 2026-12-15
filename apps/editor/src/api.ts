@@ -610,9 +610,15 @@ export async function listWorkspaceData() {
   return z
     .object({
       sources: projectSourceSchema.array(),
+      pendingRasterIds: z.array(z.string()).optional(),
       invalidEntries: z.object({ id: z.string(), reason: z.string() }).array(),
     })
     .parse(await request<unknown>("/api/data-library"));
+}
+export async function deleteWorkspaceData(id: string): Promise<void> {
+  await request(`/api/data-library/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }
 export async function uploadWorkspaceData(file: File) {
   return request<import("@earth-stories/story-schema").ProjectSource>(

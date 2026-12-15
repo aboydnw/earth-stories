@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Stack, Text } from "@chakra-ui/react";
 import {
+  DataSourceRow,
+  ActionButton,
   ItemCard,
   ItemActions,
   ReorderActions,
@@ -147,4 +149,42 @@ export const OrderedCards: Story = {
       </div>
     );
   },
+};
+
+export const DatasetActions: Story = {
+  render: () => (
+    <Stack maxW="900px">
+      <Text>Dataset opening and actions use separate keyboard targets.</Text>
+      <DataSourceRow
+        label="Land cover"
+        kind="cog"
+        usage="0 stories"
+        delivery="Local file"
+        onOpen={() => {}}
+        actions={
+          <>
+            <a href="/example-original.tif" download>
+              Download original
+            </a>
+            <ActionButton type="button" variant="ghost" tone="danger">
+              Delete
+            </ActionButton>
+          </>
+        }
+      />
+      <DataSourceRow
+        label="Elevation"
+        kind="cog"
+        usage="1 story"
+        delivery="Local file"
+        badge={<span>Preparing</span>}
+        onOpen={() => {}}
+        actions={
+          <ActionButton type="button" variant="ghost" tone="danger" disabled>
+            Delete
+          </ActionButton>
+        }
+      />
+    </Stack>
+  ),
 };

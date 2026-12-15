@@ -138,6 +138,12 @@ export class ConversionJobs {
     return new Promise((resolveIdle) => this.#idleWaiters.add(resolveIdle));
   }
 
+  workspaceJob(sourceId: string): ConversionJobSnapshot | null {
+    const entries = [...this.#workspaceSources.entries()].reverse();
+    const match = entries.find(([, source]) => source === sourceId);
+    return match ? (this.#jobs.get(match[0]) ?? null) : null;
+  }
+
   async createWorkspaceRaster(
     sourceId: string,
   ): Promise<ConversionJobSnapshot> {
@@ -159,7 +165,11 @@ export class ConversionJobs {
       );
     // Repeated clicks/reconnecting clients reattach to the same active preparation.
     for (const [id, existing] of this.#workspaceSources) {
-      if (existing === sourceId && this.#controllers.has(id))
+      if (
+        existing === sourceId &&
+        (this.#controllers.has(id) ||
+          ["failed", "cancelled"].includes(this.#jobs.get(id)!.status))
+      )
         return this.#jobs.get(id)!;
     }
     const id = crypto.randomUUID();
@@ -204,7 +214,7 @@ export class ConversionJobs {
               sizeBytes: (await this.#stat(input)).size,
               mediaType: null,
             },
-            options: { outputPath: output },
+            options: { outputPath: output, optimizeIfNeeded: true },
           },
           (event) => {
             if (signal.aborted) return;
@@ -247,8 +257,8 @@ export class ConversionJobs {
       type: "result",
       status: "succeeded",
       output: { source },
-      tools: completed!.tools,
-      warnings: completed!.warnings,
+      tools: completed?.tools ?? [],
+      warnings: completed?.warnings ?? [],
     });
     snapshot.status = "succeeded";
   }

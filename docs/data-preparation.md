@@ -51,36 +51,54 @@ already installed, and removes an incomplete environment after failure so a
 retry starts from a safe state. This is optional and does not change whether an
 offline publication is verified.
 
-## Faster maps for workspace TIFFs
+## Automatic preparation for workspace TIFFs
 
-In **Data**, open an uploaded TIFF and choose **Prepare faster map copy**.
-The existing local raster tool runtime creates a separate validated COG with
-lossless DEFLATE compression, 512-pixel tiles, and nearest-neighbor overviews.
-Overviews let the shared viewer read a small image when zoomed out instead of
-fetching hundreds of full-resolution tiles. No renderer-library upgrade is
-required for this improvement.
+Adding a TIFF in **Data** starts local preparation automatically. The dataset
+appears once, with its original name and stable ID. Opening it while preparation
+is pending shows progress, tool-install approval, cancellation, or retry instead
+of sending the unprepared TIFF to the map. Pending datasets cannot be added to
+stories. When preparation succeeds, the map and future story selections use the
+prepared representation automatically.
 
-Preparation preserves the source grid, CRS, full-resolution samples, nodata and
-embedded palette. Numeric class rasters without palettes receive the existing
-categorical presentation defaults when no presentation has been authored.
-First use discloses the raster tool download and waits for **Install tools and
-continue**. Progress, cancellation and retry use the ordinary conversion jobs.
-Closing the panel or returning to the Data list leaves preparation running;
-the completed copy appears in the library.
-The service must remain running; preparation jobs do not survive a service restart.
+The raster worker checks CRS, COG layout, and overview coverage. A suitable COG
+is copied byte-for-byte into the map representation without re-encoding it.
+Other TIFFs become strictly validated COGs with lossless DEFLATE compression,
+512-pixel tiles, and nearest-neighbor overviews. Small valid COGs do not need
+unnecessary overviews. Preparation preserves full-resolution samples, masks,
+source grid, CRS, nodata, and embedded palettes. Numeric class rasters without
+palettes receive categorical presentation defaults only when no presentation
+has been authored.
 
-The original remains available. When its original dataset is still open,
-successful preparation opens the new dataset with **(prepared)** in its name;
-choose that copy for story layers to get the faster loading.
-Existing story sources are not replaced. The copy records its original dataset
-as its provenance parent and the preparation tools as a transformation. Failed or
-cancelled work is not added to the library. Abrupt termination may leave hidden
-staging files under the existing `.pending-*` retention policy.
+The exact uploaded bytes remain separate from the map representation.
+**Download original** in the Data list or dataset details returns a file
+attachment with the original upload name. There is no original-versus-prepared
+map toggle. Existing stories retain their saved source paths and presentation.
 
-Workspace TIFF upload remains a direct import, not a COG certification. The `cog`
-source kind denotes the TIFF reader path; use preparation for ordinary TIFFs or
-files without overviews. Already optimized COGs can be used directly. Connected
-remote datasets are not downloaded or rewritten by this action.
+First use still discloses the local tool installation and waits for approval.
+Closing the panel or returning to Data leaves preparation running. The service
+must remain running; jobs are not durable across restarts. Opening Data after a
+restart rechecks pending imports and can start preparation again. Cancelled and
+failed jobs remain retryable while the service is running.
+
+**Delete** in the Data list and **Delete dataset** in Edit details open a
+confirmation. Deletion removes the managed original, prepared file, and library
+record. Connected datasets remove only the local connection record. The service
+blocks deletion during active preparation/saving and when saved or archived
+stories still reference the dataset; its error names those stories. Older
+prepared datasets that depend on an original also prevent deletion of that
+original. A failed usage check blocks deletion rather than assuming the dataset
+is unused. Removing a dataset does not delete a remote provider's data.
+
+The workspace store commits preparation by atomically replacing the source
+record after the output is validated. Original paths remain intact. Failed
+preparation leaves the original downloadable and does not publish a partial map.
+A workspace reference lock serializes managed-file story saves and library
+attachment against deletion. Hidden staging files from abrupt termination are
+not listed as datasets.
+
+Connected remote sources are not automatically downloaded or converted by this
+flow. Other raw formats continue to use their existing story-data preparation
+flows.
 
 ## Pilot workflow
 

@@ -228,3 +228,13 @@ local CSS cascade, and reader/product ownership when changing assignments.
 - Inspect composed desktop and narrow screens, including open dialogs, long labels,
   empty/filled fields, disabled actions, and expanded sections. The
   `Components/Forms/FormRhythm` fixture records the shared field/action pattern.
+
+### Dataset list actions
+
+`DataSourceRow` accepts an optional `actions` slot rendered beside its map-opening
+button. Put download links and destructive actions there; never nest interactive
+controls inside the row button. The same download and delete actions are
+available in dataset details. Deletion opens the shared `ConfirmDialog`, and
+service-side reference checks remain authoritative. Dataset action groups wrap
+below the row on narrow screens. The `DatasetActions` Storybook fixture covers
+separate opening, download, destructive, and disabled targets.

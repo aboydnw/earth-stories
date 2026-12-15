@@ -26,6 +26,7 @@ import type {
 } from "@earth-stories/story-schema";
 import { createDefaultSourceProvenance } from "@earth-stories/story-schema";
 import {
+  ConfirmDialog,
   BrandSpinner,
   ActionButton,
   DataSourceRow,
@@ -37,6 +38,7 @@ import {
   TextInput,
 } from "@earth-stories/ui";
 import {
+  deleteWorkspaceData,
   discoverSource,
   listWorkspaceData,
   uploadWorkspaceData,
@@ -110,6 +112,34 @@ export function DataWorkspace({
   const [preparations, setPreparations] = useState<
     Record<string, { source: ProjectSource; openRequest: number }>
   >({});
+  const [pendingRasterIds, setPendingRasterIds] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState<ProjectSource | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  function requestDelete(source: ProjectSource) {
+    setDeleting(source);
+    setDeleteError(null);
+  }
+  function requestPreparation(source: ProjectSource, open = true) {
+    setPreparations((current) => ({
+      ...current,
+      [source.id]: {
+        source,
+        openRequest: open ? (current[source.id]?.openRequest ?? 0) + 1 : 0,
+      },
+    }));
+  }
+  function downloadOriginal(source: ProjectSource) {
+    return sourcePath(source).startsWith("workspace-data/") ? (
+      <a
+        href={`/api/data-library/${encodeURIComponent(source.id)}/original`}
+        download
+        aria-label={`Download original ${source.label}`}
+      >
+        Download original
+      </a>
+    ) : null;
+  }
   const [librarySources, setLibrarySources] = useState<ProjectSource[]>([]);
   const [invalidEntries, setInvalidEntries] = useState<
     { id: string; reason: string }[]
@@ -134,10 +164,14 @@ export function DataWorkspace({
   useEffect(() => {
     let active = true;
     listWorkspaceData()
-      .then(({ sources, invalidEntries }) => {
+      .then(({ sources, invalidEntries, pendingRasterIds = [] }) => {
         if (active) {
           setLibrarySources(sources);
           setInvalidEntries(invalidEntries);
+          setPendingRasterIds(pendingRasterIds);
+          for (const source of sources)
+            if (pendingRasterIds.includes(source.id))
+              requestPreparation(source, false);
         }
       })
       .catch((cause) => {
@@ -270,6 +304,11 @@ export function DataWorkspace({
         );
       }
       setLibrarySources((current) => [...current, source]);
+      if (addMode === "upload" && source.kind === "cog") {
+        setPendingRasterIds((current) => [...current, source.id]);
+        requestPreparation(source);
+        onDatasetChange(`library:${source.id}`);
+      }
       setAddNotice(
         `${source.label} was added to the shared workspace library.`,
       );
@@ -286,322 +325,395 @@ export function DataWorkspace({
     }
   }
 
-  const content = selected ? (
-    <DataMapViewer
-      item={selected}
-      key={selected.key}
-      onSave={
-        selected.example
-          ? undefined
-          : async (source) => {
-              if (selected.library) {
-                const saved = await updateWorkspaceData(source);
-                setLibrarySources((current) =>
-                  current.map((s) => (s.id === saved.id ? saved : s)),
-                );
-              } else {
-                const latest = await openProject(selected.project.id);
-                const saved = await saveProject({
-                  ...latest,
-                  sources: latest.sources.map((s) =>
-                    s.id === source.id ? source : s,
-                  ),
-                });
-                setLoadedProjects((current) =>
-                  current.map((p) => (p.id === saved.id ? saved : p)),
-                );
-              }
-            }
-      }
-      onPrepare={() =>
-        setPreparations((current) => ({
-          ...current,
-          [selected.source.id]: {
-            source: selected.source,
-            openRequest: (current[selected.source.id]?.openRequest ?? 0) + 1,
-          },
-        }))
-      }
-      onBack={() => onDatasetChange(null)}
-      onOpenStory={
-        selected.example || selected.library
-          ? undefined
-          : () => onOpenStory(selected.project.id)
-      }
-    />
-  ) : (
-    <>
-      <main className="workspace-main data-workspace" id="main-content">
-        <header className="data-workspace__intro">
-          <div>
-            <p>Your workspace</p>
-            <h1>Data</h1>
-            <span>
-              Open uploaded datasets and connected sources on a map before using
-              them in a story.
-            </span>
-          </div>
-          <div className="data-workspace__actions">
-            <div className="data-workspace__count">
-              <Database size={20} />
-              <strong>{items.length}</strong>
-              <span>{items.length === 1 ? "source" : "sources"}</span>
-            </div>
-            <div className="data-workspace__add">
-              <ActionButton
-                variant={addOpen ? "surface" : "solid"}
-                type="button"
-                onClick={() => openAddPanel("upload")}
-              >
-                <Plus size={17} /> Add data
-              </ActionButton>
-            </div>
-          </div>
-        </header>
-        {addNotice ? (
-          <StatePanel
-            compact
-            tone="success"
-            title="Dataset added"
-            description={addNotice}
-          />
-        ) : null}
-        {invalidEntries.map((entry) => (
-          <StatePanel
-            key={entry.id}
-            compact
-            tone="warning"
-            title={`Unavailable dataset ${entry.id}`}
-            description={entry.reason}
-          />
-        ))}
-        {libraryError ? (
-          <StatePanel
-            compact
-            tone="danger"
-            title="Shared library unavailable"
-            description={libraryError}
-          />
-        ) : null}
-        <section className="workspace-projects" aria-labelledby="data-heading">
-          <header>
-            <div>
-              <p>Datasets and connections</p>
-              <h2 id="data-heading">Your data</h2>
-            </div>
-            <span>Select a source to inspect it on an interactive map.</span>
-          </header>
-          {loading ? (
-            <div className="data-workspace__state">
-              <BrandSpinner size="md" label="Loading data library" />
-              <span>Loading data library…</span>
-            </div>
-          ) : error && !items.length ? (
-            <StatePanel
-              tone="danger"
-              title="Couldn’t load your data"
-              description={error}
-            />
-          ) : items.length ? (
-            <>
-              {error ? (
-                <StatePanel
-                  compact
-                  tone="danger"
-                  title="Local project data is unavailable"
-                  description={`${error} Example datasets remain usable.`}
-                />
-              ) : null}
-              {warning ? (
-                <StatePanel
-                  compact
-                  tone="warning"
-                  title="Some project data is unavailable"
-                  description={warning}
-                />
-              ) : null}
-              <div className="data-list">
-                <div className="data-list__header" aria-hidden="true">
-                  <span>Name</span>
-                  <span>Type</span>
-                  <span>Source</span>
-                  <span>Used in</span>
-                  <span />
-                </div>
-                {items.map((item) => (
-                  <DataSourceRow
-                    key={item.key}
-                    label={item.source.label}
-                    kind={item.source.kind}
-                    leading={<MapTrifold size={18} />}
-                    badge={
-                      item.library ? (
-                        <mark>Shared</mark>
-                      ) : item.example ? (
-                        <mark>Example</mark>
-                      ) : undefined
-                    }
-                    delivery={
-                      <>
-                        {item.source.delivery === "connected" ? (
-                          <CloudArrowDown size={15} />
-                        ) : (
-                          <Database size={15} />
-                        )}
-                        {sourceStorageLabel(item.source)}
-                      </>
-                    }
-                    usage={`${item.usedBy} ${item.library ? "stories" : "chapters"}`}
-                    onOpen={() => onDatasetChange(item.key)}
-                  />
-                ))}
-              </div>
-            </>
-          ) : (
-            <StatePanel
-              title="Data is optional until a visualization needs it"
-              description="Prose and video stories can publish without data. Add a source when you are ready to build a map or chart chapter."
-              actionLabel="Add data"
-              onAction={() => openAddPanel("upload")}
-            />
-          )}
-        </section>
-      </main>
-      <PanelShell
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        eyebrow="Data library"
-        title={
-          addMode === "upload" ? "Upload local data" : "Connect a public source"
-        }
-      >
-        <form className="workspace-data-form" onSubmit={addWorkspaceData}>
-          <div
-            className="workspace-data-form__modes"
-            aria-label="Data source type"
-          >
-            <button
-              type="button"
-              className={addMode === "upload" ? "is-active" : ""}
-              aria-pressed={addMode === "upload"}
-              onClick={() => setAddMode("upload")}
-            >
-              <FileArrowUp size={16} /> Upload local file
-            </button>
-            <button
-              type="button"
-              className={addMode === "connect" ? "is-active" : ""}
-              aria-pressed={addMode === "connect"}
-              onClick={() => setAddMode("connect")}
-            >
-              <Link size={16} /> Connect source
-            </button>
-          </div>
-          {addMode === "upload" ? (
-            <FormField
-              label="Local dataset"
-              hint="GeoTIFF, GeoJSON, PMTiles, or GeoParquet. After uploading a TIFF, open it and choose Prepare faster map copy."
-              required
-            >
-              <FileInput
-                accept=".tif,.tiff,.geojson,.json,.pmtiles,.parquet"
-                onChange={(event) =>
-                  setUploadFile(event.target.files?.[0] ?? null)
+  const content =
+    selected && !pendingRasterIds.includes(selected.source.id) ? (
+      <DataMapViewer
+        item={selected}
+        key={selected.key}
+        onSave={
+          selected.example
+            ? undefined
+            : async (source) => {
+                if (selected.library) {
+                  const saved = await updateWorkspaceData(source);
+                  setLibrarySources((current) =>
+                    current.map((s) => (s.id === saved.id ? saved : s)),
+                  );
+                } else {
+                  const latest = await openProject(selected.project.id);
+                  const saved = await saveProject({
+                    ...latest,
+                    sources: latest.sources.map((s) =>
+                      s.id === source.id ? source : s,
+                    ),
+                  });
+                  setLoadedProjects((current) =>
+                    current.map((p) => (p.id === saved.id ? saved : p)),
+                  );
                 }
-              />
-            </FormField>
-          ) : (
-            <>
-              <FormField label="Public URL" required>
-                <TextInput
-                  type="url"
-                  value={connectedUrl}
-                  placeholder="https://example.com/data.pmtiles"
-                  onChange={(event) => {
-                    setConnectedUrl(event.target.value);
-                    setConnectionDiscovery(null);
-                  }}
-                />
-              </FormField>
-              <div className="workspace-data-form__connection">
-                <FormField label="Format">
-                  <SelectInput
-                    value={connectedKind}
-                    onChange={(event) =>
-                      setConnectedKind(event.target.value as ConnectableKind)
-                    }
-                  >
-                    <option value="cog">Cloud-optimized GeoTIFF</option>
-                    <option value="pmtiles">PMTiles</option>
-                    <option value="geoparquet">GeoParquet</option>
-                    <option value="xyz">XYZ tiles</option>
-                    <option value="zarr">Zarr</option>
-                    <option value="trajectory">Trajectory JSON</option>
-                    <option value="copc">COPC point cloud</option>
-                  </SelectInput>
-                </FormField>
+              }
+        }
+        onPrepare={() => requestPreparation(selected.source)}
+        onDelete={
+          selected.library ? () => requestDelete(selected.source) : undefined
+        }
+        originalDownload={
+          selected.library ? downloadOriginal(selected.source) : null
+        }
+        onBack={() => onDatasetChange(null)}
+        onOpenStory={
+          selected.example || selected.library
+            ? undefined
+            : () => onOpenStory(selected.project.id)
+        }
+      />
+    ) : (
+      <>
+        <main className="workspace-main data-workspace" id="main-content">
+          <header className="data-workspace__intro">
+            <div>
+              <p>Your workspace</p>
+              <h1>Data</h1>
+              <span>
+                Open uploaded datasets and connected sources on a map before
+                using them in a story.
+              </span>
+            </div>
+            <div className="data-workspace__actions">
+              <div className="data-workspace__count">
+                <Database size={20} />
+                <strong>{items.length}</strong>
+                <span>{items.length === 1 ? "source" : "sources"}</span>
+              </div>
+              <div className="data-workspace__add">
                 <ActionButton
-                  variant="surface"
+                  variant={addOpen ? "surface" : "solid"}
                   type="button"
-                  disabled={addPending || !connectedUrl.trim()}
-                  onClick={() => void inspectConnectedSource()}
+                  onClick={() => openAddPanel("upload")}
                 >
-                  {addPending ? "Inspecting…" : "Inspect connection"}
+                  <Plus size={17} /> Add data
                 </ActionButton>
               </div>
-              {connectionDiscovery ? (
-                <StatePanel
-                  compact
-                  tone={
-                    connectionDiscovery.issues.length ? "warning" : "success"
-                  }
-                  title={
-                    connectionDiscovery.kind === "unknown"
-                      ? "Format needs confirmation"
-                      : `${connectionDiscovery.kind} detected`
-                  }
-                  description={
-                    connectionDiscovery.issues.join(" ") ||
-                    "The source is reachable and ready to add."
-                  }
-                />
-              ) : null}
-            </>
-          )}
-          {addError ? (
+            </div>
+          </header>
+          {addNotice ? (
+            <StatePanel
+              compact
+              tone="success"
+              title="Dataset added"
+              description={addNotice}
+            />
+          ) : null}
+          {invalidEntries.map((entry) => (
+            <StatePanel
+              key={entry.id}
+              compact
+              tone="warning"
+              title={`Unavailable dataset ${entry.id}`}
+              description={entry.reason}
+            />
+          ))}
+          {libraryError ? (
             <StatePanel
               compact
               tone="danger"
-              title="Couldn’t add data"
-              description={addError}
+              title="Shared library unavailable"
+              description={libraryError}
             />
           ) : null}
-          <div className="workspace-data-form__submit">
-            <ActionButton
-              variant="ghost"
-              type="button"
-              onClick={() => setAddOpen(false)}
+          <section
+            className="workspace-projects"
+            aria-labelledby="data-heading"
+          >
+            <header>
+              <div>
+                <p>Datasets and connections</p>
+                <h2 id="data-heading">Your data</h2>
+              </div>
+              <span>Select a source to inspect it on an interactive map.</span>
+            </header>
+            {loading ? (
+              <div className="data-workspace__state">
+                <BrandSpinner size="md" label="Loading data library" />
+                <span>Loading data library…</span>
+              </div>
+            ) : error && !items.length ? (
+              <StatePanel
+                tone="danger"
+                title="Couldn’t load your data"
+                description={error}
+              />
+            ) : items.length ? (
+              <>
+                {error ? (
+                  <StatePanel
+                    compact
+                    tone="danger"
+                    title="Local project data is unavailable"
+                    description={`${error} Example datasets remain usable.`}
+                  />
+                ) : null}
+                {warning ? (
+                  <StatePanel
+                    compact
+                    tone="warning"
+                    title="Some project data is unavailable"
+                    description={warning}
+                  />
+                ) : null}
+                <div className="data-list">
+                  <div className="data-list__header" aria-hidden="true">
+                    <span>Name</span>
+                    <span>Type</span>
+                    <span>Source</span>
+                    <span>Used in</span>
+                    <span />
+                  </div>
+                  {items.map((item) => (
+                    <DataSourceRow
+                      key={item.key}
+                      label={item.source.label}
+                      kind={item.source.kind}
+                      leading={<MapTrifold size={18} />}
+                      badge={
+                        item.library ? (
+                          <mark>
+                            {pendingRasterIds.includes(item.source.id)
+                              ? "Preparing"
+                              : "Shared"}
+                          </mark>
+                        ) : item.example ? (
+                          <mark>Example</mark>
+                        ) : undefined
+                      }
+                      delivery={
+                        <>
+                          {item.source.delivery === "connected" ? (
+                            <CloudArrowDown size={15} />
+                          ) : (
+                            <Database size={15} />
+                          )}
+                          {sourceStorageLabel(item.source)}
+                        </>
+                      }
+                      usage={`${item.usedBy} ${item.library ? "stories" : "chapters"}`}
+                      onOpen={() =>
+                        pendingRasterIds.includes(item.source.id)
+                          ? requestPreparation(item.source)
+                          : onDatasetChange(item.key)
+                      }
+                      actions={
+                        item.library ? (
+                          <>
+                            {downloadOriginal(item.source)}
+                            <ActionButton
+                              type="button"
+                              variant="ghost"
+                              tone="danger"
+                              aria-label={`Delete ${item.source.label}`}
+                              onClick={() => requestDelete(item.source)}
+                            >
+                              Delete
+                            </ActionButton>
+                          </>
+                        ) : undefined
+                      }
+                    />
+                  ))}
+                </div>
+              </>
+            ) : (
+              <StatePanel
+                title="Data is optional until a visualization needs it"
+                description="Prose and video stories can publish without data. Add a source when you are ready to build a map or chart chapter."
+                actionLabel="Add data"
+                onAction={() => openAddPanel("upload")}
+              />
+            )}
+          </section>
+        </main>
+        <PanelShell
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          eyebrow="Data library"
+          title={
+            addMode === "upload"
+              ? "Upload local data"
+              : "Connect a public source"
+          }
+        >
+          <form className="workspace-data-form" onSubmit={addWorkspaceData}>
+            <div
+              className="workspace-data-form__modes"
+              aria-label="Data source type"
             >
-              Cancel
-            </ActionButton>
-            <ActionButton
-              variant="solid"
-              type="submit"
-              disabled={
-                addPending ||
-                (addMode === "upload" ? !uploadFile : !connectedUrl.trim())
-              }
-            >
-              {addPending ? "Adding…" : "Add data"}
-            </ActionButton>
-          </div>
-        </form>
-      </PanelShell>
-    </>
-  );
+              <button
+                type="button"
+                className={addMode === "upload" ? "is-active" : ""}
+                aria-pressed={addMode === "upload"}
+                onClick={() => setAddMode("upload")}
+              >
+                <FileArrowUp size={16} /> Upload local file
+              </button>
+              <button
+                type="button"
+                className={addMode === "connect" ? "is-active" : ""}
+                aria-pressed={addMode === "connect"}
+                onClick={() => setAddMode("connect")}
+              >
+                <Link size={16} /> Connect source
+              </button>
+            </div>
+            {addMode === "upload" ? (
+              <FormField
+                label="Local dataset"
+                hint="GeoTIFF, GeoJSON, PMTiles, or GeoParquet. TIFFs are prepared automatically; the original stays available to download."
+                required
+              >
+                <FileInput
+                  accept=".tif,.tiff,.geojson,.json,.pmtiles,.parquet"
+                  onChange={(event) =>
+                    setUploadFile(event.target.files?.[0] ?? null)
+                  }
+                />
+              </FormField>
+            ) : (
+              <>
+                <FormField label="Public URL" required>
+                  <TextInput
+                    type="url"
+                    value={connectedUrl}
+                    placeholder="https://example.com/data.pmtiles"
+                    onChange={(event) => {
+                      setConnectedUrl(event.target.value);
+                      setConnectionDiscovery(null);
+                    }}
+                  />
+                </FormField>
+                <div className="workspace-data-form__connection">
+                  <FormField label="Format">
+                    <SelectInput
+                      value={connectedKind}
+                      onChange={(event) =>
+                        setConnectedKind(event.target.value as ConnectableKind)
+                      }
+                    >
+                      <option value="cog">Cloud-optimized GeoTIFF</option>
+                      <option value="pmtiles">PMTiles</option>
+                      <option value="geoparquet">GeoParquet</option>
+                      <option value="xyz">XYZ tiles</option>
+                      <option value="zarr">Zarr</option>
+                      <option value="trajectory">Trajectory JSON</option>
+                      <option value="copc">COPC point cloud</option>
+                    </SelectInput>
+                  </FormField>
+                  <ActionButton
+                    variant="surface"
+                    type="button"
+                    disabled={addPending || !connectedUrl.trim()}
+                    onClick={() => void inspectConnectedSource()}
+                  >
+                    {addPending ? "Inspecting…" : "Inspect connection"}
+                  </ActionButton>
+                </div>
+                {connectionDiscovery ? (
+                  <StatePanel
+                    compact
+                    tone={
+                      connectionDiscovery.issues.length ? "warning" : "success"
+                    }
+                    title={
+                      connectionDiscovery.kind === "unknown"
+                        ? "Format needs confirmation"
+                        : `${connectionDiscovery.kind} detected`
+                    }
+                    description={
+                      connectionDiscovery.issues.join(" ") ||
+                      "The source is reachable and ready to add."
+                    }
+                  />
+                ) : null}
+              </>
+            )}
+            {addError ? (
+              <StatePanel
+                compact
+                tone="danger"
+                title="Couldn’t add data"
+                description={addError}
+              />
+            ) : null}
+            <div className="workspace-data-form__submit">
+              <ActionButton
+                variant="ghost"
+                type="button"
+                onClick={() => setAddOpen(false)}
+              >
+                Cancel
+              </ActionButton>
+              <ActionButton
+                variant="solid"
+                type="submit"
+                disabled={
+                  addPending ||
+                  (addMode === "upload" ? !uploadFile : !connectedUrl.trim())
+                }
+              >
+                {addPending ? "Adding…" : "Add data"}
+              </ActionButton>
+            </div>
+          </form>
+        </PanelShell>
+      </>
+    );
   return (
     <>
       {content}
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Delete dataset?"
+        description={
+          deleting
+            ? `Delete “${deleting.label}” from the workspace, ${sourcePath(deleting).startsWith("workspace-data/") ? "including its original and prepared files" : "removing this connection"}? This cannot be undone. Datasets used by stories cannot be deleted.`
+            : ""
+        }
+        confirmLabel="Delete dataset"
+        loading={deletePending}
+        error={deleteError}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        onConfirm={async () => {
+          if (!deleting) return;
+          setDeletePending(true);
+          setDeleteError(null);
+          try {
+            await deleteWorkspaceData(deleting.id);
+            setLibrarySources((current) =>
+              current.filter((source) => source.id !== deleting.id),
+            );
+            setPendingRasterIds((current) =>
+              current.filter((id) => id !== deleting.id),
+            );
+            setPreparations((current) => {
+              const next = { ...current };
+              delete next[deleting.id];
+              return next;
+            });
+            if (selectedDatasetId === `library:${deleting.id}`)
+              onDatasetChange(null);
+            setDeleting(null);
+          } catch (cause) {
+            setDeleteError(
+              cause instanceof Error
+                ? cause.message
+                : "Could not delete this dataset.",
+            );
+          } finally {
+            setDeletePending(false);
+          }
+        }}
+      />
       {Object.values(preparations).map(({ source, openRequest }) => (
         <WorkspaceRasterPreparation
           key={source.id}
@@ -617,6 +729,9 @@ export function DataWorkspace({
               delete next[source.id];
               return next;
             });
+            setPendingRasterIds((current) =>
+              current.filter((id) => id !== source.id),
+            );
             setAddNotice(`${prepared.label} is ready to use.`);
             if (selectedDatasetId === `library:${source.id}`)
               onDatasetChange(`library:${prepared.id}`);
@@ -633,9 +748,13 @@ function DataMapViewer({
   onOpenStory,
   onSave,
   onPrepare,
+  onDelete,
+  originalDownload,
 }: {
   item: DataItem;
   onPrepare: () => void;
+  onDelete?: () => void;
+  originalDownload?: import("react").ReactNode;
   onSave?: (source: ProjectSource) => Promise<void>;
   onBack: () => void;
   onOpenStory?: () => void;
@@ -753,9 +872,11 @@ function DataMapViewer({
               </ActionButton>
             </div>
           )}
+          {originalDownload}
           {item.library &&
           item.source.kind === "cog" &&
-          item.source.locator.startsWith("workspace-data/") ? (
+          item.source.locator.startsWith("workspace-data/") &&
+          !item.source.locator.endsWith("/prepared.tif") ? (
             <div className="data-map-viewer__actions">
               <ActionButton variant="surface" type="button" onClick={onPrepare}>
                 Prepare faster map copy
@@ -805,6 +926,21 @@ function DataMapViewer({
               </>
             }
           >
+            {originalDownload}
+            {onDelete ? (
+              <ActionButton
+                type="button"
+                variant="ghost"
+                tone="danger"
+                disabled={saving}
+                onClick={() => {
+                  setDraft(null);
+                  onDelete();
+                }}
+              >
+                Delete dataset
+              </ActionButton>
+            ) : null}
             {saveError && <p role="alert">{saveError}</p>}
             {draft && (
               <SourceDetailsEditor

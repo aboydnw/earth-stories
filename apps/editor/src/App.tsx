@@ -241,7 +241,11 @@ export function App() {
     listWorkspaceData()
       .then((result) => {
         if (!active) return;
-        setWorkspaceSources(result.sources);
+        setWorkspaceSources(
+          result.sources.filter(
+            (source) => !result.pendingRasterIds?.includes(source.id),
+          ),
+        );
         if (result.invalidEntries.length)
           setLibraryError(
             `${result.invalidEntries.length} library entries could not be opened.`,

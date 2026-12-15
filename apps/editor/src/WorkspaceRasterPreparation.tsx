@@ -106,11 +106,11 @@ export function WorkspaceRasterPreparation({
     };
   }, [job, error, pending]);
 
-  const requested = useRef(0);
+  const requested = useRef(-1);
   useEffect(() => {
     if (requested.current === openRequest) return;
     requested.current = openRequest;
-    setOpen(true);
+    setOpen(openRequest > 0);
     if (!job && !pending) void action();
   }, [openRequest]);
 
@@ -127,15 +127,11 @@ export function WorkspaceRasterPreparation({
   const failed = job?.status === "failed" || job?.status === "cancelled";
   return (
     <>
-      <PanelShell
-        open={open}
-        onOpenChange={setOpen}
-        title="Prepare faster map copy"
-      >
+      <PanelShell open={open} onOpenChange={setOpen} title="Preparing dataset">
         <p>
-          Create a compressed, tiled copy with lower-resolution overviews for
-          faster maps. Your original and existing stories stay unchanged. Use
-          the prepared copy in new map layers.
+          Checking and preparing your TIFF for faster maps. The map will use the
+          optimized file automatically. Your original remains available through
+          Download original. Existing stories keep their saved sources.
         </p>
         <p>
           Closing this panel leaves preparation running. The prepared copy is
@@ -162,7 +158,7 @@ export function WorkspaceRasterPreparation({
           <fieldset disabled={pending}>
             <ProvisioningDialog
               disclosure={disclosure}
-              returnHint="Reopen Prepare faster map copy on this dataset to review the installation."
+              returnHint="Open this dataset in Data to review the installation."
               onAcknowledge={() => void action("acknowledge")}
               onCancel={() => void action("cancel")}
             />

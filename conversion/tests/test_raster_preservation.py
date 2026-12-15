@@ -10,7 +10,7 @@ from rasterio.transform import from_origin
 from rio_cogeo.cogeo import cog_validate
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "worker"))
-from worker import prepare_raster
+from worker import prepare_raster, raster_is_map_ready
 
 
 class RasterPreservationTests(unittest.TestCase):
@@ -29,7 +29,12 @@ class RasterPreservationTests(unittest.TestCase):
                     dst.write(data, 1)
                     if dtype == "uint8":
                         dst.write_colormap(1, {0: (20, 80, 180, 255), 1: (220, 100, 20, 255)})
+                self.assertFalse(raster_is_map_ready(source))
                 prepare_raster(source, output)
+                self.assertTrue(raster_is_map_ready(output))
+                reused = Path(directory) / "already-ready.tif"
+                prepare_raster(output, reused, optimize_if_needed=True)
+                self.assertEqual(output.read_bytes(), reused.read_bytes())
                 self.assertTrue(cog_validate(str(output), strict=True)[0])
                 with rasterio.open(source) as before, rasterio.open(output) as after:
                     self.assertEqual(before.profile["dtype"], after.profile["dtype"])

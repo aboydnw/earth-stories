@@ -78,22 +78,24 @@ it("publishes a prepared workspace copy only after worker success, preserving or
   expect(prepared).toMatchObject({
     kind: "cog",
     sizeBytes: 9,
-    provenance: { parentSourceId: f.source.id },
+    provenance: { transformations: [expect.stringContaining("rio-cogeo")] },
     presentation: {
       rescale: [0, 1],
       categoryColors: { "0": "#440154", "1": "#fde725" },
     },
   });
-  expect(prepared.id).not.toBe(f.source.id);
+  expect(prepared.id).toBe(f.source.id);
   expect(JSON.stringify(job)).not.toContain(f.root);
-  expect(await f.library.read(f.source.id)).toEqual(f.source);
+  expect(
+    await readFile((await f.library.original(f.source.id)).path, "utf8"),
+  ).toBe("original");
   expect(
     await readFile(
       await resolveProjectAsset(join(f.root, "preview"), prepared.locator),
       "utf8",
     ),
   ).toBe("optimized");
-  expect((await f.library.list()).sources).toHaveLength(2);
+  expect((await f.library.list()).sources).toHaveLength(1);
   expect(
     (await readdir(join(f.root, ".data-library"))).filter((x) =>
       x.startsWith(".pending"),
@@ -166,4 +168,21 @@ it("rejects remote sources and refuses workspace jobs during shutdown", async ()
     /shutting down/i,
   );
   expect(f.jobs.activity()).toBe(0);
+});
+
+it("reattaches successfully if automatic preparation finished before the editor opened progress", async () => {
+  let executions = 0;
+  const f = await fixture(async (raw, emit) => {
+    executions++;
+    const request = raw as any;
+    await writeFile(request.options.outputPath, "ready");
+    emit(result(request, { path: request.options.outputPath }));
+  });
+  await f.jobs.createWorkspaceRaster(f.source.id);
+  await f.jobs.whenIdle();
+  const reopened = await f.jobs.createWorkspaceRaster(f.source.id);
+  await f.jobs.whenIdle();
+  expect(reopened.status).toBe("succeeded");
+  expect(executions).toBe(1);
+  expect((await f.library.list()).sources).toHaveLength(1);
 });

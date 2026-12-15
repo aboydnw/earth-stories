@@ -447,7 +447,14 @@ export function createLocalServer(
 
       const library = new WorkspaceDataStore(store.root);
       if (url.pathname === "/api/data-library" && request.method === "GET") {
-        json(response, 200, await library.list());
+        const entries = await library.list();
+        const pendingRasterIds = await library.pendingRasterIds(
+          entries.sources,
+        );
+        json(response, 200, {
+          ...entries,
+          ...(pendingRasterIds.length ? { pendingRasterIds } : {}),
+        });
         return;
       }
       if (url.pathname === "/api/data-library" && request.method === "POST") {
@@ -461,6 +468,8 @@ export function createLocalServer(
           : await library.connect(
               await readJson(request, config.limits.maxBodyBytes),
             );
+        if (filename && source.kind === "cog")
+          await conversionJobs.createWorkspaceRaster(source.id);
         json(response, 201, source);
         return;
       }
@@ -480,6 +489,23 @@ export function createLocalServer(
       const libraryDetails = url.pathname.match(
         /^\/api\/data-library\/([^/]+)$/,
       );
+      if (libraryDetails && request.method === "DELETE") {
+        const id = decodeURIComponent(libraryDetails[1]);
+        const job = conversionJobs.workspaceJob(id);
+        if (
+          job &&
+          ["queued", "running", "awaiting-approval"].includes(job.status)
+        ) {
+          json(response, 409, {
+            error:
+              "Cancel preparation and wait for it to stop before deleting this dataset.",
+          });
+          return;
+        }
+        await library.remove(id, () => store.workspaceDataUsage(id));
+        json(response, 200, { deleted: id });
+        return;
+      }
       if (libraryDetails && request.method === "PUT") {
         json(
           response,
@@ -496,6 +522,13 @@ export function createLocalServer(
       );
       if (libraryAttach && request.method === "POST") {
         const source = await library.read(decodeURIComponent(libraryAttach[1]));
+        if ((await library.pendingRasterIds([source])).includes(source.id)) {
+          json(response, 409, {
+            error:
+              "This dataset is still being prepared. Wait until it is ready before adding it to a story.",
+          });
+          return;
+        }
         if (workspaceDataLocator(source).startsWith("workspace-data/"))
           await resolveProjectAsset(
             join(store.root, "library-preview"),
@@ -504,7 +537,11 @@ export function createLocalServer(
         json(
           response,
           200,
-          await store.addSource(decodeURIComponent(libraryAttach[2]), source),
+          await store.addSource(
+            decodeURIComponent(libraryAttach[2]),
+            source,
+            source.id,
+          ),
         );
         return;
       }
@@ -512,10 +549,28 @@ export function createLocalServer(
         /^\/api\/data-library\/([^/]+)\/content$/,
       );
       let libraryAssetPath: string | null = null;
+      let originalFilename: string | null = null;
+      const libraryOriginal = url.pathname.match(
+        /^\/api\/data-library\/([^/]+)\/original$/,
+      );
+      if (libraryOriginal && request.method === "GET") {
+        const original = await library.original(
+          decodeURIComponent(libraryOriginal[1]),
+        );
+        libraryAssetPath = original.path;
+        originalFilename = original.filename;
+      }
       if (libraryContent && request.method === "GET") {
         const source = await library.read(
           decodeURIComponent(libraryContent[1]),
         );
+        if ((await library.pendingRasterIds([source])).includes(source.id)) {
+          json(response, 409, {
+            error:
+              "This dataset is still being prepared. The original is available as a download.",
+          });
+          return;
+        }
         const locator = workspaceDataLocator(source);
         if (source.delivery === "connected") {
           await proxyRemoteSource(locator, request, response);
@@ -876,6 +931,11 @@ export function createLocalServer(
               }
             : {}),
           "accept-ranges": "bytes",
+          ...(originalFilename
+            ? {
+                "content-disposition": `attachment; filename="original${extname(assetPath)}"; filename*=UTF-8''${encodeURIComponent(originalFilename).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16))}`,
+              }
+            : {}),
           "cache-control": "no-cache",
         });
         const stream = createReadStream(
