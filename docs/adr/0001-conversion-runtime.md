@@ -28,3 +28,13 @@ Support Apple Silicon and Intel macOS, Linux x64, and Windows x64. Commit and va
 ## Consequences
 
 Authors receive reproducible, local conversion without a monolithic install on all supported desktop operating systems. Avoiding tippecanoe keeps the Windows toolchain equivalent to macOS and Linux. Multiple environments and GDAL fallback add orchestration and CI work. Pixi's cache makes failed provisioning retryable, but true byte-range continuation is not guaranteed; if required, packaged runtime archives will need a resumable downloader. PMTiles profiles require viewer-based golden tests because neither tool's defaults are acceptable across all datasets.
+
+## Amendment: included desktop raster capability (2026-12-15)
+
+Packaged desktop builds include the locked `raster` environment as a verified,
+platform-specific archive. First use unpacks it locally without downloading
+packages or asking authors to install tools. Other capabilities retain lazy,
+consented provisioning. Development checkouts reuse installed environments after
+a non-mutating readiness probe; an initial missing environment still requires
+setup. The worker protocol and local service remain authoritative. See
+[the desktop ADR](0002-desktop-shell.md) for packaging and release constraints.

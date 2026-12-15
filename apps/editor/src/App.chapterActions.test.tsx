@@ -75,6 +75,12 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   cleanup();
+  // Finish writes before removing the disposable workspace.
+  await Promise.all(
+    api.saveProject.mock.results
+      .filter((result) => result.type === "return")
+      .map((result) => result.value),
+  );
   vi.restoreAllMocks();
   vi.clearAllMocks();
   localStorage.clear();

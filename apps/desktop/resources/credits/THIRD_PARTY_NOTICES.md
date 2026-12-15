@@ -29,3 +29,9 @@ statically linked into the spatial extension. Its full license text ships as
 `viewer/credits/runtime/GEOS_LICENSE`. The remaining open item before public
 release is the LGPL-2.1 analysis recorded in that SBOM, not the inventory
 itself.
+
+## CNG Sandbox import interactions
+
+The dataset picker and staged progress interaction are adapted from CNG Sandbox
+commit fd4845c (FileUploader and ProgressTracker). Copyright (c) 2025 Anthony
+Boyd. MIT license; the full notice is shipped as CNG_SANDBOX_LICENSE.

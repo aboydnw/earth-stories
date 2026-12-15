@@ -1,5 +1,6 @@
+import { DatasetImportProgress } from "./DatasetImport";
 import { useEffect, useRef, useState } from "react";
-import { ActionButton, BrandSpinner, PanelShell } from "@earth-stories/ui";
+import { ActionButton, PanelShell } from "@earth-stories/ui";
 import {
   projectSourceSchema,
   type ProjectSource,
@@ -128,15 +129,17 @@ export function WorkspaceRasterPreparation({
   return (
     <>
       <PanelShell open={open} onOpenChange={setOpen} title="Preparing dataset">
-        <p>
-          Checking and preparing your TIFF for faster maps. The map will use the
-          optimized file automatically. Your original remains available through
-          Download original. Existing stories keep their saved sources.
-        </p>
-        <p>
-          Closing this panel leaves preparation running. The prepared copy is
-          saved in the workspace library.
-        </p>
+        <DatasetImportProgress
+          filename={source.label}
+          stage={
+            failed
+              ? "failed"
+              : progress?.type === "progress" && progress.stage === "verifying"
+                ? "verifying"
+                : "preparing"
+          }
+          detail="Your original is preserved. You can close this panel while preparation continues."
+        />
         {error || (failed && failure?.type === "failure") ? (
           <p role="alert">
             {error ??
@@ -144,14 +147,6 @@ export function WorkspaceRasterPreparation({
                 ? failure.message
                 : "Preparation failed.")}
           </p>
-        ) : null}
-        {pending || (busy && !error) ? (
-          <div aria-live="polite">
-            <BrandSpinner size="sm" label="Preparing raster" />
-            {progress?.type === "progress"
-              ? progress.message
-              : "Preparing raster…"}
-          </div>
         ) : null}
         {job?.status === "awaiting-approval" &&
         disclosure?.type === "provisioning-disclosure" ? (

@@ -26,6 +26,7 @@ const fixtureFiles: Record<string, string> = {
   "conversion/schema/conversion-v1.schema.json": "{}\n",
   "scripts/install-pixi.mjs": "export {};\n",
   LICENSE: "Fixture license\n",
+  "docs/provenance/cng-sandbox-MIT.txt": "MIT License fixture\n",
   "apps/desktop/resources/credits/THIRD_PARTY_NOTICES.md":
     "# Third-party notices\n",
   "node_modules/@fontsource-variable/plus-jakarta-sans/LICENSE":
@@ -37,6 +38,7 @@ const fixtureFiles: Record<string, string> = {
 const expectedFiles = [
   "service/node_modules/@napi-rs/canvas/package.json",
   "credits/EARTH_STORIES_LICENSE",
+  "credits/CNG_SANDBOX_LICENSE",
   "credits/THIRD_PARTY_NOTICES.md",
   "credits/PLUS_JAKARTA_SANS_LICENSE",
   "credits/DM_MONO_LICENSE",
@@ -325,4 +327,35 @@ describe("packaged desktop resources", () => {
       );
     },
   );
+});
+
+it("includes the raster archive and its unpacker in staged integrity records", async () => {
+  const repository = await createFixture();
+  const bundle = join(repository, "raster-bundle");
+  await mkdir(bundle);
+  await writeFile(join(bundle, "environment.tar"), "offline bytes");
+  await writeFile(join(bundle, "pixi-unpack"), "unpacker");
+  await writeFile(join(bundle, "bundle.json"), "{}");
+  const output = join(repository, "build/resources");
+  await execFileAsync(process.execPath, [
+    stageScript,
+    "--repository",
+    repository,
+    "--output",
+    output,
+    "--raster-bundle",
+    bundle,
+  ]);
+  const manifest = JSON.parse(
+    await readFile(join(output, "resource-manifest.json"), "utf8"),
+  );
+  expect(manifest.files).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ path: "conversion/raster/environment.tar" }),
+      expect.objectContaining({ path: "conversion/raster/pixi-unpack" }),
+    ]),
+  );
+  expect(
+    await readFile(join(output, "conversion/raster/environment.tar"), "utf8"),
+  ).toBe("offline bytes");
 });

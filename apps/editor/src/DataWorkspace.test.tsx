@@ -111,7 +111,11 @@ it("uploads without a story and edits dataset details with cancel and recoverabl
   expect(
     await screen.findByText(/was added to the shared workspace library/),
   ).toBeTruthy();
-  expect(uploadWorkspaceData).toHaveBeenCalledWith(file);
+  expect(uploadWorkspaceData).toHaveBeenCalledWith(
+    file,
+    expect.any(Function),
+    expect.any(AbortSignal),
+  );
   expect(updateWorkspaceData).not.toHaveBeenCalled();
   view.rerender(<Harness projects={[summary]} />);
   await userEvent.click(
@@ -200,7 +204,7 @@ it("keeps preparation alive after closing the panel and returning to Data", asyn
   await userEvent.click(
     screen.getByRole("button", { name: "Prepare faster map copy" }),
   );
-  await screen.findByRole("status", { name: "Preparing raster" });
+  await screen.findByText("Preparing faster maps");
   await userEvent.keyboard("{Escape}");
   await userEvent.click(screen.getByRole("button", { name: "Back to data" }));
   await waitFor(() => expect(finish).toBeTypeOf("function"), { timeout: 2000 });

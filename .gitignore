@@ -20,3 +20,7 @@ stories/*/publication/
 stories/*/.earth-stories/
 stories/*/.earth-stories-cache/
 fixtures/*/.earth-stories-cache/
+
+# Rebuildable native raster packaging inputs
+apps/desktop/build/raster/
+apps/desktop/build/raster-cache/

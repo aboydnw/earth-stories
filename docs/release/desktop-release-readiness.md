@@ -205,3 +205,20 @@ launcher with `--no-sandbox` because this host cannot launch Chrome's normal san
 Production capture retains normal Chrome sandboxing. This evidence does not validate
 packaged macOS/Windows capture, signing, distribution or target-machine support.
 Those gates above remain open and need their own installed-app capture evidence.
+
+## Bundled raster validation
+
+- [ ] Record per-platform installer and expanded raster sizes; reassess the
+      previous 250 MiB target against the approved bundled-raster experience.
+- [ ] Review the archive's 98 Linux raster package records (other platforms may
+      differ), package licenses and the pixi-unpack BSD notice; retain the full
+      original package license content included in the archive.
+- [ ] Validate signing/notarization and execution of the unpacker and extracted
+      native libraries on clean macOS arm64/x64 and Windows x64 machines.
+- [ ] Disable networking on first launch, import a TIFF, restart, import another,
+      and verify neither operation requests installation or changes resources.
+- [ ] Exercise insufficient disk space, interrupted setup, damaged bundle,
+      target mismatch and reinstall/upgrade recovery without touching projects.
+
+Linux automated packaging and conversion evidence belongs in the PR; it does
+not check off these target-machine release gates.

@@ -57,9 +57,7 @@ it("prepares a copy and reports the validated source only after completion", asy
       }),
   );
   const done = show();
-  expect(
-    await screen.findByRole("status", { name: "Preparing raster" }),
-  ).toBeTruthy();
+  expect(await screen.findByText("Preparing faster maps")).toBeTruthy();
   await waitFor(() => expect(finish).toBeTypeOf("function"), { timeout: 2000 });
   finish({
     ...job,

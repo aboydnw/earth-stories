@@ -32,6 +32,7 @@ const resources = [
   ["conversion/schema", "conversion/contract"],
   ["scripts/install-pixi.mjs", "conversion/install-pixi.mjs"],
   ["LICENSE", "credits/EARTH_STORIES_LICENSE"],
+  ["docs/provenance/cng-sandbox-MIT.txt", "credits/CNG_SANDBOX_LICENSE"],
   [
     "apps/desktop/resources/credits/THIRD_PARTY_NOTICES.md",
     "credits/THIRD_PARTY_NOTICES.md",
@@ -63,7 +64,7 @@ function parseArguments(argv) {
   if (outputParts.at(-1) !== "resources" || outputParts.at(-2) !== "build") {
     throw new Error("The staging output must end in build/resources");
   }
-  return { output, repository };
+  return { output, repository, rasterBundle: values.get("raster-bundle") };
 }
 
 async function assertInputs(repository) {
@@ -101,7 +102,7 @@ async function sha256(path) {
     .digest("hex");
 }
 
-async function stage({ output, repository }) {
+async function stage({ output, repository, rasterBundle }) {
   await assertInputs(repository);
   const temporary = `${output}.tmp-${process.pid}`;
   const backup = `${output}.backup-${process.pid}`;
@@ -109,8 +110,11 @@ async function stage({ output, repository }) {
   await rm(backup, { force: true, recursive: true });
   await mkdir(temporary, { recursive: true });
   try {
-    for (const [source, destination] of resources) {
-      const sourcePath = join(repository, source);
+    for (const [source, destination] of [
+      ...resources,
+      ...(rasterBundle ? [[resolve(rasterBundle), "conversion/raster"]] : []),
+    ]) {
+      const sourcePath = resolve(repository, source);
       const destinationPath = join(temporary, destination);
       const sourceMetadata = await lstat(sourcePath);
       await mkdir(dirname(destinationPath), { recursive: true });

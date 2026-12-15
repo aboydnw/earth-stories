@@ -1,9 +1,9 @@
 # Data preparation
 
 Earth Stories prepares raw geospatial data locally and keeps both the input and
-prepared output inside the author's project. Nothing is uploaded. The first use
-of a capability shows its estimated download size and provisions a pinned Pixi
-environment; later jobs reuse Pixi's cache. A failed provision or conversion is
+prepared output inside the author's project. Nothing is uploaded. Desktop TIFF preparation uses the included raster tools without an installation
+prompt. Other capabilities disclose their estimated installed size and provision
+a pinned Pixi environment on first use; later jobs reuse the environment. A failed provision or conversion is
 visible, retryable, and never turns a partial output into a project source.
 
 | Input                | Prepared output                    | Primary tools                               |
@@ -74,7 +74,10 @@ The exact uploaded bytes remain separate from the map representation.
 attachment with the original upload name. There is no original-versus-prepared
 map toggle. Existing stories retain their saved source paths and presentation.
 
-First use still discloses the local tool installation and waits for approval.
+Packaged desktop raster preparation uses bundled tools offline. Source-development
+mode discloses setup only when its locked raster environment is missing or
+unusable; existing tools are checked across service restarts. Optional
+capabilities retain explicit one-time setup approval.
 Closing the panel or returning to Data leaves preparation running. The service
 must remain running; jobs are not durable across restarts. Opening Data after a
 restart rechecks pending imports and can start preparation again. Cancelled and
@@ -99,6 +102,17 @@ not listed as datasets.
 Connected remote sources are not automatically downloaded or converted by this
 flow. Other raw formats continue to use their existing story-data preparation
 flows.
+
+## Import interaction
+
+The Data picker accepts a dropped file or keyboard file selection. Copying shows
+bytes transferred separately from preparation, validation and readiness. A
+completed raster reports original and prepared sizes. Transfer cancellation,
+preparation cancellation and retry remain separate operations. The CNG Sandbox
+picker/progress interaction is adapted to shared Earth Stories controls and the
+local service; it adds no CNG runtime dependency. Workspace formats remain TIFF,
+GeoJSON, PMTiles and GeoParquet. Story-specific variable/column selection for
+other raw formats retains its existing flow.
 
 ## Pilot workflow
 

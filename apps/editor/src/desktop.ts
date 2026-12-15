@@ -34,6 +34,7 @@ export interface DesktopBridge {
 export interface InstalledDesktopTool {
   capability: ConversionCapability;
   apparentBytes: number;
+  bundled?: boolean;
   destination: string;
 }
 

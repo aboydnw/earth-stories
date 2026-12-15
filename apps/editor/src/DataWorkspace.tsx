@@ -1,3 +1,8 @@
+import {
+  DatasetFilePicker,
+  DatasetImportProgress,
+  formatDatasetBytes,
+} from "./DatasetImport";
 import { WorkspaceRasterPreparation } from "./WorkspaceRasterPreparation";
 import { SourceDetailsEditor } from "./SourceDetailsEditor";
 import { sourceChapterIds } from "./sourceUsage";
@@ -6,6 +11,7 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -158,6 +164,11 @@ export function DataWorkspace({
     ReturnType<typeof discoverSource>
   > | null>(null);
   const [addPending, setAddPending] = useState(false);
+  const [uploadedBytes, setUploadedBytes] = useState(0);
+  const [preparationSummary, setPreparationSummary] = useState<
+    Record<string, string>
+  >({});
+  const uploadController = useRef<AbortController | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
   const [addNotice, setAddNotice] = useState<string | null>(null);
 
@@ -289,11 +300,18 @@ export function DataWorkspace({
     try {
       setAddPending(true);
       setAddError(null);
+      setUploadedBytes(0);
       let source: ProjectSource;
       if (addMode === "upload") {
         const file = uploadFile;
         if (!file) return;
-        source = await uploadWorkspaceData(file);
+        const controller = new AbortController();
+        uploadController.current = controller;
+        source = await uploadWorkspaceData(
+          file,
+          setUploadedBytes,
+          controller.signal,
+        );
       } else {
         source = await connectWorkspaceData(
           connectedSource(
@@ -321,6 +339,7 @@ export function DataWorkspace({
         cause instanceof Error ? cause.message : "Could not add this dataset.",
       );
     } finally {
+      uploadController.current = null;
       setAddPending(false);
     }
   }
@@ -329,6 +348,7 @@ export function DataWorkspace({
     selected && !pendingRasterIds.includes(selected.source.id) ? (
       <DataMapViewer
         item={selected}
+        preparationSummary={preparationSummary[selected.source.id]}
         key={selected.key}
         onSave={
           selected.example
@@ -534,7 +554,10 @@ export function DataWorkspace({
         </main>
         <PanelShell
           open={addOpen}
-          onOpenChange={setAddOpen}
+          onOpenChange={(open) => {
+            if (!open && addPending) return;
+            setAddOpen(open);
+          }}
           eyebrow="Data library"
           title={
             addMode === "upload"
@@ -565,18 +588,21 @@ export function DataWorkspace({
               </button>
             </div>
             {addMode === "upload" ? (
-              <FormField
-                label="Local dataset"
-                hint="GeoTIFF, GeoJSON, PMTiles, or GeoParquet. TIFFs are prepared automatically; the original stays available to download."
-                required
-              >
-                <FileInput
-                  accept=".tif,.tiff,.geojson,.json,.pmtiles,.parquet"
-                  onChange={(event) =>
-                    setUploadFile(event.target.files?.[0] ?? null)
-                  }
+              <>
+                <DatasetFilePicker
+                  file={uploadFile}
+                  onChange={setUploadFile}
+                  disabled={addPending}
                 />
-              </FormField>
+                {addPending && uploadFile ? (
+                  <DatasetImportProgress
+                    filename={uploadFile.name}
+                    stage="uploading"
+                    uploaded={uploadedBytes}
+                    total={uploadFile.size}
+                  />
+                ) : null}
+              </>
             ) : (
               <>
                 <FormField label="Public URL" required>
@@ -647,7 +673,11 @@ export function DataWorkspace({
               <ActionButton
                 variant="ghost"
                 type="button"
-                onClick={() => setAddOpen(false)}
+                onClick={() => {
+                  if (uploadController.current)
+                    uploadController.current.abort();
+                  else setAddOpen(false);
+                }}
               >
                 Cancel
               </ActionButton>
@@ -659,7 +689,7 @@ export function DataWorkspace({
                   (addMode === "upload" ? !uploadFile : !connectedUrl.trim())
                 }
               >
-                {addPending ? "Adding…" : "Add data"}
+                {addPending ? "Adding data…" : "Add data"}
               </ActionButton>
             </div>
           </form>
@@ -732,7 +762,16 @@ export function DataWorkspace({
             setPendingRasterIds((current) =>
               current.filter((id) => id !== source.id),
             );
-            setAddNotice(`${prepared.label} is ready to use.`);
+            if (source.sizeBytes && prepared.sizeBytes) {
+              const text = `Original ${formatDatasetBytes(source.sizeBytes)} → map copy ${formatDatasetBytes(prepared.sizeBytes)}. Original file preserved.`;
+              setPreparationSummary((current) => ({
+                ...current,
+                [prepared.id]: text,
+              }));
+            }
+            setAddNotice(
+              `${prepared.label} is ready to use.${source.sizeBytes && prepared.sizeBytes ? ` Original ${formatDatasetBytes(source.sizeBytes)} → map copy ${formatDatasetBytes(prepared.sizeBytes)}.` : ""}`,
+            );
             if (selectedDatasetId === `library:${source.id}`)
               onDatasetChange(`library:${prepared.id}`);
           }}
@@ -744,6 +783,7 @@ export function DataWorkspace({
 
 function DataMapViewer({
   item,
+  preparationSummary,
   onBack,
   onOpenStory,
   onSave,
@@ -752,6 +792,7 @@ function DataMapViewer({
   originalDownload,
 }: {
   item: DataItem;
+  preparationSummary?: string;
   onPrepare: () => void;
   onDelete?: () => void;
   originalDownload?: import("react").ReactNode;
@@ -873,6 +914,9 @@ function DataMapViewer({
             </div>
           )}
           {originalDownload}
+          {preparationSummary ? (
+            <p className="dataset-import__summary">{preparationSummary}</p>
+          ) : null}
           {item.library &&
           item.source.kind === "cog" &&
           item.source.locator.startsWith("workspace-data/") &&

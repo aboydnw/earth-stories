@@ -620,16 +620,7 @@ export async function deleteWorkspaceData(id: string): Promise<void> {
     method: "DELETE",
   });
 }
-export async function uploadWorkspaceData(file: File) {
-  return request<import("@earth-stories/story-schema").ProjectSource>(
-    `/api/data-library?filename=${encodeURIComponent(file.name)}`,
-    {
-      method: "POST",
-      headers: { "content-type": file.type || "application/octet-stream" },
-      body: file,
-    },
-  );
-}
+export { uploadDataset as uploadWorkspaceData } from "./uploadDataset";
 export async function connectWorkspaceData(
   source: import("@earth-stories/story-schema").ProjectSource,
 ) {

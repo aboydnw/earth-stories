@@ -3595,3 +3595,34 @@ nav {
     padding: 8px;
   }
 }
+
+.dataset-import__picker,
+.dataset-import__progress {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.dataset-import__selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dataset-import__selection span,
+.dataset-import__progress strong,
+.dataset-import__summary {
+  overflow-wrap: anywhere;
+}
+.dataset-import__progress ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding-left: 24px;
+}
+.dataset-import__progress [aria-current="step"] {
+  font-weight: 700;
+}
+.dataset-import__progress progress {
+  width: 100%;
+}

@@ -1,3 +1,4 @@
+import { createEnvironmentReadiness } from "./environment-ready.js";
 import { platform } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +22,16 @@ export function resolveStandaloneConfig(
   const cwd = paths.cwd ?? process.cwd();
   const configuredPort = environment.EARTH_STORIES_PORT?.trim();
   const callbackPort = environment.EARTH_STORIES_CHATGPT_CALLBACK_PORT?.trim();
+  const pixiExecutable = resolve(
+    cwd,
+    environment.EARTH_STORIES_PIXI ??
+      join(
+        repositoryDirectory,
+        platform() === "win32"
+          ? ".earth-stories/bin/pixi.exe"
+          : ".earth-stories/bin/pixi",
+      ),
+  );
   return {
     chatgptCallbackPort: callbackPort ? Number(callbackPort) : undefined,
     host: "127.0.0.1",
@@ -36,19 +47,15 @@ export function resolveStandaloneConfig(
     ),
     editorDirectory: null,
     conversion: {
-      pixiExecutable: resolve(
-        cwd,
-        environment.EARTH_STORIES_PIXI ??
-          join(
-            repositoryDirectory,
-            platform() === "win32"
-              ? ".earth-stories/bin/pixi.exe"
-              : ".earth-stories/bin/pixi",
-          ),
-      ),
+      pixiExecutable,
       manifestDirectory: repositoryDirectory,
       workerDirectory: join(repositoryDirectory, "conversion/worker"),
       pixiHome: null,
+      capabilityReady: createEnvironmentReadiness(
+        repositoryDirectory,
+        undefined,
+        pixiExecutable,
+      ),
     },
     credentials: new FileCredentialStore(),
     chatgptCredentials: new FileCredentialStore(
