@@ -105,14 +105,18 @@ export function DatasetImportProgress({
   uploaded,
   total,
   detail,
+  raster = true,
 }: {
+  raster?: boolean;
   filename: string;
   stage: ImportStage;
   uploaded?: number;
   total?: number;
   detail?: string;
 }) {
-  const labels = ["Copy file", "Prepare map", "Verify", "Ready"];
+  const labels = raster
+    ? ["Copy file", "Convert to COG", "Validate COG", "Ready"]
+    : ["Copy file", "Ready"];
   const active = {
     uploading: 0,
     preparing: 1,
@@ -124,9 +128,9 @@ export function DatasetImportProgress({
     stage === "uploading"
       ? "Copying file to your workspace"
       : stage === "preparing"
-        ? "Preparing faster maps"
+        ? "Creating a Cloud Optimized GeoTIFF (COG)"
         : stage === "verifying"
-          ? "Checking prepared data"
+          ? "Validating COG structure"
           : stage === "ready"
             ? "Ready to use"
             : "Preparation needs attention";

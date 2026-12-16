@@ -8,7 +8,11 @@ from worker import prepare_raster
 class RasterPreparationTests(unittest.TestCase):
     def test_uses_lossless_tiles_and_nearest_overviews_before_validation(self):
         with patch('worker.run_tool') as run, patch('worker.detect_categories', return_value=[]), patch('worker.tool_version', return_value='test'):
-            prepare_raster(Path('input.tif'),Path('output.tif'))
+            stages = []
+            run.side_effect = lambda command: stages.append(command[2])
+            prepare_raster(Path('input.tif'),Path('output.tif'),
+                           on_verifying=lambda: stages.append('verifying'))
+        self.assertEqual(stages, ['create', 'verifying', 'validate'])
         create = run.call_args_list[0].args[0]
         self.assertIn('--blocksize',create)
         self.assertEqual(create[create.index('--blocksize')+1],'512')

@@ -146,3 +146,17 @@ of pixels, masks, palettes, nodata, and the source grid on generated fixtures.
 The editor and local-service Vitest suites cover preparation progress,
 installation approval, retries, cancellation, atomic publication, and returning
 to Data while a preparation runs.
+
+### Import progress and raster controls
+
+TIFF import reports **Copy file → Convert to COG → Validate COG → Ready**.
+Already suitable COGs are copied without re-encoding. Validation is a worker
+stage, not an animated estimate; quick jobs can finish between progress polls.
+The open dialog retains completed stages and an **Open map** action. Closing
+the dialog lets completion continue in the background.
+
+The Data map's color-ramp selector is available only when the renderer uses a
+continuous rescale-and-color-ramp pipeline. Embedded palettes, RGB imagery and
+explicit category colors do not expose an ineffective ramp selector. This is
+determined from the opened raster, including older and connected datasets,
+rather than guessing from its filename.

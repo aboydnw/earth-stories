@@ -35,5 +35,19 @@ it("shows actual transfer progress separately from preparation", () => {
   );
   expect(screen.getByRole("progressbar").getAttribute("value")).toBe("25");
   expect(screen.getByText(/25 B of 100 B/)).toBeTruthy();
-  expect(screen.getByText("Prepare map")).toBeTruthy();
+  expect(screen.getByText("Convert to COG")).toBeTruthy();
+});
+
+it("does not promise COG conversion for a non-raster upload", () => {
+  render(
+    <EarthStoriesProvider>
+      <DatasetImportProgress
+        filename="places.geojson"
+        stage="uploading"
+        raster={false}
+      />
+    </EarthStoriesProvider>,
+  );
+  expect(screen.queryByText("Convert to COG")).toBeNull();
+  expect(screen.queryByText("Validate COG")).toBeNull();
 });

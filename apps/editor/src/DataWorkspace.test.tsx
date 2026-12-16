@@ -204,7 +204,7 @@ it("keeps preparation alive after closing the panel and returning to Data", asyn
   await userEvent.click(
     screen.getByRole("button", { name: "Prepare faster map copy" }),
   );
-  await screen.findByText("Preparing faster maps");
+  await screen.findByText("Creating a Cloud Optimized GeoTIFF (COG)");
   await userEvent.keyboard("{Escape}");
   await userEvent.click(screen.getByRole("button", { name: "Back to data" }));
   await waitFor(() => expect(finish).toBeTypeOf("function"), { timeout: 2000 });
@@ -308,6 +308,9 @@ it("automatically prepares an uploaded TIFF and opens only its ready representat
   );
   fireEvent.submit(
     within(dialog).getByRole("button", { name: "Add data" }).closest("form")!,
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Open map" }),
   );
   await screen.findByText("Dataset preview");
   expect(startWorkspaceRasterPreparation).toHaveBeenCalledWith(source.id);

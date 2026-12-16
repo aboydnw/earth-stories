@@ -28,6 +28,9 @@ export function WorkspaceRasterPreparation({
   const [job, setJob] = useState<ConversionJobSnapshot | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [completedSource, setCompletedSource] = useState<ProjectSource | null>(
+    null,
+  );
   const handled = useRef<string | null>(null);
   const onPreparedRef = useRef(onPrepared);
   onPreparedRef.current = onPrepared;
@@ -92,7 +95,7 @@ export function WorkspaceRasterPreparation({
           .find((event) => event.type === "result");
         if (result?.type !== "result")
           throw new Error("The prepared copy was not returned.");
-        onPreparedRef.current(projectSourceSchema.parse(result.output.source));
+        setCompletedSource(projectSourceSchema.parse(result.output.source));
       } catch (cause) {
         setError(
           cause instanceof Error
@@ -126,6 +129,10 @@ export function WorkspaceRasterPreparation({
     };
   }, [job, error, pending]);
 
+  useEffect(() => {
+    if (completedSource && !open) onPreparedRef.current(completedSource);
+  }, [completedSource, open]);
+
   const requested = useRef(-1);
   useEffect(() => {
     if (requested.current === openRequest) return;
@@ -147,20 +154,40 @@ export function WorkspaceRasterPreparation({
   const failed = job?.status === "failed" || job?.status === "cancelled";
   return (
     <>
-      <PanelShell open={open} onOpenChange={setOpen} title="Preparing dataset">
+      <PanelShell
+        open={open}
+        onOpenChange={setOpen}
+        title={completedSource ? "COG ready" : "Convert to COG"}
+        footer={
+          completedSource ? (
+            <ActionButton
+              type="button"
+              variant="solid"
+              onClick={() => setOpen(false)}
+            >
+              Open map
+            </ActionButton>
+          ) : null
+        }
+      >
         <DatasetImportProgress
           filename={source.label}
           stage={
-            failed
-              ? "failed"
-              : progress?.type === "progress" && progress.stage === "verifying"
-                ? "verifying"
-                : "preparing"
+            completedSource
+              ? "ready"
+              : failed
+                ? "failed"
+                : progress?.type === "progress" &&
+                    progress.stage === "verifying"
+                  ? "verifying"
+                  : "preparing"
           }
           detail={
-            failed
-              ? "Your original is preserved. Retry preparation or use it without optimization."
-              : "Your original is preserved. You can close this panel while preparation continues."
+            completedSource
+              ? "COG validation passed. Your original file is preserved."
+              : failed
+                ? "Your original is preserved. Retry preparation or use it without optimization."
+                : "Your original is preserved. You can close this panel while preparation continues."
           }
         />
         {error || (failed && failure?.type === "failure") ? (

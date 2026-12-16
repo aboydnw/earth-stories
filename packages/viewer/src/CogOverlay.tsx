@@ -18,6 +18,7 @@ export function CogOverlay({
   onError,
   onBounds,
   onReady,
+  onColorRampAvailable,
   projectionDefinitions = [],
   offline = false,
 }: {
@@ -26,6 +27,7 @@ export function CogOverlay({
   onError: (message: string) => void;
   onBounds?: (bounds: [number, number, number, number]) => void;
   onReady?: () => void;
+  onColorRampAvailable?: (available: boolean) => void;
   projectionDefinitions?: Array<{ epsg: number; definition: string }>;
   offline?: boolean;
 }) {
@@ -124,6 +126,16 @@ export function CogOverlay({
     // preparedKey encodes every input that should trigger a re-open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preparedKey]);
+  const hasCategories =
+    Object.keys(asset.presentation.categoryColors).length > 0;
+  useEffect(() => {
+    // Report the pipeline actually used, including embedded palettes and RGB.
+    onColorRampAvailable?.(
+      prepared?.key === preparedKey &&
+        prepared.rescale !== null &&
+        !hasCategories,
+    );
+  }, [prepared, preparedKey, hasCategories, onColorRampAvailable]);
   const layers = useMemo(
     () =>
       prepared?.key === preparedKey

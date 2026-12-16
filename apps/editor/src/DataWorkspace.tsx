@@ -600,6 +600,7 @@ export function DataWorkspace({
                 {addPending && uploadFile ? (
                   <DatasetImportProgress
                     filename={uploadFile.name}
+                    raster={/\.tiff?$/i.test(uploadFile.name)}
                     stage="uploading"
                     uploaded={uploadedBytes}
                     total={uploadFile.size}
@@ -854,6 +855,7 @@ function DataMapViewer({
   const [opacity, setOpacity] = useState(
     baseAsset?.presentation.opacity ?? 0.85,
   );
+  const [colorRampAvailable, setColorRampAvailable] = useState(false);
   const [colormap, setColormap] = useState(
     baseAsset?.presentation.colormap ?? "viridis",
   );
@@ -1014,7 +1016,7 @@ function DataMapViewer({
             />
             <small>{Math.round(opacity * 100)}%</small>
           </label>
-          {item.source.kind === "cog" ? (
+          {item.source.kind === "cog" && colorRampAvailable ? (
             <FormField label="Color ramp">
               <SelectInput
                 value={colormap}
@@ -1110,6 +1112,7 @@ function DataMapViewer({
                 chapter={chapter}
                 asset={asset}
                 basemapStyle={item.project.basemap.styleUrl}
+                onColorRampAvailable={setColorRampAvailable}
                 autoFit
                 scrollZoom
               />

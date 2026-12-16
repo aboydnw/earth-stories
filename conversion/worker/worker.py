@@ -6,7 +6,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from categorical import detect_categories
 from models import EarthStoriesConversionProtocolV1
@@ -280,7 +280,8 @@ def raster_is_map_ready(path: Path) -> bool:
 
 
 def prepare_raster(
-    path: Path, output: Path, optimize_if_needed: bool = False
+    path: Path, output: Path, optimize_if_needed: bool = False,
+    on_verifying: Callable[[], None] | None = None,
 ) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
     # Keep the source grid, values, palette and nodata; nearest overviews also
     # preserve class codes in thematic rasters. Do not reproject to Web Mercator.
@@ -301,6 +302,8 @@ def prepare_raster(
             "--overview-resampling", "nearest", "--resampling", "nearest",
             "--forward-band-tags", "--forward-ns-tags", "--quiet",
         ])
+    if on_verifying is not None:
+        on_verifying()
     run_tool(["rio", "cogeo", "validate", str(output), "--strict"])
     try:
         categories = detect_categories(output)
@@ -498,7 +501,16 @@ def main(raw: dict[str, Any]) -> None:
         output_path = Path(str(options["outputPath"]))
         output_path.parent.mkdir(parents=True, exist_ok=True)
         if request.capability.value == "raster":
-            tools, categories = prepare_raster(path, output_path, optimize_if_needed=bool(options.get("optimizeIfNeeded")))
+            tools, categories = prepare_raster(
+                path, output_path,
+                optimize_if_needed=bool(options.get("optimizeIfNeeded")),
+                on_verifying=lambda: emit({
+                    "protocol": PROTOCOL, "requestId": request_id,
+                    "type": "progress", "stage": "verifying",
+                    "completed": 0, "total": 1, "unit": "steps",
+                    "message": "Validating Cloud Optimized GeoTIFF structure",
+                }),
+            )
         elif request.capability.value == "vector":
             tools, warnings = prepare_vector(path, output_path, options)
         elif request.capability.value == "pointcloud":

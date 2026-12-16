@@ -59,7 +59,9 @@ it("prepares a copy and reports the validated source only after completion", asy
       }),
   );
   const done = show();
-  expect(await screen.findByText("Preparing faster maps")).toBeTruthy();
+  expect(
+    await screen.findByText("Creating a Cloud Optimized GeoTIFF (COG)"),
+  ).toBeTruthy();
   await waitFor(() => expect(finish).toBeTypeOf("function"), { timeout: 2000 });
   finish({
     ...job,
@@ -76,6 +78,15 @@ it("prepares a copy and reports the validated source only after completion", asy
       },
     ],
   });
+  const openMap = await screen.findByRole("button", { name: "Open map" });
+  expect(done).not.toHaveBeenCalled();
+  expect(
+    screen.getByText("COG validation passed. Your original file is preserved."),
+  ).toBeTruthy();
+  expect(
+    screen.getByText("Validate COG").closest("li")?.getAttribute("data-state"),
+  ).toBe("complete");
+  await userEvent.click(openMap);
   await waitFor(
     () =>
       expect(done).toHaveBeenCalledWith(projectSourceSchema.parse(prepared)),
@@ -172,4 +183,33 @@ it("offers the original after cancellation and reports a recoverable fallback er
     screen.getByRole("button", { name: "Use original as-is" }),
   );
   await waitFor(() => expect(done).toHaveBeenCalledWith(source));
+});
+
+it("shows the worker's validation stage before completion", async () => {
+  vi.mocked(startWorkspaceRasterPreparation).mockResolvedValue({
+    ...job,
+    events: [
+      {
+        protocol: "earth-stories/conversion/v1",
+        requestId: "job",
+        type: "progress",
+        stage: "verifying",
+        completed: 0,
+        total: 1,
+        unit: "steps",
+        message: "Validating Cloud Optimized GeoTIFF structure",
+      },
+    ],
+  });
+  vi.mocked(getConversionJob).mockImplementation(() => new Promise(() => {}));
+  const done = show();
+  await screen.findByText("Validating COG structure");
+  expect(
+    screen
+      .getByText("Validate COG")
+      .closest("li")
+      ?.getAttribute("aria-current"),
+  ).toBe("step");
+  expect(screen.queryByRole("button", { name: "Open map" })).toBeNull();
+  expect(done).not.toHaveBeenCalled();
 });

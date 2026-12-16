@@ -79,6 +79,7 @@ export interface MapChapterProps {
   onFitAvailabilityChange?: (available: boolean) => void;
   onFitCameraChange?: (camera: Camera) => void;
   onReady?: () => void;
+  onColorRampAvailable?: (available: boolean) => void;
 }
 
 const DEFAULT_RUNTIME_POLICY: PublicationRuntimePolicy = {
@@ -166,6 +167,7 @@ function AssetLayer({
   onBounds,
   map,
   onReady,
+  onColorRampAvailable,
   autoFit,
   onAutoFitCameraChange,
   temporalPosition,
@@ -177,6 +179,7 @@ function AssetLayer({
   onBounds?: (bounds: [number, number, number, number]) => void;
   map?: maplibregl.Map | null;
   onReady?: () => void;
+  onColorRampAvailable?: (available: boolean) => void;
   autoFit?: boolean;
   onAutoFitCameraChange?: () => void;
   temporalPosition: number;
@@ -292,6 +295,7 @@ function AssetLayer({
           onError={onError}
           onBounds={onBounds}
           onReady={reportReady}
+          onColorRampAvailable={onColorRampAvailable}
           projectionDefinitions={runtimePolicy.projectionDefinitions}
           offline={runtimePolicy.offline}
         />
@@ -471,6 +475,7 @@ export function MapChapter({
   onFitAvailabilityChange,
   onFitCameraChange,
   onReady,
+  onColorRampAvailable,
 }: MapChapterProps) {
   const asset = useMemo(
     () => resolveMapAsset(sourceAsset, chapter.layerOverrides),
@@ -902,6 +907,9 @@ export function MapChapter({
                 onBounds={mapAsset.id === asset?.id ? fitToBounds : undefined}
                 map={mapInstance}
                 onReady={() => markReady(key)}
+                onColorRampAvailable={
+                  mapAsset.id === asset?.id ? onColorRampAvailable : undefined
+                }
                 autoFit={autoFit}
                 onAutoFitCameraChange={
                   mapAsset.id === asset?.id ? commitCopcFit : undefined
