@@ -32,6 +32,8 @@ import type {
 } from "@earth-stories/story-schema";
 import { createDefaultSourceProvenance } from "@earth-stories/story-schema";
 import {
+  CollapsibleSection,
+  Text,
   ConfirmDialog,
   BrandSpinner,
   ActionButton,
@@ -589,11 +591,12 @@ export function DataWorkspace({
             </div>
             {addMode === "upload" ? (
               <>
-                <DatasetFilePicker
-                  file={uploadFile}
-                  onChange={setUploadFile}
-                  disabled={addPending}
-                />
+                {!addPending ? (
+                  <DatasetFilePicker
+                    file={uploadFile}
+                    onChange={setUploadFile}
+                  />
+                ) : null}
                 {addPending && uploadFile ? (
                   <DatasetImportProgress
                     filename={uploadFile.name}
@@ -900,7 +903,7 @@ function DataMapViewer({
       </header>
       <div className="data-map-viewer__body">
         <aside className="data-map-viewer__panel">
-          <p>Map controls</p>
+          <p className="data-map-viewer__eyebrow">Map controls</p>
           <h2>{item.source.label}</h2>
           {onSave && (
             <div className="data-map-viewer__actions">
@@ -916,10 +919,6 @@ function DataMapViewer({
               </ActionButton>
             </div>
           )}
-          {originalDownload}
-          {preparationSummary ? (
-            <p className="dataset-import__summary">{preparationSummary}</p>
-          ) : null}
           {item.library &&
           item.source.kind === "cog" &&
           item.source.locator.startsWith("workspace-data/") &&
@@ -1003,22 +1002,6 @@ function DataMapViewer({
               />
             )}
           </PanelShell>
-          <dl>
-            <div>
-              <dt>Format</dt>
-              <dd>{item.source.kind}</dd>
-            </div>
-            <div>
-              <dt>Storage</dt>
-              <dd>{sourceStorageLabel(item.source)}</dd>
-            </div>
-            <div>
-              <dt>Used by</dt>
-              <dd>
-                {item.usedBy} {item.library ? "stories" : "chapters"}
-              </dd>
-            </div>
-          </dl>
           <label>
             Layer opacity
             <input
@@ -1051,26 +1034,64 @@ function DataMapViewer({
               {item.source.attribution}
             </small>
           ) : null}
-          <dl className="data-map-viewer__provenance">
-            <div>
-              <dt>Publisher</dt>
-              <dd>{item.source.provenance.publisher ?? "Not provided"}</dd>
-            </div>
-            <div>
-              <dt>Data updated</dt>
-              <dd>{item.source.provenance.dataUpdatedAt ?? "Not provided"}</dd>
-            </div>
-            <div>
-              <dt>License</dt>
-              <dd>{item.source.provenance.licenseName ?? "Not provided"}</dd>
-            </div>
-            {item.source.provenance.spatialCoverage ? (
-              <div>
-                <dt>Spatial coverage</dt>
-                <dd>{item.source.provenance.spatialCoverage}</dd>
-              </div>
-            ) : null}
-          </dl>
+          <div className="data-map-viewer__file-info">
+            <CollapsibleSection
+              title="Dataset information"
+              description="File details, source information and downloads"
+            >
+              <dl>
+                <div>
+                  <dt>Format</dt>
+                  <dd>{item.source.kind}</dd>
+                </div>
+                <div>
+                  <dt>Storage</dt>
+                  <dd>{sourceStorageLabel(item.source)}</dd>
+                </div>
+                <div>
+                  <dt>Used by</dt>
+                  <dd>
+                    {item.usedBy} {item.library ? "stories" : "chapters"}
+                  </dd>
+                </div>
+              </dl>
+              <dl className="data-map-viewer__provenance">
+                <div>
+                  <dt>Publisher</dt>
+                  <dd>{item.source.provenance.publisher ?? "Not provided"}</dd>
+                </div>
+                <div>
+                  <dt>Data updated</dt>
+                  <dd>
+                    {item.source.provenance.dataUpdatedAt ?? "Not provided"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>License</dt>
+                  <dd>
+                    {item.source.provenance.licenseName ?? "Not provided"}
+                  </dd>
+                </div>
+                {item.source.provenance.spatialCoverage ? (
+                  <div>
+                    <dt>Spatial coverage</dt>
+                    <dd>{item.source.provenance.spatialCoverage}</dd>
+                  </div>
+                ) : null}
+              </dl>
+              {preparationSummary ? (
+                <Text
+                  color="fg.muted"
+                  fontSize="sm"
+                  mb="3"
+                  className="dataset-import__summary"
+                >
+                  {preparationSummary}
+                </Text>
+              ) : null}
+              {originalDownload}
+            </CollapsibleSection>
+          </div>
         </aside>
         <section
           className="data-map-viewer__map story-map-theme"

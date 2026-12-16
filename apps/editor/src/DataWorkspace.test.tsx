@@ -314,6 +314,15 @@ it("automatically prepares an uploaded TIFF and opens only its ready representat
   expect(
     screen.queryByRole("button", { name: "Prepare faster map copy" }),
   ).toBeNull();
+  const information = screen.getByRole("button", {
+    name: /Dataset information/,
+  });
+  expect(information.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("link", { name: /Download original/ })).toBeNull();
+  information.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(information.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("link", { name: /Download original/ })).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Edit details" }));
   expect(
     within(screen.getByRole("dialog")).getByRole("link", {

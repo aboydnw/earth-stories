@@ -1554,7 +1554,7 @@ nav {
   border-right: 1px solid var(--es-border);
   background: var(--es-bg-raised);
 }
-.data-map-viewer__panel > p {
+.data-map-viewer__eyebrow {
   margin: 0 0 6px;
   color: var(--es-action);
   font: 500 10px var(--es-font-mono);
@@ -3596,8 +3596,7 @@ nav {
   }
 }
 
-.dataset-import__picker,
-.dataset-import__progress {
+.dataset-import__picker {
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -3610,19 +3609,9 @@ nav {
   flex-wrap: wrap;
 }
 .dataset-import__selection span,
-.dataset-import__progress strong,
 .dataset-import__summary {
   overflow-wrap: anywhere;
 }
-.dataset-import__progress ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  padding-left: 24px;
-}
-.dataset-import__progress [aria-current="step"] {
-  font-weight: 700;
-}
-.dataset-import__progress progress {
-  width: 100%;
+.data-map-viewer__file-info {
+  margin-top: 24px;
 }

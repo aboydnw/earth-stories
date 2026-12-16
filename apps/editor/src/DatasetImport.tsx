@@ -5,7 +5,8 @@ import {
   ActionButton,
   FileInput,
   FormField,
-  ProgressPresentation,
+  TaskProgress,
+  type TaskProgressStep,
 } from "@earth-stories/ui";
 export const DATASET_ACCEPT = ".tif,.tiff,.geojson,.json,.pmtiles,.parquet";
 export function formatDatasetBytes(bytes: number) {
@@ -119,56 +120,46 @@ export function DatasetImportProgress({
     ready: 3,
     failed: 1,
   }[stage];
+  const title =
+    stage === "uploading"
+      ? "Copying file to your workspace"
+      : stage === "preparing"
+        ? "Preparing faster maps"
+        : stage === "verifying"
+          ? "Checking prepared data"
+          : stage === "ready"
+            ? "Ready to use"
+            : "Preparation needs attention";
+  const steps: TaskProgressStep[] = labels.map((label, index) => ({
+    id: label,
+    label,
+    state:
+      stage === "ready" || index < active
+        ? "complete"
+        : index > active
+          ? "waiting"
+          : stage === "failed"
+            ? "failed"
+            : "active",
+    detail:
+      index === active ? (
+        <>
+          <span>{title}</span>
+          {detail ? <p>{detail}</p> : null}
+          {stage === "uploading" && total !== undefined ? (
+            <p>
+              {formatDatasetBytes(uploaded ?? 0)} of {formatDatasetBytes(total)}
+              {uploaded === total ? " · Saving file…" : ""}
+            </p>
+          ) : null}
+        </>
+      ) : undefined,
+    progress:
+      index === active && stage === "uploading" && total !== undefined
+        ? { value: uploaded ?? 0, total, label: "File transfer" }
+        : undefined,
+  }));
   return (
-    <section
-      className="dataset-import__progress"
-      aria-label={`Import ${filename}`}
-    >
-      <strong>{filename}</strong>
-      <ol aria-label="Import stages">
-        {labels.map((label, index) => (
-          <li key={label} aria-current={index === active ? "step" : undefined}>
-            {index < active ? "✓ " : ""}
-            {label}
-          </li>
-        ))}
-      </ol>
-      <ProgressPresentation
-        stage={
-          stage === "uploading"
-            ? "downloading"
-            : stage === "preparing"
-              ? "converting"
-              : stage === "failed"
-                ? "waiting"
-                : stage
-        }
-        title={
-          stage === "uploading"
-            ? "Copying file to your workspace"
-            : stage === "preparing"
-              ? "Preparing faster maps"
-              : stage === "verifying"
-                ? "Checking prepared data"
-                : stage === "ready"
-                  ? "Ready to use"
-                  : "Preparation needs attention"
-        }
-        detail={detail}
-      />
-      {stage === "uploading" && total !== undefined ? (
-        <div>
-          <progress
-            aria-label="File transfer"
-            max={total || 1}
-            value={uploaded ?? 0}
-          />
-          <p>
-            {formatDatasetBytes(uploaded ?? 0)} of {formatDatasetBytes(total)}
-            {uploaded === total ? " · Saving file…" : ""}
-          </p>
-        </div>
-      ) : null}
-    </section>
+    <TaskProgress title={filename} label={`Import ${filename}`} steps={steps} />
   );
 }

@@ -397,3 +397,114 @@ select:focus-visible {
   padding: 8px 0;
   border-top: 1px solid var(--es-border);
 }
+
+/* Shared task stages follow CNG's stage-list pattern, using product tokens. */
+.es-task-progress {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  color: var(--es-fg);
+}
+.es-task-progress > strong {
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+.es-task-progress ol {
+  display: grid;
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.es-task-progress li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+}
+.es-task-progress li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 32px;
+  bottom: -12px;
+  width: 2px;
+  background: var(--es-border);
+}
+.es-task-progress__marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--es-border);
+  border-radius: 50%;
+}
+.es-task-progress [data-state="active"] .es-task-progress__marker {
+  border-color: transparent;
+}
+.es-task-progress [data-state="complete"] .es-task-progress__marker {
+  background: var(--es-success);
+  color: var(--es-action-fg);
+  border-color: var(--es-success);
+}
+.es-task-progress [data-state="failed"] .es-task-progress__marker {
+  color: var(--es-danger);
+  border-color: var(--es-danger);
+}
+.es-task-progress__content {
+  min-width: 0;
+  padding-top: 3px;
+}
+.es-task-progress__label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.es-task-progress [data-state="waiting"] .es-task-progress__label {
+  color: var(--es-fg-muted);
+}
+.es-task-progress__detail {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--es-fg-muted);
+  overflow-wrap: anywhere;
+}
+.es-task-progress__detail p {
+  margin: 4px 0 0;
+}
+.es-task-progress__bar {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: var(--es-radius-control);
+  overflow: hidden;
+  background: var(--es-bg-emphasized);
+  color: var(--es-action);
+}
+.es-task-progress__bar::-webkit-progress-bar {
+  background: var(--es-bg-emphasized);
+}
+.es-task-progress__bar::-webkit-progress-value {
+  background: var(--es-action);
+}
+.es-task-progress__bar::-moz-progress-bar {
+  background: var(--es-action);
+}
+.es-task-progress__announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-task-progress .chakra-spinner {
+    animation: none;
+  }
+}

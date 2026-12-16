@@ -83,3 +83,23 @@ chapter actions expand only for the current chapter. Preserve `aria-current` on
 the chapter button and descriptive action-group labels. Reorder controls take
 indices in visible top-to-bottom order, disable only at list boundaries, and
 use the same icon size, hit area, spacing, and keyboard focus treatment.
+
+### Task progress
+
+`TaskProgress` is the shared, non-interactive stage list for dataset imports.
+It adapts CNG Sandbox's progress presentation using Earth Stories tokens; it has
+no upstream runtime dependency. Stages support waiting, active, complete and
+failed states, optional detail, and measured progress. A polite status announces
+stage changes; stages are not buttons and do not enter the tab order.
+The spinner respects reduced motion, and labels wrap at narrow widths.
+
+Use `TaskProgress` for sequential background work and `WorkflowGuide` for
+navigable workflows. Keep conversion state and retry actions in the editor.
+The Copying, Preparing, Failed, Complete and Narrow Storybook fixtures cover
+the presentation contract; the component test covers status and progress
+semantics.
+
+In the dataset map sidebar, keep file metadata, size comparisons and original
+downloads in the bottom `CollapsibleSection`. Use neutral body text for this
+information; eyebrow styles must target the eyebrow explicitly rather than
+all sidebar paragraphs.
