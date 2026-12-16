@@ -144,7 +144,7 @@ export class ConversionJobs {
     return match ? (this.#jobs.get(match[0]) ?? null) : null;
   }
 
-  async createWorkspaceRaster(
+  async createWorkspacePreparation(
     sourceId: string,
   ): Promise<ConversionJobSnapshot> {
     if (!this.#accepting)
@@ -155,10 +155,17 @@ export class ConversionJobs {
       sourceId,
     );
     if (
-      source.kind !== "cog" ||
-      !source.locator.startsWith(`workspace-data/${sourceId}/`)
+      !("locator" in source) ||
+      !source.locator.startsWith(`workspace-data/${sourceId}/`) ||
+      !(
+        source.kind === "cog" ||
+        (source.kind === "pmtiles" &&
+          /\/(data\.zip|prepared\.pmtiles)$/.test(source.locator))
+      )
     )
-      throw new Error("Choose an uploaded workspace TIFF to prepare.");
+      throw new Error(
+        "Choose an uploaded workspace TIFF or zipped shapefile to prepare.",
+      );
     if (!this.#accepting)
       throw new Error(
         "The local service is shutting down and cannot start new jobs.",
@@ -191,6 +198,10 @@ export class ConversionJobs {
     return snapshot;
   }
 
+  createWorkspaceRaster(sourceId: string) {
+    return this.createWorkspacePreparation(sourceId);
+  }
+
   async #prepareWorkspaceRaster(
     snapshot: ConversionJobSnapshot,
     sourceId: string,
@@ -198,23 +209,26 @@ export class ConversionJobs {
   ): Promise<void> {
     const library = new WorkspaceDataStore(this.#store.root);
     let completed: Extract<ConversionJobEvent, { type: "result" }> | undefined;
-    const source = await library.prepareRasterCopy(
+    const source = await library.prepareMapCopy(
       sourceId,
       async (input, output) => {
+        const vector = input.endsWith(".zip");
         await this.#runtime.execute(
           {
             protocol: CONVERSION_PROTOCOL_VERSION,
             requestId: snapshot.id,
             projectId: snapshot.projectId,
             operation: "prepare",
-            capability: "raster",
+            capability: vector ? "vector" : "raster",
             input: {
               path: input,
               filename: basename(input),
               sizeBytes: (await this.#stat(input)).size,
               mediaType: null,
             },
-            options: { outputPath: output, optimizeIfNeeded: true },
+            options: vector
+              ? { outputPath: output, target: "pmtiles" }
+              : { outputPath: output, optimizeIfNeeded: true },
           },
           (event) => {
             if (signal.aborted) return;
@@ -235,17 +249,20 @@ export class ConversionJobs {
         signal.throwIfAborted();
         if (!completed || completed.output.path !== output)
           throw new Error(
-            "The raster worker did not return the expected verified output.",
+            "The conversion worker did not return the expected verified output.",
           );
         // Embedded palettes already render natively; do not quantize their class indices.
-        const categorical = completed.output.hasColorTable
-          ? null
-          : categoricalPresentation(completed.output);
+        const categorical =
+          vector || completed.output.hasColorTable
+            ? null
+            : categoricalPresentation(completed.output);
         return {
           presentation: categorical
             ? sourcePresentationSchema.parse(categorical)
             : undefined,
-          transformation: `Prepared a compressed, tiled COG with nearest-neighbor overviews using ${completed.tools.map((tool) => `${tool.name} ${tool.version}`).join(", ")}.`,
+          transformation: vector
+            ? `Converted the zipped shapefile to PMTiles (zoom levels 0–14) using ${completed.tools.map((tool) => `${tool.name} ${tool.version}`).join(", ")}.`
+            : `Prepared a compressed, tiled COG with nearest-neighbor overviews using ${completed.tools.map((tool) => `${tool.name} ${tool.version}`).join(", ")}.`,
         };
       },
       signal,

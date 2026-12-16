@@ -120,7 +120,9 @@ export function DataWorkspace({
   const [preparations, setPreparations] = useState<
     Record<string, { source: ProjectSource; openRequest: number }>
   >({});
-  const [pendingRasterIds, setPendingRasterIds] = useState<string[]>([]);
+  const [pendingPreparationIds, setPendingPreparationIds] = useState<string[]>(
+    [],
+  );
   const [deleting, setDeleting] = useState<ProjectSource | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -177,16 +179,24 @@ export function DataWorkspace({
   useEffect(() => {
     let active = true;
     listWorkspaceData()
-      .then(({ sources, invalidEntries, pendingRasterIds = [] }) => {
-        if (active) {
-          setLibrarySources(sources);
-          setInvalidEntries(invalidEntries);
-          setPendingRasterIds(pendingRasterIds);
-          for (const source of sources)
-            if (pendingRasterIds.includes(source.id))
-              requestPreparation(source, false);
-        }
-      })
+      .then(
+        ({
+          sources,
+          invalidEntries,
+          pendingPreparationIds,
+          pendingRasterIds,
+        }) => {
+          pendingPreparationIds ??= pendingRasterIds ?? [];
+          if (active) {
+            setLibrarySources(sources);
+            setInvalidEntries(invalidEntries);
+            setPendingPreparationIds(pendingPreparationIds);
+            for (const source of sources)
+              if (pendingPreparationIds.includes(source.id))
+                requestPreparation(source, false);
+          }
+        },
+      )
       .catch((cause) => {
         if (active)
           setLibraryError(
@@ -324,8 +334,11 @@ export function DataWorkspace({
         );
       }
       setLibrarySources((current) => [...current, source]);
-      if (addMode === "upload" && source.kind === "cog") {
-        setPendingRasterIds((current) => [...current, source.id]);
+      if (
+        addMode === "upload" &&
+        (source.kind === "cog" || sourcePath(source).endsWith("/data.zip"))
+      ) {
+        setPendingPreparationIds((current) => [...current, source.id]);
         requestPreparation(source);
         onDatasetChange(`library:${source.id}`);
       }
@@ -347,7 +360,7 @@ export function DataWorkspace({
   }
 
   const content =
-    selected && !pendingRasterIds.includes(selected.source.id) ? (
+    selected && !pendingPreparationIds.includes(selected.source.id) ? (
       <DataMapViewer
         item={selected}
         preparationSummary={preparationSummary[selected.source.id]}
@@ -500,7 +513,7 @@ export function DataWorkspace({
                       badge={
                         item.library ? (
                           <mark>
-                            {pendingRasterIds.includes(item.source.id)
+                            {pendingPreparationIds.includes(item.source.id)
                               ? "Preparing"
                               : "Shared"}
                           </mark>
@@ -520,7 +533,7 @@ export function DataWorkspace({
                       }
                       usage={`${item.usedBy} ${item.library ? "stories" : "chapters"}`}
                       onOpen={() =>
-                        pendingRasterIds.includes(item.source.id)
+                        pendingPreparationIds.includes(item.source.id)
                           ? requestPreparation(item.source)
                           : onDatasetChange(item.key)
                       }
@@ -601,6 +614,7 @@ export function DataWorkspace({
                   <DatasetImportProgress
                     filename={uploadFile.name}
                     raster={/\.tiff?$/i.test(uploadFile.name)}
+                    vector={/\.zip$/i.test(uploadFile.name)}
                     stage="uploading"
                     uploaded={uploadedBytes}
                     total={uploadFile.size}
@@ -726,7 +740,7 @@ export function DataWorkspace({
             setLibrarySources((current) =>
               current.filter((source) => source.id !== deleting.id),
             );
-            setPendingRasterIds((current) =>
+            setPendingPreparationIds((current) =>
               current.filter((id) => id !== deleting.id),
             );
             setPreparations((current) => {
@@ -763,10 +777,12 @@ export function DataWorkspace({
               delete next[source.id];
               return next;
             });
-            setPendingRasterIds((current) =>
+            setPendingPreparationIds((current) =>
               current.filter((id) => id !== source.id),
             );
-            const optimized = sourcePath(prepared).endsWith("/prepared.tif");
+            const optimized = /\/prepared\.(tif|pmtiles)$/.test(
+              sourcePath(prepared),
+            );
             if (optimized && source.sizeBytes && prepared.sizeBytes) {
               const text = `Original ${formatDatasetBytes(source.sizeBytes)} → map copy ${formatDatasetBytes(prepared.sizeBytes)}. Original file preserved.`;
               setPreparationSummary((current) => ({

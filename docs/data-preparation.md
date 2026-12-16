@@ -2,7 +2,7 @@
 
 Earth Stories prepares raw geospatial data locally and keeps both the input and
 prepared output inside the author's project. Nothing is uploaded. Desktop TIFF preparation uses the included raster tools without an installation
-prompt. Other capabilities disclose their estimated installed size and provision
+prompt. ZIP-to-PMTiles conversion reuses GDAL from those same tools. Other capabilities disclose their estimated installed size and provision
 a pinned Pixi environment on first use; later jobs reuse the environment. A failed provision or conversion is
 visible, retryable, and never turns a partial output into a project source.
 
@@ -118,7 +118,7 @@ bytes transferred separately from preparation, validation and readiness. A
 completed raster reports original and prepared sizes. Transfer cancellation,
 preparation cancellation and retry remain separate operations. The CNG Sandbox
 picker/progress interaction is adapted to shared Earth Stories controls and the
-local service; it adds no CNG runtime dependency. Workspace formats remain TIFF,
+local service; it adds no CNG runtime dependency. Workspace formats include TIFF, zipped shapefiles,
 GeoJSON, PMTiles and GeoParquet. Story-specific variable/column selection for
 other raw formats retains its existing flow.
 
@@ -160,3 +160,27 @@ continuous rescale-and-color-ramp pipeline. Embedded palettes, RGB imagery and
 explicit category colors do not expose an ineffective ramp selector. This is
 determined from the opened raster, including older and connected datasets,
 rather than guessing from its filename.
+
+### Zipped shapefiles in the workspace library
+
+**Data → Add data** accepts a ZIP containing one shapefile. Include its matching
+`.shp`, `.shx`, `.dbf` and `.prj` files in the same folder; nested folders
+and optional encoding companions are supported. Missing or unusable CRS,
+multiple shapefiles, empty data and unsafe archive paths produce actionable
+errors. Archives are read in place with GDAL's ZIP filesystem, never extracted.
+The worker limits archive entry count and uncompressed size.
+
+The import creates a PMTiles map copy with one `data` layer and an explicit
+zoom 0–14 profile. This is a tiled display representation; the original ZIP
+remains the source of full-resolution data. Validation must succeed before the
+same dataset ID becomes available in the viewer or for story attachment.
+Failed/cancelled conversions remain downloadable and retryable, but the raw ZIP
+cannot be used as a map. Deletion uses the same story-reference protection as
+other library datasets.
+
+Progress reports **Copy file → Convert to PMTiles → Validate PMTiles → Ready**.
+The original ZIP is preserved unchanged for **Download original**. This GDAL-only
+conversion reuses the existing raster tool environment, including the desktop
+bundle, without adding a vector-tool download. Other vector operations retain
+their existing capability environments. Native target-platform release gates
+remain separate from local validation.

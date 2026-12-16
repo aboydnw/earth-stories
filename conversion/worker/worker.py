@@ -316,7 +316,8 @@ def prepare_raster(
 
 
 def prepare_vector(
-    path: Path, output: Path, options: dict[str, Any]
+    path: Path, output: Path, options: dict[str, Any],
+    on_verifying: Callable[[], None] | None = None,
 ) -> tuple[list[dict[str, str]], list[str]]:
     target = str(options.get("target", "geoparquet"))
     warnings: list[str] = []
@@ -361,6 +362,10 @@ def prepare_vector(
             [{"name": "GDAL", "version": tool_version(["ogrinfo", "--version"])}],
             warnings,
         )
+    if target == "pmtiles" and path.suffix.lower() == ".zip":
+        from shapefile import prepare_shapefile
+        prepare_shapefile(path, output, run_tool, on_verifying)
+        return ([{"name": "GDAL", "version": tool_version(["ogr2ogr", "--version"])}], warnings)
     if target == "pmtiles":
         command = ["ogr2ogr", "-f", "PMTiles", str(output), str(path)]
         run_tool(command)
@@ -512,7 +517,15 @@ def main(raw: dict[str, Any]) -> None:
                 }),
             )
         elif request.capability.value == "vector":
-            tools, warnings = prepare_vector(path, output_path, options)
+            tools, warnings = prepare_vector(
+                path, output_path, options,
+                on_verifying=lambda: emit({
+                    "protocol": PROTOCOL, "requestId": request_id,
+                    "type": "progress", "stage": "verifying",
+                    "completed": 0, "total": 1, "unit": "steps",
+                    "message": "Validating PMTiles output",
+                }),
+            )
         elif request.capability.value == "pointcloud":
             tools = prepare_pointcloud(path, output_path)
         elif request.capability.value == "multidim":

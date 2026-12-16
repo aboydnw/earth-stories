@@ -8,7 +8,8 @@ import {
   TaskProgress,
   type TaskProgressStep,
 } from "@earth-stories/ui";
-export const DATASET_ACCEPT = ".tif,.tiff,.geojson,.json,.pmtiles,.parquet";
+export const DATASET_ACCEPT =
+  ".tif,.tiff,.geojson,.json,.pmtiles,.parquet,.zip";
 export function formatDatasetBytes(bytes: number) {
   if (bytes < 1000) return `${bytes} B`;
   if (bytes < 1_000_000) return `${(bytes / 1000).toFixed(1)} KB`;
@@ -36,7 +37,7 @@ export function DatasetFilePicker({
     const ext = next.name.slice(next.name.lastIndexOf(".")).toLowerCase();
     if (!DATASET_ACCEPT.split(",").includes(ext)) {
       setError(
-        "This file type is not supported here. Choose GeoTIFF, GeoJSON, PMTiles or GeoParquet.",
+        "This file type is not supported here. Choose GeoTIFF, GeoJSON, PMTiles, GeoParquet or a zipped shapefile.",
       );
       return;
     }
@@ -65,7 +66,7 @@ export function DatasetFilePicker({
     >
       <FormField
         label="Local dataset"
-        hint="GeoTIFF, GeoJSON, PMTiles or GeoParquet. TIFFs are optimized automatically; your original stays available to download."
+        hint="GeoTIFF, GeoJSON, PMTiles, GeoParquet or a zipped shapefile. TIFFs become COGs and shapefiles become PMTiles automatically; originals stay available to download."
         required
       >
         <FileInput
@@ -106,17 +107,21 @@ export function DatasetImportProgress({
   total,
   detail,
   raster = true,
+  vector = false,
 }: {
   raster?: boolean;
+  vector?: boolean;
   filename: string;
   stage: ImportStage;
   uploaded?: number;
   total?: number;
   detail?: string;
 }) {
-  const labels = raster
-    ? ["Copy file", "Convert to COG", "Validate COG", "Ready"]
-    : ["Copy file", "Ready"];
+  const target = vector ? "PMTiles" : "COG";
+  const labels =
+    raster || vector
+      ? ["Copy file", `Convert to ${target}`, `Validate ${target}`, "Ready"]
+      : ["Copy file", "Ready"];
   const active = {
     uploading: 0,
     preparing: 1,
@@ -128,9 +133,11 @@ export function DatasetImportProgress({
     stage === "uploading"
       ? "Copying file to your workspace"
       : stage === "preparing"
-        ? "Creating a Cloud Optimized GeoTIFF (COG)"
+        ? vector
+          ? "Converting the zipped shapefile to PMTiles"
+          : "Creating a Cloud Optimized GeoTIFF (COG)"
         : stage === "verifying"
-          ? "Validating COG structure"
+          ? `Validating ${target} structure`
           : stage === "ready"
             ? "Ready to use"
             : "Preparation needs attention";

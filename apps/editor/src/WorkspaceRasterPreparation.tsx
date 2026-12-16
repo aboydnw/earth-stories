@@ -24,6 +24,8 @@ export function WorkspaceRasterPreparation({
   openRequest: number;
   onPrepared(source: ProjectSource): void;
 }) {
+  const vector = source.kind === "pmtiles";
+  const target = vector ? "PMTiles" : "COG";
   const [open, setOpen] = useState(false);
   const [job, setJob] = useState<ConversionJobSnapshot | null>(null);
   const [pending, setPending] = useState(false);
@@ -157,7 +159,7 @@ export function WorkspaceRasterPreparation({
       <PanelShell
         open={open}
         onOpenChange={setOpen}
-        title={completedSource ? "COG ready" : "Convert to COG"}
+        title={completedSource ? `${target} ready` : `Convert to ${target}`}
         footer={
           completedSource ? (
             <ActionButton
@@ -172,6 +174,7 @@ export function WorkspaceRasterPreparation({
       >
         <DatasetImportProgress
           filename={source.label}
+          vector={vector}
           stage={
             completedSource
               ? "ready"
@@ -184,9 +187,11 @@ export function WorkspaceRasterPreparation({
           }
           detail={
             completedSource
-              ? "COG validation passed. Your original file is preserved."
+              ? `${target} validation passed. Your original file is preserved.`
               : failed
-                ? "Your original is preserved. Retry preparation or use it without optimization."
+                ? vector
+                  ? "Your original ZIP is preserved. Check the archive and upload it again, or retry if conversion was interrupted."
+                  : "Your original is preserved. Retry preparation or use it without optimization."
                 : "Your original is preserved. You can close this panel while preparation continues."
           }
         />
@@ -239,7 +244,8 @@ export function WorkspaceRasterPreparation({
             {job ? "Check preparation" : "Retry preparation"}
           </ActionButton>
         ) : null}
-        {failed || (error && !busy && job?.status !== "awaiting-approval") ? (
+        {!vector &&
+        (failed || (error && !busy && job?.status !== "awaiting-approval")) ? (
           <>
             <p>
               You can use the original TIFF without optimization. Large files

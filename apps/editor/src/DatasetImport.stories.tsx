@@ -30,6 +30,21 @@ export const Failed: Story = {
 export const Ready: Story = {
   args: { stage: "ready", detail: "Original 140 MB → map copy 6.6 MB." },
 };
+export const ShapefilePreparing: Story = {
+  args: { filename: "districts.zip", vector: true, stage: "preparing" },
+};
+export const ShapefileReady: Story = {
+  args: { filename: "districts.zip", vector: true, stage: "ready" },
+};
+export const ShapefileIncomplete: Story = {
+  args: {
+    filename: "districts.zip",
+    vector: true,
+    stage: "failed",
+    detail:
+      "The shapefile is missing its .prj companion. Include .shp, .shx, .dbf and .prj files in the same folder.",
+  },
+};
 export const FileSelection: Story = {
   render: () => <DatasetFilePicker file={null} onChange={() => {}} />,
 };

@@ -626,3 +626,38 @@ it("passes cancellation and the tracked command runner to bundled preparation", 
     "/bundle/unpack",
   ]);
 });
+
+it("runs zipped-shapefile PMTiles conversion in the bundled raster GDAL environment", async () => {
+  const capabilities: string[] = [];
+  const commands: RuntimeCommand[] = [];
+  const runtime = new ConversionRuntime({
+    pixi: "/missing/pixi",
+    manifestDirectory: "/manifest",
+    workerDirectory: "/worker",
+    pixiHome: null,
+    bundledWorker: async (capability) => {
+      capabilities.push(capability);
+      return { python: "/bundled/python", env: {} };
+    },
+    run: async (command) => {
+      commands.push(command);
+    },
+  });
+  await runtime.execute(
+    {
+      ...request,
+      operation: "prepare",
+      input: {
+        ...request.input,
+        path: "/tmp/shape.zip",
+        filename: "shape.zip",
+      },
+      options: { target: "pmtiles" },
+    },
+    () => {},
+  );
+  expect(capabilities).toEqual(["raster"]);
+  expect(commands).toHaveLength(1);
+  expect(commands[0].executable).toBe("/bundled/python");
+  expect(JSON.parse(commands[0].input!).capability).toBe("vector");
+});

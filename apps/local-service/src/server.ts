@@ -448,12 +448,23 @@ export function createLocalServer(
       const library = new WorkspaceDataStore(store.root);
       if (url.pathname === "/api/data-library" && request.method === "GET") {
         const entries = await library.list();
-        const pendingRasterIds = await library.pendingRasterIds(
+        const pendingRasterIds = await library.pendingPreparationIds(
           entries.sources,
         );
         json(response, 200, {
           ...entries,
-          ...(pendingRasterIds.length ? { pendingRasterIds } : {}),
+          ...(pendingRasterIds.length
+            ? {
+                pendingPreparationIds: pendingRasterIds,
+                pendingRasterIds: entries.sources
+                  .filter(
+                    (source) =>
+                      source.kind === "cog" &&
+                      pendingRasterIds.includes(source.id),
+                  )
+                  .map((source) => source.id),
+              }
+            : {}),
         });
         return;
       }
@@ -468,8 +479,11 @@ export function createLocalServer(
           : await library.connect(
               await readJson(request, config.limits.maxBodyBytes),
             );
-        if (filename && source.kind === "cog")
-          await conversionJobs.createWorkspaceRaster(source.id);
+        if (
+          filename &&
+          (source.kind === "cog" || filename.toLowerCase().endsWith(".zip"))
+        )
+          await conversionJobs.createWorkspacePreparation(source.id);
         json(response, 201, source);
         return;
       }
@@ -480,7 +494,7 @@ export function createLocalServer(
         json(
           response,
           202,
-          await conversionJobs.createWorkspaceRaster(
+          await conversionJobs.createWorkspacePreparation(
             decodeURIComponent(libraryPreparation[1]),
           ),
         );
@@ -541,7 +555,9 @@ export function createLocalServer(
       );
       if (libraryAttach && request.method === "POST") {
         const source = await library.read(decodeURIComponent(libraryAttach[1]));
-        if ((await library.pendingRasterIds([source])).includes(source.id)) {
+        if (
+          (await library.pendingPreparationIds([source])).includes(source.id)
+        ) {
           json(response, 409, {
             error:
               "This dataset is still being prepared. Wait until it is ready before adding it to a story.",
@@ -583,7 +599,9 @@ export function createLocalServer(
         const source = await library.read(
           decodeURIComponent(libraryContent[1]),
         );
-        if ((await library.pendingRasterIds([source])).includes(source.id)) {
+        if (
+          (await library.pendingPreparationIds([source])).includes(source.id)
+        ) {
           json(response, 409, {
             error:
               "This dataset is still being prepared. The original is available as a download.",

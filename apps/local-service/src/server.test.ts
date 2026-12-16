@@ -930,90 +930,115 @@ it("exposes artwork recovery summaries and validates preview requests without sa
   }
 });
 
-it("automatically starts TIFF preparation, blocks raw preview/attachment, and downloads the exact original", async () => {
-  const { config, store, jobs } = await setup();
-  const { createLocalServer } = await import("./server.js");
-  const server = createLocalServer(store, config, jobs);
-  const port = await listen(server);
-  const origin = `http://127.0.0.1:${port}`;
-  try {
-    const response = await fetch(
-      `${origin}/api/data-library?filename=survey.tif`,
-      { method: "POST", headers: { origin }, body: "original pixels" },
-    );
-    const source = (await response.json()) as { id: string };
-    await jobs.conversion.whenIdle();
-    // This fixture's worker returns no output: the dataset remains recoverable, not map-ready.
-    const listed = await (await fetch(`${origin}/api/data-library`)).json();
-    expect(listed.pendingRasterIds).toEqual([source.id]);
-    expect(jobs.conversion.workspaceJob(source.id)?.status).toBe("failed");
-    const raw = await fetch(`${origin}/api/data-library/${source.id}/content`);
-    expect(raw.status).toBe(409);
-    const story = await store.create({ title: "No raw raster" });
-    expect(
-      (
-        await fetch(
-          `${origin}/api/data-library/${source.id}/stories/${story.id}`,
-          { method: "POST", headers: { origin } },
-        )
-      ).status,
-    ).toBe(409);
-    const download = await fetch(
-      `${origin}/api/data-library/${source.id}/original`,
-    );
-    expect(download.status).toBe(200);
-    expect(download.headers.get("content-disposition")).toContain(
-      "attachment;",
-    );
-    expect(download.headers.get("content-disposition")).toContain("survey.tif");
-    expect(await download.text()).toBe("original pixels");
-    const activeJob = jobs.conversion.workspaceJob(source.id)!;
-    const jobLookup = vi
-      .spyOn(jobs.conversion, "workspaceJob")
-      .mockReturnValueOnce({ ...activeJob, status: "running" });
-    expect(
-      (
-        await fetch(`${origin}/api/data-library/${source.id}/use-original`, {
-          method: "POST",
-          headers: { origin },
-        })
-      ).status,
-    ).toBe(409);
-    jobLookup.mockRestore();
-    expect(
-      (
-        await fetch(`${origin}/api/data-library/${source.id}/use-original`, {
-          method: "POST",
-          headers: { origin },
-        })
-      ).status,
-    ).toBe(200);
-    expect(
-      await (
-        await fetch(`${origin}/api/data-library/${source.id}/content`)
-      ).text(),
-    ).toBe("original pixels");
-    expect(
-      (
-        await fetch(
-          `${origin}/api/data-library/${source.id}/stories/${story.id}`,
-          { method: "POST", headers: { origin } },
-        )
-      ).status,
-    ).toBe(200);
-    expect(
-      (await (await fetch(`${origin}/api/data-library`)).json())
-        .pendingRasterIds,
-    ).toBeUndefined();
-    expect(
-      (
-        await fetch(`${origin}/api/data-library/${source.id}/original`)
-      ).headers.get("content-disposition"),
-    ).toContain("attachment;");
-  } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
-});
+it.each(["tif", "zip"])(
+  "automatically starts %s preparation, blocks raw preview/attachment, and downloads the exact original",
+  async (extension) => {
+    const { config, store, jobs } = await setup();
+    const { createLocalServer } = await import("./server.js");
+    const server = createLocalServer(store, config, jobs);
+    const port = await listen(server);
+    const origin = `http://127.0.0.1:${port}`;
+    try {
+      const response = await fetch(
+        `${origin}/api/data-library?filename=survey.${extension}`,
+        { method: "POST", headers: { origin }, body: "original pixels" },
+      );
+      const source = (await response.json()) as { id: string };
+      await jobs.conversion.whenIdle();
+      // This fixture's worker returns no output: the dataset remains recoverable, not map-ready.
+      const listed = await (await fetch(`${origin}/api/data-library`)).json();
+      expect(listed.pendingPreparationIds).toEqual([source.id]);
+      expect(listed.pendingRasterIds).toEqual(
+        extension === "tif" ? [source.id] : [],
+      );
+      expect(jobs.conversion.workspaceJob(source.id)?.status).toBe("failed");
+      const raw = await fetch(
+        `${origin}/api/data-library/${source.id}/content`,
+      );
+      expect(raw.status).toBe(409);
+      const story = await store.create({ title: "No raw raster" });
+      expect(
+        (
+          await fetch(
+            `${origin}/api/data-library/${source.id}/stories/${story.id}`,
+            { method: "POST", headers: { origin } },
+          )
+        ).status,
+      ).toBe(409);
+      const download = await fetch(
+        `${origin}/api/data-library/${source.id}/original`,
+      );
+      expect(download.status).toBe(200);
+      expect(download.headers.get("content-disposition")).toContain(
+        "attachment;",
+      );
+      expect(download.headers.get("content-disposition")).toContain(
+        `survey.${extension}`,
+      );
+      expect(await download.text()).toBe("original pixels");
+      const activeJob = jobs.conversion.workspaceJob(source.id)!;
+      const jobLookup = vi
+        .spyOn(jobs.conversion, "workspaceJob")
+        .mockReturnValueOnce({ ...activeJob, status: "running" });
+      expect(
+        (
+          await fetch(`${origin}/api/data-library/${source.id}/use-original`, {
+            method: "POST",
+            headers: { origin },
+          })
+        ).status,
+      ).toBe(409);
+      jobLookup.mockRestore();
+      if (extension === "zip") {
+        expect(
+          (
+            await fetch(
+              `${origin}/api/data-library/${source.id}/use-original`,
+              { method: "POST", headers: { origin } },
+            )
+          ).status,
+        ).toBe(400);
+        expect(
+          (await fetch(`${origin}/api/data-library/${source.id}/content`))
+            .status,
+        ).toBe(409);
+        return;
+      }
+      expect(
+        (
+          await fetch(`${origin}/api/data-library/${source.id}/use-original`, {
+            method: "POST",
+            headers: { origin },
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        await (
+          await fetch(`${origin}/api/data-library/${source.id}/content`)
+        ).text(),
+      ).toBe("original pixels");
+      expect(
+        (
+          await fetch(
+            `${origin}/api/data-library/${source.id}/stories/${story.id}`,
+            { method: "POST", headers: { origin } },
+          )
+        ).status,
+      ).toBe(200);
+      expect(
+        (await (await fetch(`${origin}/api/data-library`)).json())
+          .pendingRasterIds,
+      ).toBeUndefined();
+      expect(
+        (
+          await fetch(`${origin}/api/data-library/${source.id}/original`)
+        ).headers.get("content-disposition"),
+      ).toContain("attachment;");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  },
+);
 
 it("deletes unused workspace data but reports the stories that still reference it", async () => {
   const { config, store, jobs } = await setup();

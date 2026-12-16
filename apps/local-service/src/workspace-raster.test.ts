@@ -19,13 +19,16 @@ afterEach(async () => {
   for (const root of roots.splice(0))
     await rm(root, { recursive: true, force: true });
 });
-async function fixture(execute: ConversionRuntime["execute"]) {
+async function fixture(
+  execute: ConversionRuntime["execute"],
+  filename = "classes.tif",
+) {
   const root = await mkdtemp(join(tmpdir(), "workspace-raster-"));
   roots.push(root);
   const store = new ProjectStore(root);
   const library = new WorkspaceDataStore(root);
   const source = await library.importFile(
-    "classes.tif",
+    filename,
     (async function* () {
       yield Buffer.from("original");
     })(),
@@ -185,4 +188,47 @@ it("reattaches successfully if automatic preparation finished before the editor 
   expect(reopened.status).toBe("succeeded");
   expect(executions).toBe(1);
   expect((await f.library.list()).sources).toHaveLength(1);
+});
+
+it("converts a workspace shapefile ZIP to one PMTiles source and retains its original", async () => {
+  const f = await fixture(async (raw, emit) => {
+    const request = raw as any;
+    expect(request).toMatchObject({
+      capability: "vector",
+      options: { target: "pmtiles" },
+    });
+    expect(await f.library.pendingPreparationIds()).toEqual([f.source.id]);
+    await writeFile(request.options.outputPath, "validated PMTiles");
+    emit(result(request, { path: request.options.outputPath }));
+  }, "places.zip");
+  const job = await f.jobs.createWorkspacePreparation(f.source.id);
+  await f.jobs.whenIdle();
+  expect(job.status).toBe("succeeded");
+  const ready = await f.library.read(f.source.id);
+  expect(ready).toMatchObject({
+    kind: "pmtiles",
+    tileType: "vector",
+    locator: `workspace-data/${f.source.id}/prepared.pmtiles`,
+  });
+  expect(await f.library.pendingPreparationIds()).toEqual([]);
+  const original = await f.library.original(f.source.id);
+  expect(original.filename).toBe("places.zip");
+  expect(await readFile(original.path, "utf8")).toBe("original");
+  expect((await f.library.list()).sources).toHaveLength(1);
+});
+
+it("keeps failed shapefile conversions pending and never allows use-original as a map", async () => {
+  const f = await fixture(async () => {
+    throw Error("Missing .prj");
+  }, "places.zip");
+  const job = await f.jobs.createWorkspacePreparation(f.source.id);
+  await f.jobs.whenIdle();
+  expect(job.status).toBe("failed");
+  expect(await f.library.pendingPreparationIds()).toEqual([f.source.id]);
+  await expect(f.library.useOriginalRaster(f.source.id)).rejects.toThrow(
+    "TIFF",
+  );
+  expect(
+    await readFile((await f.library.original(f.source.id)).path, "utf8"),
+  ).toBe("original");
 });

@@ -624,6 +624,7 @@ export async function listWorkspaceData() {
     .object({
       sources: projectSourceSchema.array(),
       pendingRasterIds: z.array(z.string()).optional(),
+      pendingPreparationIds: z.array(z.string()).optional(),
       invalidEntries: z.object({ id: z.string(), reason: z.string() }).array(),
     })
     .parse(await request<unknown>("/api/data-library"));

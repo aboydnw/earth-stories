@@ -213,3 +213,31 @@ it("shows the worker's validation stage before completion", async () => {
   expect(screen.queryByRole("button", { name: "Open map" })).toBeNull();
   expect(done).not.toHaveBeenCalled();
 });
+
+it("does not offer a raw ZIP as a fallback map after conversion fails", async () => {
+  vi.mocked(startWorkspaceRasterPreparation).mockResolvedValue({
+    ...job,
+    status: "failed",
+  });
+  render(
+    <EarthStoriesProvider>
+      <WorkspaceRasterPreparation
+        source={projectSourceSchema.parse({
+          ...source,
+          kind: "pmtiles",
+          tileType: "vector",
+          locator: `workspace-data/${source.id}/data.zip`,
+        })}
+        openRequest={1}
+        onPrepared={vi.fn()}
+      />
+    </EarthStoriesProvider>,
+  );
+  await screen.findByRole("button", { name: "Retry preparation" });
+  expect(
+    screen.getByText("Convert to PMTiles", { selector: "span" }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Use original as-is" }),
+  ).toBeNull();
+});

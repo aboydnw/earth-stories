@@ -363,21 +363,25 @@ export class ConversionRuntime {
   ): Promise<void> {
     const request: ConversionJobRequest =
       conversionJobRequestSchema.parse(input);
-    const acquisition = this.#acquireCapability(request.capability);
+    // ZIP-to-PMTiles needs only GDAL, already present in the raster toolchain.
+    // Keep the worker request's vector capability; select its execution environment.
+    const environment =
+      request.capability === "vector" &&
+      request.operation === "prepare" &&
+      request.options.target === "pmtiles" &&
+      request.input.path.toLowerCase().endsWith(".zip")
+        ? "raster"
+        : request.capability;
+    const acquisition = this.#acquireCapability(environment);
     const releaseCapability =
       acquisition instanceof Promise ? await acquisition : acquisition;
     let executionFailure: unknown;
     try {
       const bundled = this.#bundledWorker
-        ? await this.#bundledWorker(request.capability, signal, this.#run)
+        ? await this.#bundledWorker(environment, signal, this.#run)
         : null;
       if (!bundled)
-        await this.provision(
-          request.capability,
-          request.requestId,
-          onEvent,
-          signal,
-        );
+        await this.provision(environment, request.requestId, onEvent, signal);
       await this.#verifyManifest();
       const manifestDirectory = await this.#resolveManifestDirectory();
       let buffered = "";
@@ -394,7 +398,7 @@ export class ConversionRuntime {
               join(manifestDirectory, "pixi.toml"),
               "--locked",
               "-e",
-              request.capability,
+              environment,
               "python",
               join(this.#workerDirectory, "worker.py"),
             ],

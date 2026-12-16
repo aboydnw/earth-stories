@@ -264,78 +264,90 @@ it("offers original download and deletion separately from opening a dataset", as
   );
 });
 
-it("automatically prepares an uploaded TIFF and opens only its ready representation", async () => {
-  const raster = projectSourceSchema.parse({
-    id: source.id,
-    label: "survey.tif",
-    kind: "cog",
-    locator: `workspace-data/${source.id}/data.tif`,
-    delivery: "included",
-  });
-  const ready = {
-    ...raster,
-    locator: `workspace-data/${source.id}/prepared.tif`,
-  };
-  vi.mocked(listWorkspaceData).mockResolvedValue({
-    sources: [],
-    invalidEntries: [],
-  });
-  vi.mocked(uploadWorkspaceData).mockResolvedValue(raster);
-  vi.mocked(startWorkspaceRasterPreparation).mockResolvedValue({
-    id: "auto",
-    projectId: `workspace:${source.id}`,
-    status: "succeeded",
-    createdAt: "now",
-    updatedAt: "now",
-    events: [
-      {
-        protocol: "earth-stories/conversion/v1",
-        requestId: "auto",
-        type: "result",
-        status: "succeeded",
-        output: { source: ready },
-        tools: [],
-        warnings: [],
-      },
-    ],
-  });
-  render(<Harness projects={[]} />);
-  await userEvent.click(screen.getAllByRole("button", { name: "Add data" })[0]);
-  const dialog = screen.getByRole("dialog");
-  await userEvent.upload(
-    within(dialog).getByLabelText(/Local dataset/),
-    new File(["pixels"], "survey.tif", { type: "image/tiff" }),
-  );
-  fireEvent.submit(
-    within(dialog).getByRole("button", { name: "Add data" }).closest("form")!,
-  );
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Open map" }),
-  );
-  await screen.findByText("Dataset preview");
-  expect(startWorkspaceRasterPreparation).toHaveBeenCalledWith(source.id);
-  expect(
-    screen.queryByRole("button", { name: "Prepare faster map copy" }),
-  ).toBeNull();
-  const information = screen.getByRole("button", {
-    name: /Dataset information/,
-  });
-  expect(information.getAttribute("aria-expanded")).toBe("false");
-  expect(screen.queryByRole("link", { name: /Download original/ })).toBeNull();
-  information.focus();
-  await userEvent.keyboard("{Enter}");
-  expect(information.getAttribute("aria-expanded")).toBe("true");
-  expect(screen.getByRole("link", { name: /Download original/ })).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: "Edit details" }));
-  expect(
-    within(screen.getByRole("dialog")).getByRole("link", {
-      name: /Download original/,
-    }),
-  ).toBeTruthy();
-  await userEvent.click(
-    within(screen.getByRole("dialog")).getByRole("button", {
-      name: "Delete dataset",
-    }),
-  );
-  expect(screen.getByRole("alertdialog")).toBeTruthy();
-});
+it.each(["tif", "zip"])(
+  "automatically prepares an uploaded %s and opens only its ready representation",
+  async (extension) => {
+    const raster = projectSourceSchema.parse({
+      id: source.id,
+      label: `survey.${extension}`,
+      kind: extension === "zip" ? "pmtiles" : "cog",
+      tileType: "vector",
+      locator: `workspace-data/${source.id}/data.${extension}`,
+      delivery: "included",
+    });
+    const ready = {
+      ...raster,
+      locator: `workspace-data/${source.id}/prepared.${extension === "zip" ? "pmtiles" : "tif"}`,
+    };
+    vi.mocked(listWorkspaceData).mockResolvedValue({
+      sources: [],
+      invalidEntries: [],
+    });
+    vi.mocked(uploadWorkspaceData).mockResolvedValue(raster);
+    vi.mocked(startWorkspaceRasterPreparation).mockResolvedValue({
+      id: "auto",
+      projectId: `workspace:${source.id}`,
+      status: "succeeded",
+      createdAt: "now",
+      updatedAt: "now",
+      events: [
+        {
+          protocol: "earth-stories/conversion/v1",
+          requestId: "auto",
+          type: "result",
+          status: "succeeded",
+          output: { source: ready },
+          tools: [],
+          warnings: [],
+        },
+      ],
+    });
+    render(<Harness projects={[]} />);
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Add data" })[0],
+    );
+    const dialog = screen.getByRole("dialog");
+    await userEvent.upload(
+      within(dialog).getByLabelText(/Local dataset/),
+      new File(["pixels"], `survey.${extension}`, {
+        type: extension === "zip" ? "application/zip" : "image/tiff",
+      }),
+    );
+    fireEvent.submit(
+      within(dialog).getByRole("button", { name: "Add data" }).closest("form")!,
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Open map" }),
+    );
+    await screen.findByText("Dataset preview");
+    expect(startWorkspaceRasterPreparation).toHaveBeenCalledWith(source.id);
+    expect(
+      screen.queryByRole("button", { name: "Prepare faster map copy" }),
+    ).toBeNull();
+    const information = screen.getByRole("button", {
+      name: /Dataset information/,
+    });
+    expect(information.getAttribute("aria-expanded")).toBe("false");
+    expect(
+      screen.queryByRole("link", { name: /Download original/ }),
+    ).toBeNull();
+    information.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(information.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      screen.getByRole("link", { name: /Download original/ }),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    expect(
+      within(screen.getByRole("dialog")).getByRole("link", {
+        name: /Download original/,
+      }),
+    ).toBeTruthy();
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Delete dataset",
+      }),
+    );
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+  },
+);

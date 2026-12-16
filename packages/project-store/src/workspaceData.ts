@@ -98,7 +98,7 @@ export async function resolveProjectAsset(
     if (
       parts.length !== 3 ||
       !ID.test(parts[1]) ||
-      !/^(data\.(geojson|json|tif|tiff|pmtiles|parquet)|prepared\.tif)$/.test(
+      !/^(data\.(geojson|json|tif|tiff|pmtiles|parquet|zip)|prepared\.(tif|pmtiles))$/.test(
         parts[2],
       )
     )
@@ -231,11 +231,19 @@ export class WorkspaceDataStore {
   ): Promise<ProjectSource> {
     const extension = extname(filename).toLowerCase();
     if (
-      ![".geojson", ".json", ".tif", ".tiff", ".pmtiles", ".parquet"].includes(
-        extension,
-      )
+      ![
+        ".geojson",
+        ".json",
+        ".tif",
+        ".tiff",
+        ".pmtiles",
+        ".parquet",
+        ".zip",
+      ].includes(extension)
     )
-      throw new Error("Choose GeoJSON, GeoTIFF, PMTiles, or GeoParquet data.");
+      throw new Error(
+        "Choose GeoJSON, GeoTIFF, PMTiles, GeoParquet, or a zipped shapefile.",
+      );
     const id = randomUUID();
     const directory = await this.directory();
     const staging = join(directory, `.pending-${id}`);
@@ -266,7 +274,7 @@ export class WorkspaceDataStore {
       const source = projectSourceSchema.parse(
         extension === ".geojson" || extension === ".json"
           ? { ...common, kind: "local-geojson", path: locator }
-          : extension === ".pmtiles"
+          : extension === ".pmtiles" || extension === ".zip"
             ? { ...common, kind: "pmtiles", locator, tileType: "vector" }
             : {
                 ...common,
@@ -324,9 +332,21 @@ export class WorkspaceDataStore {
 
   async pendingRasterIds(snapshot?: ProjectSource[]): Promise<string[]> {
     const sources = snapshot ?? (await this.list()).sources;
+    return this.pendingPreparationIds(
+      sources.filter((source) => source.kind === "cog"),
+    );
+  }
+
+  async pendingPreparationIds(snapshot?: ProjectSource[]): Promise<string[]> {
+    const sources = snapshot ?? (await this.list()).sources;
     const directory = await this.directory();
     const pending = await Promise.all(
       sources.map(async (source) => {
+        if (
+          source.kind === "pmtiles" &&
+          source.locator === `workspace-data/${source.id}/data.zip`
+        )
+          return source.id;
         if (
           source.kind !== "cog" ||
           !/^workspace-data\/[^/]+\/data\.tiff?$/.test(source.locator)
@@ -387,7 +407,7 @@ export class WorkspaceDataStore {
   }
 
   /** Promote a validated map representation while preserving the uploaded bytes. */
-  async prepareRasterCopy(
+  async prepareMapCopy(
     id: string,
     prepare: (
       input: string,
@@ -401,10 +421,17 @@ export class WorkspaceDataStore {
     const library = await this.directory();
     const current = await this.read(id);
     if (
-      current.kind !== "cog" ||
-      !current.locator.startsWith(`workspace-data/${id}/`)
+      !("locator" in current) ||
+      !current.locator.startsWith(`workspace-data/${id}/`) ||
+      !(
+        current.kind === "cog" ||
+        (current.kind === "pmtiles" &&
+          /\/(data\.zip|prepared\.pmtiles)$/.test(current.locator))
+      )
     )
-      throw new Error("Choose an uploaded workspace TIFF to prepare.");
+      throw new Error(
+        "Choose an uploaded workspace TIFF or zipped shapefile to prepare.",
+      );
     const directory = await realpath(join(library, id));
     if (!inside(library, directory))
       throw new Error("Dataset points outside the library");
@@ -420,15 +447,18 @@ export class WorkspaceDataStore {
     let committed = false;
     try {
       const original = await this.read(id);
-      if (original.kind !== "cog") throw new Error("Choose a TIFF to prepare.");
-      if (original.locator.endsWith("/prepared.tif")) return original;
+      if (original.kind !== "cog" && original.kind !== "pmtiles")
+        throw new Error("Choose a TIFF or zipped shapefile to prepare.");
+      const preparedName =
+        original.kind === "cog" ? "prepared.tif" : "prepared.pmtiles";
+      if (original.locator.endsWith("/" + preparedName)) return original;
       signal.throwIfAborted();
       const input = await resolveProjectAsset(
         join(this.root, "preview"),
         original.locator,
       );
       await mkdir(staging);
-      const output = join(staging, "prepared.tif");
+      const output = join(staging, preparedName);
       const metadata = await prepare(input, output);
       signal.throwIfAborted();
       const info = await lstat(output);
@@ -438,11 +468,11 @@ export class WorkspaceDataStore {
         !inside(await realpath(staging), await realpath(output))
       )
         throw new Error(
-          "Prepared raster is missing, empty, or outside its staging directory.",
+          "Prepared dataset is missing, empty, or outside its staging directory.",
         );
       const source = projectSourceSchema.parse({
         ...original,
-        locator: `workspace-data/${id}/prepared.tif`,
+        locator: `workspace-data/${id}/${preparedName}`,
         sizeBytes: info.size,
         presentation: original.presentation ?? metadata.presentation,
         provenance: {
@@ -466,7 +496,7 @@ export class WorkspaceDataStore {
       } catch (cause) {
         if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
       }
-      await rename(output, join(directory, "prepared.tif"));
+      await rename(output, join(directory, preparedName));
       // The record is the commit point. Original paths remain valid for older stories.
       await rename(
         join(staging, "source.json"),
@@ -481,6 +511,10 @@ export class WorkspaceDataStore {
       await lock.close();
       await rm(lockPath, { force: true });
     }
+  }
+  // Compatibility for existing raster-only callers.
+  prepareRasterCopy(...args: Parameters<WorkspaceDataStore["prepareMapCopy"]>) {
+    return this.prepareMapCopy(...args);
   }
   async remove(id: string, usage: () => Promise<string[]>): Promise<void> {
     await this.read(id);

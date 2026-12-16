@@ -38,3 +38,13 @@ consented provisioning. Development checkouts reuse installed environments after
 a non-mutating readiness probe; an initial missing environment still requires
 setup. The worker protocol and local service remain authoritative. See
 [the desktop ADR](0002-desktop-shell.md) for packaging and release constraints.
+
+## Amendment: reuse included GDAL for zipped shapefiles (2026-12-16)
+
+The workspace ZIP-to-PMTiles path uses only GDAL, so it executes in the existing
+raster environment while keeping a vector worker request. This reuses the
+packaged desktop GDAL and installed development environment without downloading
+DuckDB or PyArrow. Other vector conversions keep the vector environment.
+The ZIP contains one complete shapefile with CRS; conversion uses an explicit
+zoom 0–14 profile and validates PMTiles before atomically promoting the map copy.
+The unchanged ZIP remains a downloadable original, never a viewer fallback.
