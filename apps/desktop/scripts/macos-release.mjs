@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,6 +12,46 @@ const signingVariables = [
   "APPLE_APP_SPECIFIC_PASSWORD",
   "APPLE_TEAM_ID",
 ];
+
+const macTargets = {
+  arm64: { directory: "mac-arm64", rasterPlatform: "osx-arm64" },
+  x64: { directory: "mac", rasterPlatform: "osx-64" },
+};
+
+export function resolveMacTarget(architecture, rasterPlatform) {
+  if (!Object.hasOwn(macTargets, architecture))
+    throw new Error(`Unsupported macOS architecture: ${architecture}`);
+  const target = macTargets[architecture];
+  if (rasterPlatform && rasterPlatform !== target.rasterPlatform)
+    throw new Error(
+      `EARTH_STORIES_RASTER_PLATFORM must be ${target.rasterPlatform} for a ${architecture} Mac build`,
+    );
+  return { architecture, ...target };
+}
+
+export function packageMac({ target, signed, env, run = execFileSync }) {
+  const buildEnv = {
+    ...env,
+    EARTH_STORIES_RASTER_PLATFORM: target.rasterPlatform,
+  };
+  run("yarn", ["package:prepare"], { env: buildEnv, stdio: "inherit" });
+  run(
+    "electron-builder",
+    [
+      "--config",
+      "electron-builder.yml",
+      "--mac",
+      `--${target.architecture}`,
+      ...(signed ? ["-c.forceCodeSigning=true"] : []),
+    ],
+    {
+      env: signed
+        ? buildEnv
+        : { ...buildEnv, CSC_IDENTITY_AUTO_DISCOVERY: "false" },
+      stdio: "inherit",
+    },
+  );
+}
 
 export function checkMacSigningEnvironment(env, platform = process.platform) {
   const failures = [];
@@ -110,27 +150,25 @@ export async function verifyMacBundle({
   };
 }
 
-export async function verifyMacBundles({ artifactRoot, teamId, run }) {
-  const bundles = [];
-  for (const [directory, architecture] of [
-    ["mac-arm64", "arm64"],
-    ["mac", "x64"],
-  ]) {
-    bundles.push(
-      await verifyMacBundle({
-        appPath: join(artifactRoot, directory, "earth-stories.app"),
-        architecture,
-        teamId,
-        run,
-      }),
-    );
-  }
+export async function verifyMacTarget({
+  artifactRoot,
+  architecture,
+  teamId,
+  run,
+}) {
+  const target = resolveMacTarget(architecture);
+  const bundle = await verifyMacBundle({
+    appPath: join(artifactRoot, target.directory, "earth-stories.app"),
+    architecture,
+    teamId,
+    run,
+  });
   return {
     formatVersion: 1,
     checkedAt: new Date().toISOString(),
     scope: "unpacked-macos-application-bundles",
     releaseReady: false,
-    bundles,
+    bundles: [bundle],
     notChecked: [
       "installer-and-archive-payloads",
       "browser-quarantine-first-launch",
@@ -147,10 +185,12 @@ async function main() {
   const mode = process.argv[2];
   if (
     process.argv.length !== 3 ||
-    !["preflight", "verify", "reset"].includes(mode)
+    !["preflight", "verify", "reset", "package", "package-signed"].includes(
+      mode,
+    )
   )
     throw new Error(
-      "Usage: node scripts/macos-release.mjs <preflight|verify|reset>",
+      "Usage: node scripts/macos-release.mjs <preflight|verify|reset|package|package-signed>",
     );
   const artifactRoot = resolve("build/artifacts");
   const output = join(artifactRoot, "evidence", "macos-trust-evidence.v1.json");
@@ -158,19 +198,31 @@ async function main() {
   // including failed input checks and failures before the verification stage.
   await rm(output, { force: true });
   if (mode === "reset") return;
-  if (mode === "preflight") {
+  if (mode === "preflight" || mode === "package-signed") {
     const failures = checkMacSigningEnvironment(process.env);
     if (failures.length) throw new Error(failures.join("; "));
-    process.stdout.write(
-      "macOS signing inputs are present; credentials and signing are not yet verified.\n",
-    );
-    return;
+    if (mode === "preflight") {
+      resolveMacTarget(process.arch, process.env.EARTH_STORIES_RASTER_PLATFORM);
+      process.stdout.write(
+        "macOS signing inputs are present; credentials and signing are not yet verified.\n",
+      );
+      return;
+    }
   }
   if (process.platform !== "darwin") throw new Error("macOS is required");
+  const target = resolveMacTarget(
+    process.arch,
+    process.env.EARTH_STORIES_RASTER_PLATFORM,
+  );
+  if (mode === "package" || mode === "package-signed") {
+    packageMac({ target, signed: mode === "package-signed", env: process.env });
+    if (mode === "package") return;
+  }
   if (!/^[A-Z0-9]{10}$/.test(process.env.APPLE_TEAM_ID ?? ""))
     throw new Error("Set the expected APPLE_TEAM_ID before verifying");
-  const report = await verifyMacBundles({
+  const report = await verifyMacTarget({
     artifactRoot,
+    architecture: target.architecture,
     teamId: process.env.APPLE_TEAM_ID,
   });
   await mkdir(dirname(output), { recursive: true });

@@ -9,7 +9,9 @@ import {
   checkMacSigningEnvironment,
   inspectMacSignature,
   verifyMacBundle,
-  verifyMacBundles,
+  packageMac,
+  resolveMacTarget,
+  verifyMacTarget,
 } from "./macos-release.mjs";
 
 const env = {
@@ -68,42 +70,45 @@ describe("macOS signing preflight", () => {
 });
 
 describe("macOS bundle trust verification", () => {
-  it("checks both architectures using Apple tools and limits the evidence claim", async () => {
-    const run = commandRunner();
-    const result = await verifyMacBundles({
-      artifactRoot: "/private/build",
-      teamId: env.APPLE_TEAM_ID,
-      run,
-    });
-    expect(result.releaseReady).toBe(false);
-    expect(result.scope).toBe("unpacked-macos-application-bundles");
-    expect(result.bundles.map((item) => item.architecture)).toEqual([
-      "arm64",
-      "x64",
-    ]);
-    expect(
-      result.bundles.every((item) => item.stapledTicket === "passed"),
-    ).toBe(true);
-    expect(result.notChecked).toContain("installer-and-archive-payloads");
-    expect(JSON.stringify(result)).not.toContain("/private");
-    expect(run.mock.calls.map(([command, args]) => [command, args[0]])).toEqual(
-      [
+  it.each([
+    ["arm64", "mac-arm64"],
+    ["x64", "mac"],
+  ])(
+    "verifies only the requested %s bundle and limits the evidence claim",
+    async (architecture, directory) => {
+      const run = commandRunner();
+      const result = await verifyMacTarget({
+        artifactRoot: "/private/build",
+        architecture,
+        teamId: env.APPLE_TEAM_ID,
+        run,
+      });
+      expect(result.releaseReady).toBe(false);
+      expect(result.scope).toBe("unpacked-macos-application-bundles");
+      expect(result.bundles).toHaveLength(1);
+      expect(result.bundles[0]).toMatchObject({
+        architecture,
+        stapledTicket: "passed",
+      });
+      expect(result.notChecked).toContain("installer-and-archive-payloads");
+      expect(JSON.stringify(result)).not.toContain("/private");
+      expect(
+        run.mock.calls.map(([command, args]) => [command, args[0]]),
+      ).toEqual([
         ["/usr/bin/codesign", "--verify"],
         ["/usr/bin/codesign", "--display"],
         ["/usr/bin/lipo", "-archs"],
         ["/usr/sbin/spctl", "--assess"],
         ["/usr/bin/xcrun", "stapler"],
-        ["/usr/bin/codesign", "--verify"],
-        ["/usr/bin/codesign", "--display"],
-        ["/usr/bin/lipo", "-archs"],
-        ["/usr/sbin/spctl", "--assess"],
-        ["/usr/bin/xcrun", "stapler"],
-      ],
-    );
-    expect(run.mock.calls[0][1]).toContain("--strict");
-    expect(run.mock.calls[0][1]).toContain("--deep");
-    expect(run.mock.calls[4][1][1]).toBe("validate");
-  });
+      ]);
+      expect(run.mock.calls[0][1]).toContain("--strict");
+      expect(run.mock.calls[0][1]).toContain("--deep");
+      expect(run.mock.calls[0][1].at(-1)).toBe(
+        `/private/build/${directory}/earth-stories.app`,
+      );
+      expect(run.mock.calls[4][1][1]).toBe("validate");
+    },
+  );
   it.each([
     [
       "wrong app",
@@ -153,36 +158,27 @@ describe("macOS bundle trust verification", () => {
     );
     expect(run).toHaveBeenCalledTimes(3);
   });
-  it("does not return partial evidence when the second bundle fails", async () => {
-    const success = commandRunner();
-    const run = vi.fn(async (command, args, options) => {
-      if (args.some((arg) => arg.includes("/mac/")))
-        throw new Error("missing x64");
-      return success(command, args, options);
+  it("fails if the required bundle is missing rather than falling back to the other architecture", async () => {
+    const run = vi.fn(async () => {
+      throw new Error("missing x64");
     });
     await expect(
-      verifyMacBundles({
+      verifyMacTarget({
         artifactRoot: "/private/build",
+        architecture: "x64",
         teamId: env.APPLE_TEAM_ID,
         run,
       }),
-    ).rejects.toThrow();
-  });
-  it("keeps unsigned packaging separate and forces signing before verification", async () => {
-    const packageJson = JSON.parse(
-      await readFile(new URL("../package.json", import.meta.url), "utf8"),
-    );
-    expect(packageJson.scripts["package:mac"]).toContain(
-      "CSC_IDENTITY_AUTO_DISCOVERY=false",
-    );
-    expect(packageJson.scripts["package:mac:signed"]).toBe(
-      "yarn release:mac:preflight && yarn package:prepare && electron-builder --config electron-builder.yml --mac -c.forceCodeSigning=true && yarn release:mac:verify",
+    ).rejects.toThrow("failed for earth-stories.app (x64)");
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0][1].at(-1)).toBe(
+      "/private/build/mac/earth-stories.app",
     );
   });
 });
 
 describe("macOS trust evidence invalidation", () => {
-  it.each(["preflight", "verify", "reset"])(
+  it.each(["preflight", "verify", "reset", "package", "package-signed"])(
     "removes an old report before %s, including invalid inputs",
     async (mode) => {
       const root = await mkdtemp(join(tmpdir(), "earth-macos-evidence-"));
@@ -213,18 +209,60 @@ describe("macOS trust evidence invalidation", () => {
       }
     },
   );
-  it("invalidates signed evidence before an unsigned build too", async () => {
+});
+
+describe("macOS packaging targets", () => {
+  it.each([
+    ["arm64", "osx-arm64", true],
+    ["x64", "osx-64", true],
+    ["arm64", "osx-arm64", false],
+    ["x64", "osx-64", false],
+  ])(
+    "uses %s and raster %s for staging and Electron (signed: %s)",
+    (arch, raster, signed) => {
+      const run = vi.fn();
+      packageMac({ target: resolveMacTarget(arch), signed, env, run });
+      const buildEnv = { ...env, EARTH_STORIES_RASTER_PLATFORM: raster };
+      expect(run.mock.calls).toEqual([
+        ["yarn", ["package:prepare"], { env: buildEnv, stdio: "inherit" }],
+        [
+          "electron-builder",
+          [
+            "--config",
+            "electron-builder.yml",
+            "--mac",
+            `--${arch}`,
+            ...(signed ? ["-c.forceCodeSigning=true"] : []),
+          ],
+          {
+            env: signed
+              ? buildEnv
+              : { ...buildEnv, CSC_IDENTITY_AUTO_DISCOVERY: "false" },
+            stdio: "inherit",
+          },
+        ],
+      ]);
+    },
+  );
+  it("rejects unsupported CPUs and a mismatched raster override", () => {
+    expect(() => resolveMacTarget("universal")).toThrow(
+      "Unsupported macOS architecture",
+    );
+    expect(() => resolveMacTarget("arm64", "osx-64")).toThrow(
+      "must be osx-arm64",
+    );
+    expect(resolveMacTarget("x64", "osx-64").directory).toBe("mac");
+  });
+  it("keeps both workspace entry points and matches their output to isolated CI jobs", async () => {
     const packageJson = JSON.parse(
       await readFile(new URL("../package.json", import.meta.url), "utf8"),
     );
-    expect(packageJson.scripts["package:mac"]).toMatch(
-      /^node scripts\/macos-release\.mjs reset && yarn package:prepare/,
+    expect(packageJson.scripts["package:mac"]).toBe(
+      "node scripts/macos-release.mjs package",
     );
-  });
-});
-
-describe("macOS packaging paths", () => {
-  it("verifies the actual executableName-derived app name in both CI targets", async () => {
+    expect(packageJson.scripts["package:mac:signed"]).toBe(
+      "node scripts/macos-release.mjs package-signed",
+    );
     const config = await readFile(
       new URL("../electron-builder.yml", import.meta.url),
       "utf8",
@@ -237,20 +275,15 @@ describe("macOS packaging paths", () => {
       "utf8",
     );
     expect(config).toMatch(/mac:\n  executableName: earth-stories\n/);
-    for (const directory of ["mac-arm64", "mac"]) {
-      expect(workflow).toContain(
-        `build/artifacts/${directory}/earth-stories.app/Contents/Resources`,
-      );
-    }
-    const run = commandRunner();
-    await verifyMacBundles({
-      artifactRoot: "/build",
-      teamId: env.APPLE_TEAM_ID,
-      run,
-    });
-    expect(run.mock.calls[0][1].at(-1)).toBe(
-      "/build/mac-arm64/earth-stories.app",
+    expect(workflow).toContain(
+      "runner: macos-15\n            arch: arm64\n            app-directory: mac-arm64",
     );
-    expect(run.mock.calls[5][1].at(-1)).toBe("/build/mac/earth-stories.app");
+    expect(workflow).toContain(
+      "runner: macos-15-intel\n            arch: x64\n            app-directory: mac",
+    );
+    expect(workflow).toContain(
+      "build/artifacts/$APP_DIRECTORY/earth-stories.app/Contents/Resources",
+    );
+    expect(workflow).toContain("matrix.arch && format('-{0}', matrix.arch)");
   });
 });

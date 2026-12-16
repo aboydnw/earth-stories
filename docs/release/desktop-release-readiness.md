@@ -130,8 +130,8 @@ it does not prove platform trust or clean-machine behavior.
 `.github/workflows/desktop-artifacts.yml` builds macOS, Windows, and Linux
 artifacts on a version tag or manual dispatch. It runs the test and typecheck
 suites before packaging, verifies each platform's unpacked resources against
-the staged manifest, and retains the output for review. macOS verification
-checks both arm64 and x64 application bundles, including the packaged icon;
+the staged manifest, and retains the output for review. Separate macOS arm64 and x64 jobs
+check the matching application bundle and its packaged icon;
 Windows and Linux use their own unpacked resource directories. The Windows
 check also requires the NSIS-generated `elevate.exe` helper, without allowing
 arbitrary extra files. These resource checks do not validate executable
@@ -141,8 +141,8 @@ and Windows signing use separate repository secrets when provisioned
 `DESKTOP_WIN_CSC_*` for Windows), and each is exposed only to its own
 packaging step. Secrets are never available to pull-request code. CI packages
 macOS with `package:mac:signed`. That command fails before building when its
-configured signing inputs are absent, forces code signing, and verifies both
-unpacked applications for the expected Developer ID/team, hardened runtime,
+configured signing inputs are absent, forces code signing, and verifies the matching
+unpacked application for the expected Developer ID/team, hardened runtime,
 architecture, Gatekeeper assessment, and a stapled ticket. Its scoped report
 still records `releaseReady: false`; installer/archive and target-machine checks
 remain separate. See [the signed candidate procedure](macos-signed-candidate.md).

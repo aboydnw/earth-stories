@@ -70,11 +70,12 @@ Workspace Settings distinguish **Included with app**, **Installed**, and
 **Needs download**. Optional tools can be prepared before disconnecting.
 
 Packaging now creates a platform-specific raster bundle before staging resources.
-macOS builds default to the host architecture; build arm64 and x64 separately.
-For a different target, set `EARTH_STORIES_RASTER_PLATFORM` to `osx-arm64`,
-`osx-64`, `linux-64`, or `win-64` and select the matching electron-builder target
-and architecture. The before-pack hook rejects a mismatched bundle. The archive,
-unpacker, notices and digest manifest are included in resource verification.
+The macOS commands build one architecture per run, using native arm64 Node on
+Apple Silicon or native x64 Node on Intel. The signing workflow uses a separate
+runner for each. A conflicting `EARTH_STORIES_RASTER_PLATFORM` override is
+rejected by the macOS commands. The before-pack hook also rejects a mismatch
+between the staged bundle and the Electron target. The archive, unpacker,
+notices and digest manifest are included in resource verification.
 
 Bundling increases installer size and adds native-code redistribution and
 signing work. The previous 250 MiB installer target needs reassessment against
