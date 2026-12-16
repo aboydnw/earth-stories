@@ -9,6 +9,7 @@ import {
   actOnConversionJob,
   getConversionJob,
   startWorkspaceRasterPreparation,
+  useOriginalWorkspaceRaster,
   type ConversionJobSnapshot,
 } from "./api";
 import { isMissingJobError } from "./httpErrors";
@@ -58,6 +59,24 @@ export function WorkspaceRasterPreparation({
             : "Could not prepare this raster.",
         );
       }
+    } finally {
+      if (mounted.current) setPending(false);
+    }
+  }
+
+  async function useOriginal() {
+    setPending(true);
+    setError(null);
+    try {
+      const original = await useOriginalWorkspaceRaster(source.id);
+      if (mounted.current) onPreparedRef.current(original);
+    } catch (cause) {
+      if (mounted.current)
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Could not use the original.",
+        );
     } finally {
       if (mounted.current) setPending(false);
     }
@@ -138,7 +157,11 @@ export function WorkspaceRasterPreparation({
                 ? "verifying"
                 : "preparing"
           }
-          detail="Your original is preserved. You can close this panel while preparation continues."
+          detail={
+            failed
+              ? "Your original is preserved. Retry preparation or use it without optimization."
+              : "Your original is preserved. You can close this panel while preparation continues."
+          }
         />
         {error || (failed && failure?.type === "failure") ? (
           <p role="alert">
@@ -188,6 +211,22 @@ export function WorkspaceRasterPreparation({
           >
             {job ? "Check preparation" : "Retry preparation"}
           </ActionButton>
+        ) : null}
+        {failed || (error && !busy && job?.status !== "awaiting-approval") ? (
+          <>
+            <p>
+              You can use the original TIFF without optimization. Large files
+              may load slowly; unsupported files may still fail to display.
+            </p>
+            <ActionButton
+              variant="surface"
+              type="button"
+              disabled={pending}
+              onClick={() => void useOriginal()}
+            >
+              Use original as-is
+            </ActionButton>
+          </>
         ) : null}
         {job?.status === "cancelled" && !failure ? (
           <p>Preparation cancelled. Your original is unchanged.</p>

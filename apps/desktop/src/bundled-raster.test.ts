@@ -111,3 +111,32 @@ it("cancels tracked extraction and removes its partial environment", async () =>
   const { readdir } = await import("node:fs/promises");
   expect(await readdir(tools)).toEqual([]);
 });
+it.each(["stale", "fresh", "live"])(
+  "handles a %s raster setup lock safely",
+  async (kind) => {
+    const resources = await fixture();
+    const tools = join(root, "tools");
+    await mkdir(tools);
+    const key = createHash("sha256").update("archive").digest("hex");
+    const lock = join(tools, `.bundled-raster-${key}.lock`);
+    await writeFile(lock, kind === "live" ? String(process.pid) : "");
+    if (kind !== "fresh") {
+      const { utimes } = await import("node:fs/promises");
+      await utimes(lock, new Date(0), new Date(0));
+    }
+    const bundle = new BundledRaster({
+      resources,
+      tools,
+      run: async (executable, args) => {
+        if (executable.endsWith(unpackName)) {
+          const output = args[args.indexOf("--output-directory") + 1];
+          await mkdir(join(output, "env/bin"), { recursive: true });
+          await writeFile(join(output, "env", pythonName), "python");
+        }
+      },
+    });
+    if (kind === "stale")
+      await expect(bundle.prepare()).resolves.toContain("env");
+    else await expect(bundle.prepare()).rejects.toThrow(/another app window/);
+  },
+);

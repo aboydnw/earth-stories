@@ -14,7 +14,7 @@ import {
 import { request as httpRequest, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectStore } from "@earth-stories/project-store";
 import { resolveLocalServiceConfig, type CredentialStore } from "./config.js";
 import { ConversionJobs } from "./conversion-jobs.js";
@@ -967,6 +967,49 @@ it("automatically starts TIFF preparation, blocks raw preview/attachment, and do
     );
     expect(download.headers.get("content-disposition")).toContain("survey.tif");
     expect(await download.text()).toBe("original pixels");
+    const activeJob = jobs.conversion.workspaceJob(source.id)!;
+    const jobLookup = vi
+      .spyOn(jobs.conversion, "workspaceJob")
+      .mockReturnValueOnce({ ...activeJob, status: "running" });
+    expect(
+      (
+        await fetch(`${origin}/api/data-library/${source.id}/use-original`, {
+          method: "POST",
+          headers: { origin },
+        })
+      ).status,
+    ).toBe(409);
+    jobLookup.mockRestore();
+    expect(
+      (
+        await fetch(`${origin}/api/data-library/${source.id}/use-original`, {
+          method: "POST",
+          headers: { origin },
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      await (
+        await fetch(`${origin}/api/data-library/${source.id}/content`)
+      ).text(),
+    ).toBe("original pixels");
+    expect(
+      (
+        await fetch(
+          `${origin}/api/data-library/${source.id}/stories/${story.id}`,
+          { method: "POST", headers: { origin } },
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (await (await fetch(`${origin}/api/data-library`)).json())
+        .pendingRasterIds,
+    ).toBeUndefined();
+    expect(
+      (
+        await fetch(`${origin}/api/data-library/${source.id}/original`)
+      ).headers.get("content-disposition"),
+    ).toContain("attachment;");
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

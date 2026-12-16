@@ -6,6 +6,7 @@ import {
   copyFile,
   open,
   readFile,
+  writeFile,
   readdir,
   realpath,
   rename,
@@ -56,11 +57,28 @@ export async function acquireLibraryReferenceLock(
   root: string,
 ): Promise<() => Promise<void>> {
   const path = join(root, ".data-references.lock");
-  const lock = await acquireWriteLock(path, {
-    recoverDeadOwner: true,
-    busyMessage: "Workspace data is being updated. Try again in a moment.",
-    invalidMessage: "Invalid workspace data lock.",
-  });
+  const busyMessage = "Workspace data is being updated. Try again in a moment.";
+  const deadline = Date.now() + 1500;
+  let lock;
+  for (;;) {
+    try {
+      lock = await acquireWriteLock(path, {
+        recoverDeadOwner: true,
+        busyMessage,
+        invalidMessage: "Invalid workspace data lock.",
+      });
+      break;
+    } catch (cause) {
+      if (
+        Date.now() >= deadline ||
+        !(cause instanceof Error) ||
+        (cause.message !== busyMessage &&
+          (cause as NodeJS.ErrnoException).code !== "ENOENT")
+      )
+        throw cause;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
   return async () => {
     await lock.close();
     await rm(path, { force: true });
@@ -316,7 +334,15 @@ export class WorkspaceDataStore {
           return null;
         try {
           await lstat(join(directory, source.id, "original.json"));
-          return source.id;
+          const skipped = await lstat(
+            join(directory, source.id, "raster-preparation-skipped.json"),
+          ).catch((cause: NodeJS.ErrnoException) => {
+            if (cause.code === "ENOENT") return null;
+            throw cause;
+          });
+          if (skipped && (!skipped.isFile() || skipped.isSymbolicLink()))
+            throw new Error("Invalid raster preparation state.");
+          return skipped ? null : source.id;
         } catch (cause) {
           if ((cause as NodeJS.ErrnoException).code === "ENOENT") return null;
           throw cause;
@@ -324,6 +350,40 @@ export class WorkspaceDataStore {
       }),
     );
     return pending.filter((id): id is string => id !== null);
+  }
+
+  /** Explicit opt-out: retain original metadata/downloads and permit the raw map. */
+  async useOriginalRaster(id: string): Promise<ProjectSource> {
+    const library = await this.directory();
+    await this.read(id);
+    const directory = await realpath(join(library, id));
+    if (!inside(library, directory))
+      throw new Error("Dataset points outside the library");
+    const lockPath = join(directory, ".write.lock");
+    const lock = await acquireWriteLock(lockPath, {
+      recoverDeadOwner: true,
+      busyMessage: "Wait for preparation to stop before using the original.",
+      invalidMessage: "Invalid dataset lock.",
+    });
+    const temporary = join(directory, `.skip-${randomUUID()}`);
+    try {
+      const source = await this.read(id);
+      if (
+        source.kind !== "cog" ||
+        !/^workspace-data\/[^/]+\/data\.tiff?$/.test(source.locator)
+      )
+        throw new Error("Choose an unprepared uploaded TIFF.");
+      await writeFile(temporary, JSON.stringify({ version: 1, skipped: true }));
+      await rename(
+        temporary,
+        join(directory, "raster-preparation-skipped.json"),
+      );
+      return source;
+    } finally {
+      await rm(temporary, { force: true });
+      await lock.close();
+      await rm(lockPath, { force: true });
+    }
   }
 
   /** Promote a validated map representation while preserving the uploaded bytes. */
@@ -356,6 +416,8 @@ export class WorkspaceDataStore {
       invalidMessage: "Invalid dataset lock.",
     });
     const staging = join(directory, `.pending-${randomUUID()}`);
+    let createdOriginal = false;
+    let committed = false;
     try {
       const original = await this.read(id);
       if (original.kind !== "cog") throw new Error("Choose a TIFF to prepare.");
@@ -365,16 +427,6 @@ export class WorkspaceDataStore {
         join(this.root, "preview"),
         original.locator,
       );
-      // Older uploads did not snapshot original metadata at import time.
-      try {
-        await copyFile(
-          join(directory, "source.json"),
-          join(directory, "original.json"),
-          constants.COPYFILE_EXCL,
-        );
-      } catch (cause) {
-        if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
-      }
       await mkdir(staging);
       const output = join(staging, "prepared.tif");
       const metadata = await prepare(input, output);
@@ -403,14 +455,28 @@ export class WorkspaceDataStore {
       });
       await this.writeRecord(staging, source);
       signal.throwIfAborted();
+      // Older uploads did not snapshot original metadata at import time.
+      try {
+        await copyFile(
+          join(directory, "source.json"),
+          join(directory, "original.json"),
+          constants.COPYFILE_EXCL,
+        );
+        createdOriginal = true;
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
+      }
       await rename(output, join(directory, "prepared.tif"));
       // The record is the commit point. Original paths remain valid for older stories.
       await rename(
         join(staging, "source.json"),
         join(directory, "source.json"),
       );
+      committed = true;
       return source;
     } finally {
+      if (createdOriginal && !committed)
+        await rm(join(directory, "original.json"), { force: true });
       await rm(staging, { recursive: true, force: true });
       await lock.close();
       await rm(lockPath, { force: true });

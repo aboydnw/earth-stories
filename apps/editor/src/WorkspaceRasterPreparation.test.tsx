@@ -7,11 +7,13 @@ import { projectSourceSchema } from "@earth-stories/story-schema";
 import { WorkspaceRasterPreparation } from "./WorkspaceRasterPreparation";
 import {
   startWorkspaceRasterPreparation,
+  useOriginalWorkspaceRaster,
   getConversionJob,
   actOnConversionJob,
 } from "./api";
 vi.mock("./api", () => ({
   startWorkspaceRasterPreparation: vi.fn(),
+  useOriginalWorkspaceRaster: vi.fn(),
   getConversionJob: vi.fn(),
   actOnConversionJob: vi.fn(),
 }));
@@ -147,4 +149,27 @@ it("keeps worker failures recoverable without reporting a prepared source", asyn
   );
   expect(actOnConversionJob).toHaveBeenCalledWith("job", "retry");
   expect(done).not.toHaveBeenCalled();
+});
+
+it("offers the original after cancellation and reports a recoverable fallback error", async () => {
+  vi.mocked(startWorkspaceRasterPreparation).mockResolvedValue({
+    ...job,
+    status: "cancelled",
+  });
+  vi.mocked(useOriginalWorkspaceRaster)
+    .mockRejectedValueOnce(Error("Still stopping"))
+    .mockResolvedValueOnce(source);
+  const done = show();
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Use original as-is" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    "Still stopping",
+  );
+  expect(done).not.toHaveBeenCalled();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Use original as-is" }),
+  );
+  await waitFor(() => expect(done).toHaveBeenCalledWith(source));
 });

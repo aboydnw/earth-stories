@@ -9,6 +9,8 @@ import type {
   PublicationManifest,
 } from "@earth-stories/story-schema";
 import {
+  projectSourceSchema,
+  type ProjectSource,
   conversionJobEventSchema,
   storyProjectSchema,
   type ConversionCapability,
@@ -277,6 +279,17 @@ export async function startConversion(
         headers: { "content-type": "application/json" },
         body: JSON.stringify(input),
       },
+    ),
+  );
+}
+
+export async function useOriginalWorkspaceRaster(
+  id: string,
+): Promise<ProjectSource> {
+  return projectSourceSchema.parse(
+    await request<unknown>(
+      `/api/data-library/${encodeURIComponent(id)}/use-original`,
+      { method: "POST" },
     ),
   );
 }

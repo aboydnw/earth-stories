@@ -486,6 +486,25 @@ export function createLocalServer(
         );
         return;
       }
+      const libraryUseOriginal = url.pathname.match(
+        /^\/api\/data-library\/([^/]+)\/use-original$/,
+      );
+      if (libraryUseOriginal && request.method === "POST") {
+        const id = decodeURIComponent(libraryUseOriginal[1]);
+        const job = conversionJobs.workspaceJob(id);
+        if (
+          job &&
+          ["queued", "running", "awaiting-approval"].includes(job.status)
+        ) {
+          json(response, 409, {
+            error:
+              "Cancel preparation and wait for it to stop before using the original.",
+          });
+          return;
+        }
+        json(response, 200, await library.useOriginalRaster(id));
+        return;
+      }
       const libraryDetails = url.pathname.match(
         /^\/api\/data-library\/([^/]+)$/,
       );

@@ -723,8 +723,8 @@ export class ProjectStore {
         workspaceDataLocator(source).startsWith("workspace-data/"),
       );
       // Connected library sources are also saved through ordinary editor drafts.
-      // Serialize every source commit with deletion, including their first use.
-      {
+      // Serialize shared reference commits with deletion, including first use.
+      if (shared.length || hooks.libraryDatasetId) {
         releaseReferences = await acquireLibraryReferenceLock(this.root);
         if (hooks.libraryDatasetId)
           await new WorkspaceDataStore(this.root).read(hooks.libraryDatasetId);

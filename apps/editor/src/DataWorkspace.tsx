@@ -762,7 +762,8 @@ export function DataWorkspace({
             setPendingRasterIds((current) =>
               current.filter((id) => id !== source.id),
             );
-            if (source.sizeBytes && prepared.sizeBytes) {
+            const optimized = sourcePath(prepared).endsWith("/prepared.tif");
+            if (optimized && source.sizeBytes && prepared.sizeBytes) {
               const text = `Original ${formatDatasetBytes(source.sizeBytes)} → map copy ${formatDatasetBytes(prepared.sizeBytes)}. Original file preserved.`;
               setPreparationSummary((current) => ({
                 ...current,
@@ -770,7 +771,9 @@ export function DataWorkspace({
               }));
             }
             setAddNotice(
-              `${prepared.label} is ready to use.${source.sizeBytes && prepared.sizeBytes ? ` Original ${formatDatasetBytes(source.sizeBytes)} → map copy ${formatDatasetBytes(prepared.sizeBytes)}.` : ""}`,
+              optimized
+                ? `${prepared.label} is ready to use.${source.sizeBytes && prepared.sizeBytes ? ` Original ${formatDatasetBytes(source.sizeBytes)} → map copy ${formatDatasetBytes(prepared.sizeBytes)}.` : ""}`
+                : `${prepared.label} is using the original file without optimization.`,
             );
             if (selectedDatasetId === `library:${source.id}`)
               onDatasetChange(`library:${prepared.id}`);

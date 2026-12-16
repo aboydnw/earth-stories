@@ -109,25 +109,34 @@ export class BundledRaster {
       }
     } catch {}
     const lockPath = join(tools, `.bundled-raster-${key}.lock`);
-    // Recover a lock only when its owner process no longer exists.
+    // A partial lock may be left by a crash before the PID write. Never
+    // reclaim a fresh unknown owner or a live PID based on age alone.
     try {
+      const info = await lstat(lockPath);
+      if (!info.isFile() || info.isSymbolicLink())
+        throw Error("Invalid raster setup lock.");
       const pid = Number(await readFile(lockPath, "utf8"));
-      if (Number.isInteger(pid) && pid > 0) {
+      const knownOwner = Number.isInteger(pid) && pid > 0;
+      let dead = false;
+      if (knownOwner) {
         try {
           process.kill(pid, 0);
         } catch (cause) {
-          if ((cause as NodeJS.ErrnoException).code === "ESRCH")
-            await rm(lockPath);
+          dead = (cause as NodeJS.ErrnoException).code === "ESRCH";
         }
       }
-    } catch {}
+      if (dead || (!knownOwner && Date.now() - info.mtimeMs > 120_000))
+        await rm(lockPath);
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code !== "ENOENT") throw cause;
+    }
     const lock = await open(lockPath, "wx").catch(() => {
       throw Error(
         "Raster tools are being prepared in another app window. Try again shortly.",
       );
     });
-    await lock.writeFile(String(process.pid));
     try {
+      await lock.writeFile(String(process.pid));
       await rm(directory, { recursive: true, force: true });
       await mkdir(directory);
       const run: (

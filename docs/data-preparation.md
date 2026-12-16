@@ -60,6 +60,14 @@ of sending the unprepared TIFF to the map. Pending datasets cannot be added to
 stories. When preparation succeeds, the map and future story selections use the
 prepared representation automatically.
 
+After failed or cancelled preparation, **Use original as-is** explicitly makes
+that TIFF available to maps and stories without optimization. Large originals
+can be slow and unsupported TIFFs may still fail to display. The choice persists
+across restarts, keeps **Download original** and original metadata intact, and
+allows a later preparation attempt. Retrying optimization on a previously usable
+TIFF does not block it if the attempt fails. Active preparation must stop before
+switching to the original.
+
 The raster worker checks CRS, COG layout, and overview coverage. A suitable COG
 is copied byte-for-byte into the map representation without re-encoding it.
 Other TIFFs become strictly validated COGs with lossless DEFLATE compression,
