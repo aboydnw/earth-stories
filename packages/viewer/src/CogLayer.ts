@@ -1,4 +1,5 @@
 import { swipeExtension, type SwipeRange } from "./SwipeExtension.js";
+import { validateRasterBand } from "./cogPipeline.js";
 import { categoricalPixels } from "./categoricalPixels.js";
 import type { Layer } from "@deck.gl/core";
 import { COGLayer, type COGLayerProps } from "@developmentseed/deck.gl-geotiff";
@@ -121,11 +122,12 @@ export function buildCogLayers(
         signal: options.signal ?? new AbortController().signal,
       });
       const { width, height } = tile.array;
-      const bandIndex = Math.max(0, presentation.rasterBand - 1);
-      const bandCount = Math.max(1, tile.array.count);
+      validateRasterBand(presentation.rasterBand, tile.array.count);
+      const bandIndex = presentation.rasterBand - 1;
+      const bandCount = tile.array.count;
       const source =
         tile.array.layout === "band-separate"
-          ? (tile.array.bands[bandIndex] ?? tile.array.bands[0]!)
+          ? tile.array.bands[bandIndex]!
           : tile.array.data;
       if (categorical) {
         const values = Array.from({ length: width * height }, (_, index) =>
@@ -133,7 +135,7 @@ export function buildCogLayers(
             source[
               tile.array.layout === "band-separate"
                 ? index
-                : index * bandCount + Math.min(bandIndex, bandCount - 1)
+                : index * bandCount + bandIndex
             ],
           ),
         );
@@ -160,7 +162,7 @@ export function buildCogLayers(
         const sourceIndex =
           tile.array.layout === "band-separate"
             ? index
-            : index * bandCount + Math.min(bandIndex, bandCount - 1);
+            : index * bandCount + bandIndex;
         const value = Number(source[sourceIndex]);
         const valid =
           Number.isFinite(value) &&

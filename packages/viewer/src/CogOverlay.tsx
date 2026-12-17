@@ -5,7 +5,11 @@ import { GeoTIFF } from "@developmentseed/geotiff";
 import proj4 from "proj4";
 import { useMap } from "react-map-gl/maplibre";
 import { buildCogLayers } from "./CogLayer.js";
-import { deriveCogRescale, supportsInferredPipeline } from "./cogPipeline.js";
+import {
+  deriveCogRescale,
+  supportsInferredPipeline,
+  validateRasterBand,
+} from "./cogPipeline.js";
 import { DeckOverlay } from "./DeckOverlay.js";
 import {
   cogPreparationKey,
@@ -73,6 +77,10 @@ export function CogOverlay({
       try {
         const absoluteUrl = new URL(url, window.location.href).toString();
         const source = await GeoTIFF.fromUrl(absoluteUrl);
+        validateRasterBand(
+          asset.presentation.rasterBand,
+          source.cachedTags.samplesPerPixel,
+        );
         const crs = source.crs;
         const projection = await resolveCogProjection(
           crs,

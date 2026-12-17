@@ -24,3 +24,45 @@ describe("colorize", () => {
     expect(reversed).toContain("vec3(0.03137254901960784,");
   });
 });
+
+it.each(["band-separate", "pixel-interleaved"])(
+  "rejects tiles with an unavailable band instead of substituting one (%s)",
+  async (layout) => {
+    const { buildCogLayers } = await import("./CogLayer.js");
+    const { publicationAsset } = await import("./testFixtures.js");
+    const asset = publicationAsset();
+    asset.presentation.rasterBand = 3;
+    const errors: string[] = [];
+    const [layer] = buildCogLayers(asset, "/three-band.tif", (error) =>
+      errors.push(error),
+    );
+    const getTileData = (
+      layer as unknown as {
+        props: {
+          getTileData: (image: unknown, options: unknown) => Promise<unknown>;
+        };
+      }
+    ).props.getTileData;
+    await expect(
+      getTileData(
+        {
+          fetchTile: async () => ({
+            array: {
+              width: 1,
+              height: 1,
+              count: 1,
+              layout,
+              bands: [new Uint8Array([42])],
+              data: new Uint8Array([42]),
+              nodata: null,
+              mask: null,
+            },
+          }),
+        },
+        { x: 0, y: 0 },
+      ),
+    ).rejects.toThrow(/band 3.*1 band/);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/band 3.*1 band/);
+  },
+);

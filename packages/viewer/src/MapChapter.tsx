@@ -557,13 +557,6 @@ export function MapChapter({
   const onFitCameraRef = useRef(onFitCameraChange);
   onFitCameraRef.current = onFitCameraChange;
   const reportError = useCallback((message: string) => setError(message), []);
-  const reportRasterError = useCallback(
-    (message: string, assetId?: string) => {
-      setError(message);
-      raster.fail(message, assetId);
-    },
-    [raster.fail],
-  );
   const mapRef = useRef<MapRef | null>(null);
   const fittedAssetRef = useRef<string | null>(null);
   const fitRequestRef = useRef<string | number | undefined>(undefined);
@@ -963,8 +956,9 @@ export function MapChapter({
                   raster.entries.find((e) => e.asset.id === mapAsset.id)?.range
                 }
                 onError={
-                  raster.enabled
-                    ? (message) => reportRasterError(message, mapAsset.id)
+                  raster.enabled &&
+                  raster.entries.some((entry) => entry.asset.id === mapAsset.id)
+                    ? (message) => raster.fail(message, mapAsset.id)
                     : reportError
                 }
                 onBounds={mapAsset.id === asset?.id ? fitToBounds : undefined}
@@ -1181,7 +1175,7 @@ export function MapChapter({
           view.
         </div>
       ) : null}
-      {error && !raster.enabled ? (
+      {error ? (
         <div
           className="story-map__error"
           role="alert"
@@ -1189,11 +1183,13 @@ export function MapChapter({
         >
           <strong>Map source unavailable</strong>
           <span>
-            {snapshotMode
-              ? "This dataset could not be displayed in the snapshot."
-              : "This dataset could not be displayed. The rest of the story is still available."}
+            {raster.enabled
+              ? "A map layer could not be displayed. Available raster frames remain usable."
+              : snapshotMode
+                ? "This dataset could not be displayed in the snapshot."
+                : "This dataset could not be displayed. The rest of the story is still available."}
           </span>
-          {asset && /^https?:\/\//i.test(asset.href) ? (
+          {!raster.enabled && asset && /^https?:\/\//i.test(asset.href) ? (
             <a href={asset.href} target="_blank" rel="noreferrer">
               Open source
             </a>

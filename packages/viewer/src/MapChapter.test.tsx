@@ -114,7 +114,30 @@ vi.mock("pmtiles", () => ({
     add = vi.fn();
   },
 }));
-vi.mock("./CogOverlay.js", () => ({ CogOverlay: () => null }));
+vi.mock("./CogOverlay.js", async () => {
+  const React = await import("react");
+  return {
+    CogOverlay: (props: {
+      asset: { id: string };
+      onReady?: () => void;
+      onError: (message: string) => void;
+    }) => {
+      React.useEffect(() => {
+        let active = true;
+        queueMicrotask(() => {
+          if (!active) return;
+          if (props.asset.id === "failed-overlay")
+            props.onError("Overlay fixture failed");
+          else props.onReady?.();
+        });
+        return () => {
+          active = false;
+        };
+      }, [props.asset.id]);
+      return null;
+    },
+  };
+});
 vi.mock("./TrajectoryOverlay.js", () => ({ TrajectoryOverlay: () => null }));
 
 import { MapChapter, supportsGlobeProjection } from "./MapChapter.js";
@@ -663,3 +686,50 @@ it("uses the fixed Legend heading despite legacy shared and chapter titles", () 
   expect(screen.queryByText("Shared title")).toBeNull();
   expect(primary.presentation.legendTitle).toBe("Shared title");
 });
+
+it.each(["overlay", "basemap"])(
+  "shows %s warnings alongside a usable raster timeline",
+  async (failure) => {
+    const first = publicationAsset({ id: "first", kind: "cog" });
+    const last = publicationAsset({ id: "last", kind: "cog" });
+    render(
+      <MapChapter
+        chapter={{
+          ...chapter,
+          assetId: first.id,
+          rasterTimeline: {
+            frames: [
+              { id: "first", assetId: first.id, label: "2019" },
+              { id: "last", assetId: last.id, label: "2025" },
+            ],
+            initialFrameId: "first",
+          },
+        }}
+        asset={first}
+        timelineAssets={[first, last]}
+        overlayAssets={
+          failure === "overlay"
+            ? [publicationAsset({ id: "failed-overlay", kind: "cog" })]
+            : []
+        }
+        basemapStyle={
+          failure === "basemap"
+            ? "error://style"
+            : "https://example.org/style.json"
+        }
+      />,
+    );
+    const warning = await screen.findByRole("alert");
+    expect(warning.getAttribute("data-error-detail")).toBe(
+      failure === "overlay" ? "Overlay fixture failed" : "Map fixture failed",
+    );
+    await waitFor(() =>
+      expect(
+        document
+          .querySelector("[data-raster-caption]")
+          ?.getAttribute("data-raster-caption"),
+      ).toBe("2019"),
+    );
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  },
+);

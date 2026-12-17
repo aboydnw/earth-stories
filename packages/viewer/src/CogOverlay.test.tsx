@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  waitFor,
+  screen,
+  fireEvent,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   sourcePresentationSchema,
@@ -65,3 +71,60 @@ it.each([
     expect(report).toHaveBeenLastCalledWith(expected);
   },
 );
+
+it("retains a three-band primary when the next timeline frame lacks the requested band", async () => {
+  const { useRasterTimeline } = await import("./useRasterTimeline.js");
+  const { publicationAsset } = await import("./testFixtures.js");
+  const first = publicationAsset({
+    id: "first",
+    kind: "cog",
+    href: "/first.tif",
+    presentation: sourcePresentationSchema.parse({
+      rasterBand: 3,
+      rescale: [0, 100],
+    }),
+  });
+  const last = publicationAsset({ id: "last", kind: "cog", href: "/last.tif" });
+  const assets = [first, last];
+  const timeline = {
+    frames: [
+      { id: "first", assetId: first.id, label: "2019" },
+      { id: "last", assetId: last.id, label: "2025" },
+    ],
+    initialFrameId: "first",
+  };
+  mocks.open.mockImplementation(async (url: string) => ({
+    cachedTags: { samplesPerPixel: url.endsWith("first.tif") ? 3 : 1 },
+    crs: 4326,
+    bbox: [0, 0, 1, 1],
+  }));
+  function Preview() {
+    const raster = useRasterTimeline(timeline, assets, first, "chapter");
+    return (
+      <>
+        <button onClick={() => raster.request(["last"])}>Next</button>
+        <output data-testid="displayed">{raster.displayed.join(",")}</output>
+        <span role="alert">{raster.error}</span>
+        {raster.entries.map((entry) => (
+          <CogOverlay
+            key={entry.key}
+            asset={entry.asset}
+            url={entry.asset.href}
+            // Simulate successful viewport readiness after metadata validation.
+            onBounds={() => raster.ready(entry.frameId)}
+            onError={(message) => raster.fail(message, entry.asset.id)}
+          />
+        ))}
+      </>
+    );
+  }
+  render(<Preview />);
+  await waitFor(() =>
+    expect(screen.getByTestId("displayed").textContent).toBe("first"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toMatch(/band 3.*1 band/i),
+  );
+  expect(screen.getByTestId("displayed").textContent).toBe("first");
+});
