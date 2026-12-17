@@ -66,6 +66,14 @@ function renderApp() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   window.history.replaceState(null, "", "/");
   api.getExamples.mockResolvedValue(null);
   api.listProjects.mockResolvedValue([project]);
@@ -215,9 +223,13 @@ describe("desktop editor controls", () => {
     renderApp();
 
     await screen.findByText("Desktop story");
+    await userEvent.click(
+      screen.getByRole("button", { name: "More options for Desktop story" }),
+    );
     expect(
-      screen.queryByRole("button", { name: /show project folder/i }),
+      screen.queryByRole("menuitem", { name: /show project folder/i }),
     ).toBeNull();
+    await userEvent.keyboard("{Escape}");
     expect(
       screen.queryByRole("button", { name: /choose workspace/i }),
     ).toBeNull();
@@ -247,7 +259,10 @@ describe("desktop editor controls", () => {
     await screen.findByText("Desktop story");
     expect(screen.getByText("Version 9.8.7")).toBeTruthy();
     await userEvent.click(
-      screen.getByRole("button", { name: /show project folder/i }),
+      screen.getByRole("button", { name: "More options for Desktop story" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /show project folder/i }),
     );
     expect(revealedProjectIds).toEqual(["project-one"]);
     expect(

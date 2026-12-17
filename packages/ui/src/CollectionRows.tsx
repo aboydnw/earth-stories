@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import { ActionButton } from "./ActionButton.js";
-import { CaretRight } from "@phosphor-icons/react";
 
 export function WorkspaceRow({
-  number,
   title,
   description,
   meta,
@@ -11,8 +9,8 @@ export function WorkspaceRow({
   disabled,
   actions,
   onOpen,
+  openLabel = "Open",
 }: {
-  number: string;
   title: string;
   description: string;
   meta: ReactNode;
@@ -20,27 +18,44 @@ export function WorkspaceRow({
   disabled?: boolean;
   actions?: ReactNode;
   onOpen: () => void;
+  openLabel?: string;
 }) {
   return (
     <div className="project-list__row">
-      <button
-        type="button"
-        className="project-list__open"
-        disabled={disabled}
-        onClick={onOpen}
-      >
-        <span className="project-list__number">{number}</span>
-        <span>
-          <strong>
+      <div className="project-list__details">
+        <div className="project-list__title">
+          <ActionButton
+            type="button"
+            variant="ghost"
+            disabled={disabled}
+            onClick={onOpen}
+            justifyContent="flex-start"
+            whiteSpace="normal"
+            height="auto"
+            minWidth={0}
+            maxWidth="100%"
+            textAlign="left"
+            fontSize="lg"
+          >
             {title}
-            {badge}
-          </strong>
-          <small>{description}</small>
-        </span>
-        <em>{meta}</em>
-        <CaretRight size={18} className="project-list__arrow" />
-      </button>
-      {actions ? <div className="project-list__actions">{actions}</div> : null}
+          </ActionButton>
+          {badge}
+        </div>
+        <small>{description}</small>
+        <span className="project-list__meta">{meta}</span>
+      </div>
+      <div className="project-list__actions">
+        <ActionButton
+          type="button"
+          variant="ghost"
+          disabled={disabled}
+          onClick={onOpen}
+          aria-label={`${openLabel} ${title}`}
+        >
+          {openLabel}
+        </ActionButton>
+        <div className="project-list__menu">{actions}</div>
+      </div>
     </div>
   );
 }

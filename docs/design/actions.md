@@ -253,3 +253,13 @@ safe alternative. The latter dismisses the confirmation without cancelling the
 batch. During cleanup both actions are disabled; a cleanup failure offers retry,
 with **Back** returning to the stopped batch. The `CancelUpload` Storybook fixture
 covers this label distinction. Existing confirmations retain **Cancel** by default.
+
+Story rows use the shared `WorkspaceRow`: title, description and a single chapter
+count with the last-updated date, followed by **Open** and a fixed-width overflow
+menu. The menu holds **Rename**, **Show project folder** when available, and
+**Remove story…**, separated as a destructive action. Removal still requires
+confirmation and moves the story to local trash. Unreadable stories disable
+opening/renaming while retaining repair and removal actions. Bundled examples
+use **Use example** to create an editable copy; existing example copies open
+normally. The `WorkspaceRows` Storybook fixture covers these states and narrow
+layouts retain metadata while moving actions below the details.

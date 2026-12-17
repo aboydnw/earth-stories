@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Menu, Portal } from "@chakra-ui/react";
 import { DotsThreeVertical } from "@phosphor-icons/react";
 import { IconButton } from "./ProductPatterns.js";
@@ -31,27 +32,29 @@ export function OverflowMenu({
         <Menu.Positioner>
           <Menu.Content>
             {actions.map((action) => (
-              <Menu.Item
-                key={action.label}
-                value={action.label}
-                disabled={action.disabled}
-                onClick={action.onSelect}
-                color={action.danger ? "status.danger.fg" : undefined}
-                asChild={!!action.href}
-              >
-                {action.href ? (
-                  <a
-                    href={action.href}
-                    download={action.download || undefined}
-                    target={action.external ? "_blank" : undefined}
-                    rel={action.external ? "noopener noreferrer" : undefined}
-                  >
-                    {action.label}
-                  </a>
-                ) : (
-                  action.label
-                )}
-              </Menu.Item>
+              <Fragment key={action.label}>
+                {action.danger ? <Menu.Separator /> : null}
+                <Menu.Item
+                  value={action.label}
+                  disabled={action.disabled}
+                  onClick={action.onSelect}
+                  color={action.danger ? "status.danger.fg" : undefined}
+                  asChild={!!action.href}
+                >
+                  {action.href ? (
+                    <a
+                      href={action.href}
+                      download={action.download || undefined}
+                      target={action.external ? "_blank" : undefined}
+                      rel={action.external ? "noopener noreferrer" : undefined}
+                    >
+                      {action.label}
+                    </a>
+                  ) : (
+                    action.label
+                  )}
+                </Menu.Item>
+              </Fragment>
             ))}
           </Menu.Content>
         </Menu.Positioner>
