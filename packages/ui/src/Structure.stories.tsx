@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Stack, Text } from "@chakra-ui/react";
 import {
   DataSourceRow,
+  OverflowMenu,
   ActionButton,
   ItemCard,
   ItemActions,
@@ -153,38 +154,60 @@ export const OrderedCards: Story = {
 
 export const DatasetActions: Story = {
   render: () => (
-    <Stack maxW="900px">
-      <Text>Dataset opening and actions use separate keyboard targets.</Text>
-      <DataSourceRow
-        label="Land cover"
-        kind="cog"
-        usage="0 stories"
-        delivery="Local file"
-        onOpen={() => {}}
-        actions={
-          <>
-            <a href="/example-original.tif" download>
-              Download original
-            </a>
-            <ActionButton type="button" variant="ghost" tone="danger">
-              Delete
+    <div className="data-list" style={{ maxWidth: 1000 }}>
+      <div className="data-list__header">
+        <span>Name</span>
+        <span>Type</span>
+        <span>Source</span>
+        <span>Used in</span>
+        <span>Actions</span>
+      </div>
+      {[
+        "Land cover with a long dataset filename.tif",
+        "Elevation",
+        "Remote boundaries",
+      ].map((label, index) => (
+        <DataSourceRow
+          key={label}
+          label={label}
+          kind={index === 2 ? "pmtiles" : "cog"}
+          usage={
+            <ActionButton type="button" variant="ghost">
+              {index} {index === 1 ? "story" : "stories"}
             </ActionButton>
-          </>
-        }
-      />
-      <DataSourceRow
-        label="Elevation"
-        kind="cog"
-        usage="1 story"
-        delivery="Local file"
-        badge={<span>Preparing</span>}
-        onOpen={() => {}}
-        actions={
-          <ActionButton type="button" variant="ghost" tone="danger" disabled>
-            Delete
-          </ActionButton>
-        }
-      />
-    </Stack>
+          }
+          delivery={index === 2 ? "Web connection" : "Shared local file"}
+          onOpen={() => {}}
+          actions={
+            <OverflowMenu
+              label={`Actions for ${label}`}
+              actions={[
+                { label: "Edit details", onSelect: () => {} },
+                ...(index === 2
+                  ? [
+                      {
+                        label: "Open source",
+                        href: "https://example.com/data.pmtiles",
+                        external: true,
+                      },
+                    ]
+                  : [
+                      {
+                        label: "Download original",
+                        href: "/example-original.tif",
+                        download: true,
+                      },
+                    ]),
+                {
+                  label: index === 2 ? "Remove connection…" : "Delete dataset…",
+                  danger: true,
+                  onSelect: () => {},
+                },
+              ]}
+            />
+          }
+        />
+      ))}
+    </div>
   ),
 };

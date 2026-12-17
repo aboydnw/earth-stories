@@ -28,6 +28,8 @@ use the [button and action style guide](actions.md).
 - `SectionHeader`, `InspectorSection`, and `CollapsibleSection`: reusable
   hierarchy and disclosure. `CollapsibleSection` may show a short collapsed
   summary and accessible issue text; domain language stays in its consumer.
+- `OverflowMenu`: a labeled vertical-ellipsis trigger with keyboard-managed
+  secondary actions, download/navigation links, and destructive entries.
 - `WorkspaceRow` and `DataSourceRow`: keyboard-operable collection rows with
   accessible metadata and optional actions.
 - `WorkflowGuide`: ordered, clickable, non-linear authoring stages with

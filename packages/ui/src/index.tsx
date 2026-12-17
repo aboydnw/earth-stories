@@ -102,3 +102,5 @@ export function StatusNotice({
 export { ItemCard, ItemActions, ReorderActions } from "./ItemCard.js";
 
 export { TaskProgress, type TaskProgressStep } from "./TaskProgress.js";
+
+export { OverflowMenu, type OverflowAction } from "./OverflowMenu.js";

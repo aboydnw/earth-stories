@@ -44,6 +44,8 @@ import {
   BrandSpinner,
   ActionButton,
   DataSourceRow,
+  OverflowMenu,
+  type OverflowAction,
   FileInput,
   FormField,
   PanelShell,
@@ -153,7 +155,33 @@ export function DataWorkspace({
   const [deleting, setDeleting] = useState<ProjectSource | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [usageItem, setUsageItem] = useState<DataItem | null>(null);
+  const [blockedDeletion, setBlockedDeletion] = useState(false);
+  const [editing, setEditing] = useState<DataItem | null>(null);
+  const [detailsDraft, setDetailsDraft] = useState<ProjectSource | null>(null);
+  const [detailsSaving, setDetailsSaving] = useState(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+  function owningStories(item: DataItem) {
+    return item.example
+      ? []
+      : item.library
+        ? loadedProjects.filter((p) =>
+            p.sources.some((source) => source.id === item.source.id),
+          )
+        : [item.project];
+  }
+  function showUsage(item: DataItem, blocked = false) {
+    setBlockedDeletion(blocked);
+    setUsageItem(item);
+  }
   function requestDelete(source: ProjectSource) {
+    const item = items.find(
+      (item) => item.library && item.source.id === source.id,
+    );
+    if (item && owningStories(item).length) {
+      showUsage(item, true);
+      return;
+    }
     setDeleting(source);
     setDeleteError(null);
   }
@@ -417,6 +445,68 @@ export function DataWorkspace({
     }
   }
 
+  async function saveSource(item: DataItem, source: ProjectSource) {
+    if (item.library) {
+      const saved = await updateWorkspaceData(source);
+      setLibrarySources((current) =>
+        current.map((s) => (s.id === saved.id ? saved : s)),
+      );
+    } else {
+      const latest = await openProject(item.project.id);
+      const saved = await saveProject({
+        ...latest,
+        sources: latest.sources.map((s) => (s.id === source.id ? source : s)),
+      });
+      setLoadedProjects((current) =>
+        current.map((p) => (p.id === saved.id ? saved : p)),
+      );
+    }
+  }
+  function rowActions(item: DataItem): OverflowAction[] {
+    const actions: OverflowAction[] = [];
+    if (!item.example)
+      actions.push({
+        label: "Edit details",
+        onSelect: () => {
+          setEditing(item);
+          setDetailsDraft(item.source);
+          setDetailsError(null);
+        },
+      });
+    if (item.library && sourcePath(item.source).startsWith("workspace-data/")) {
+      actions.push({
+        label: "Download original",
+        href: `/api/data-library/${encodeURIComponent(item.source.id)}/original`,
+        download: true,
+      });
+    }
+    if (/^https?:\/\//i.test(sourcePath(item.source)))
+      actions.push({
+        label: "Open source",
+        href: sourcePath(item.source),
+        external: true,
+      });
+    if (item.library)
+      actions.push({
+        label: sourcePath(item.source).startsWith("workspace-data/")
+          ? "Delete dataset…"
+          : "Remove connection…",
+        danger: true,
+        onSelect: () => requestDelete(item.source),
+      });
+    else if (!item.example)
+      actions.push({
+        label: "Manage in story",
+        href: `/stories/${encodeURIComponent(item.project.id)}`,
+      });
+    else
+      actions.push({
+        label: "About this example",
+        onSelect: () => showUsage(item),
+      });
+    return actions;
+  }
+
   const content =
     selected && !pendingPreparationIds.includes(selected.source.id) ? (
       <DataMapViewer
@@ -426,25 +516,7 @@ export function DataWorkspace({
         onSave={
           selected.example
             ? undefined
-            : async (source) => {
-                if (selected.library) {
-                  const saved = await updateWorkspaceData(source);
-                  setLibrarySources((current) =>
-                    current.map((s) => (s.id === saved.id ? saved : s)),
-                  );
-                } else {
-                  const latest = await openProject(selected.project.id);
-                  const saved = await saveProject({
-                    ...latest,
-                    sources: latest.sources.map((s) =>
-                      s.id === source.id ? source : s,
-                    ),
-                  });
-                  setLoadedProjects((current) =>
-                    current.map((p) => (p.id === saved.id ? saved : p)),
-                  );
-                }
-              }
+            : (source) => saveSource(selected, source)
         }
         onPrepare={() => requestPreparation(selected.source)}
         onDelete={
@@ -594,7 +666,7 @@ export function DataWorkspace({
                     <span>Type</span>
                     <span>Source</span>
                     <span>Used in</span>
-                    <span />
+                    <span>Actions</span>
                   </div>
                   {items.map((item) => (
                     <DataSourceRow
@@ -623,27 +695,29 @@ export function DataWorkspace({
                           {sourceStorageLabel(item.source)}
                         </>
                       }
-                      usage={`${item.usedBy} ${item.library ? "stories" : "chapters"}`}
+                      usage={
+                        <ActionButton
+                          type="button"
+                          variant="ghost"
+                          aria-label={`Usage of ${item.source.label}`}
+                          onClick={() => showUsage(item)}
+                        >
+                          {owningStories(item).length}{" "}
+                          {owningStories(item).length === 1
+                            ? "story"
+                            : "stories"}
+                        </ActionButton>
+                      }
                       onOpen={() =>
                         pendingPreparationIds.includes(item.source.id)
                           ? requestPreparation(item.source)
                           : onDatasetChange(item.key)
                       }
                       actions={
-                        item.library ? (
-                          <>
-                            {downloadOriginal(item.source)}
-                            <ActionButton
-                              type="button"
-                              variant="ghost"
-                              tone="danger"
-                              aria-label={`Delete ${item.source.label}`}
-                              onClick={() => requestDelete(item.source)}
-                            >
-                              Delete
-                            </ActionButton>
-                          </>
-                        ) : undefined
+                        <OverflowMenu
+                          label={`Actions for ${item.source.label}`}
+                          actions={rowActions(item)}
+                        />
                       }
                     />
                   ))}
@@ -822,15 +896,138 @@ export function DataWorkspace({
   return (
     <>
       {content}
+      <PanelShell
+        open={!!usageItem}
+        title={blockedDeletion ? "Dataset is used by stories" : "Dataset usage"}
+        onOpenChange={(open) => {
+          if (!open) setUsageItem(null);
+        }}
+      >
+        {usageItem && (
+          <>
+            <p>
+              {blockedDeletion
+                ? "Remove this dataset from these stories before deleting it."
+                : usageItem.example
+                  ? "This is a read-only example connection. Add it to a story to customize it."
+                  : "Stories containing this dataset, including sources not currently assigned to a chapter:"}
+            </p>
+            {owningStories(usageItem).length ? (
+              <ul>
+                {owningStories(usageItem).map((project) => (
+                  <li key={project.id}>
+                    <a href={`/stories/${encodeURIComponent(project.id)}`}>
+                      {project.metadata.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              !usageItem.example && <p>No stories use this dataset.</p>
+            )}
+            {(error || warning) && (
+              <p role="alert">
+                Some stories could not be loaded. Usage may be incomplete;
+                deletion checks all stories again.
+              </p>
+            )}
+          </>
+        )}
+      </PanelShell>
+      <PanelShell
+        open={!!editing}
+        title="Dataset details"
+        onOpenChange={(open) => {
+          if (!open && !detailsSaving) setEditing(null);
+        }}
+        footer={
+          <>
+            <ActionButton
+              type="button"
+              variant="ghost"
+              disabled={detailsSaving}
+              onClick={() => setEditing(null)}
+            >
+              Cancel
+            </ActionButton>
+            <ActionButton
+              type="button"
+              variant="solid"
+              loading={detailsSaving}
+              onClick={async () => {
+                if (!editing || !detailsDraft) return;
+                setDetailsSaving(true);
+                setDetailsError(null);
+                try {
+                  await saveSource(editing, detailsDraft);
+                  setEditing(null);
+                } catch (cause) {
+                  setDetailsError(
+                    cause instanceof Error
+                      ? cause.message
+                      : "Could not save dataset details.",
+                  );
+                } finally {
+                  setDetailsSaving(false);
+                }
+              }}
+            >
+              Save changes
+            </ActionButton>
+          </>
+        }
+      >
+        {editing?.library && (
+          <div className="data-map-viewer__actions">
+            {downloadOriginal(editing.source)}
+            <ActionButton
+              type="button"
+              variant="ghost"
+              tone="danger"
+              disabled={detailsSaving}
+              onClick={() => {
+                setEditing(null);
+                requestDelete(editing.source);
+              }}
+            >
+              {sourcePath(editing.source).startsWith("workspace-data/")
+                ? "Delete dataset"
+                : "Remove connection"}
+            </ActionButton>
+          </div>
+        )}
+        {detailsError && <p role="alert">{detailsError}</p>}
+        {detailsDraft && (
+          <SourceDetailsEditor
+            source={detailsDraft}
+            chapterTitles={[]}
+            embedded
+            scopeDescription={
+              editing?.library
+                ? "Updates library defaults for future selections. Existing stories keep their current settings."
+                : "Updates this story’s source. Chapter-specific overrides are preserved."
+            }
+            onChange={setDetailsDraft}
+          />
+        )}
+      </PanelShell>
       <ConfirmDialog
         open={deleting !== null}
-        title="Delete dataset?"
+        title={
+          deleting && !sourcePath(deleting).startsWith("workspace-data/")
+            ? "Remove connection?"
+            : "Delete dataset?"
+        }
         description={
           deleting
             ? `Delete “${deleting.label}” from the workspace, ${sourcePath(deleting).startsWith("workspace-data/") ? "including its original and prepared files" : "removing this connection"}? This cannot be undone. Datasets used by stories cannot be deleted.`
             : ""
         }
-        confirmLabel="Delete dataset"
+        confirmLabel={
+          deleting && !sourcePath(deleting).startsWith("workspace-data/")
+            ? "Remove connection"
+            : "Delete dataset"
+        }
         loading={deletePending}
         error={deleteError}
         onOpenChange={(open) => {

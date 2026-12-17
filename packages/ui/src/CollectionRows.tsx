@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ActionButton } from "./ActionButton.js";
 import { CaretRight } from "@phosphor-icons/react";
 
 export function WorkspaceRow({
@@ -57,7 +58,7 @@ export function DataSourceRow({
   label: string;
   kind: string;
   delivery: ReactNode;
-  usage: string;
+  usage: ReactNode;
   leading?: ReactNode;
   badge?: ReactNode;
   onOpen: () => void;
@@ -67,21 +68,28 @@ export function DataSourceRow({
     <div className="data-list__entry">
       <button
         type="button"
-        className="data-list__row"
-        aria-label={`${label}, ${kind}, ${usage}`}
+        className="data-list__name"
+        aria-label={`${label}, ${kind}`}
         onClick={onOpen}
       >
-        <span className="data-list__name">
-          {leading}
-          <strong>{label}</strong>
-          {badge}
-        </span>
-        <span className="data-list__type">{kind}</span>
-        <span>{delivery}</span>
-        <span>{usage}</span>
-        <CaretRight size={18} />
+        {leading}
+        <strong>{label}</strong>
+        {badge}
       </button>
-      {actions ? <div className="data-list__actions">{actions}</div> : null}
+      <span className="data-list__type">{kind}</span>
+      <span className="data-list__delivery">{delivery}</span>
+      <span className="data-list__usage">{usage}</span>
+      <div className="data-list__actions">
+        <ActionButton
+          type="button"
+          variant="ghost"
+          onClick={onOpen}
+          aria-label={`View ${label}`}
+        >
+          View
+        </ActionButton>
+        {actions}
+      </div>
     </div>
   );
 }

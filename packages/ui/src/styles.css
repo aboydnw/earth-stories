@@ -508,3 +508,100 @@ select:focus-visible {
     animation: none;
   }
 }
+
+/* Shared dataset collection geometry and native name destination. */
+.data-list {
+  border-top: 1px solid var(--es-border);
+}
+.data-list__header,
+.data-list__entry {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 120px 140px 110px 108px;
+  gap: 16px;
+  align-items: center;
+  padding: 12px;
+}
+.data-list__header {
+  color: var(--es-fg-muted);
+  font: 500 9px var(--es-font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.data-list__entry {
+  min-height: 72px;
+  border-bottom: 1px solid var(--es-border);
+  font-size: 12px;
+  color: var(--es-fg-muted);
+}
+.data-list__entry > * {
+  min-width: 0;
+}
+.data-list__name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 8px 0;
+  cursor: pointer;
+  color: var(--es-fg);
+}
+.data-list__name:hover {
+  text-decoration: underline;
+}
+.data-list__name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.data-list__name svg {
+  flex-shrink: 0;
+  color: var(--es-action);
+}
+.data-list__name mark {
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: var(--es-bg-emphasized);
+  color: var(--es-action);
+  font: 600 8px var(--es-font-mono);
+  text-transform: uppercase;
+}
+.data-list__type {
+  font: 600 10px var(--es-font-mono);
+  text-transform: uppercase;
+}
+.data-list__delivery,
+.data-list__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.data-list__actions {
+  justify-content: flex-end;
+}
+@media (max-width: 900px) {
+  .data-list__header {
+    display: none;
+  }
+  .data-list__entry {
+    grid-template-columns: minmax(0, 1fr) 108px;
+    gap: 8px 12px;
+  }
+  .data-list__name {
+    grid-column: 1;
+  }
+  .data-list__actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .data-list__type,
+  .data-list__delivery {
+    grid-column: 1;
+  }
+  .data-list__usage {
+    grid-column: 2;
+    grid-row: 2 / 4;
+  }
+}

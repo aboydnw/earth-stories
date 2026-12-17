@@ -1431,72 +1431,6 @@ nav {
   gap: 10px;
   padding-top: 4px;
 }
-.data-list {
-  border-top: 1px solid var(--es-border);
-}
-.data-list__header,
-.data-list__row {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) 120px 140px 120px 24px;
-  gap: 16px;
-  align-items: center;
-}
-.data-list__header {
-  min-height: 38px;
-  padding: 0 12px;
-  color: var(--es-fg-muted);
-  font: 500 9px var(--es-font-mono);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-.data-list__row {
-  width: 100%;
-  min-height: 72px;
-  padding: 14px 12px;
-  text-align: left;
-  border: 0;
-  border-top: 1px solid var(--es-border);
-  background: transparent;
-  color: var(--es-fg-muted);
-  font-size: 12px;
-  cursor: pointer;
-  transition: background 150ms ease;
-}
-.data-list__row:hover {
-  background: var(--es-bg-raised);
-}
-.data-list__row > span {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.data-list__name {
-  color: var(--es-fg);
-}
-.data-list__name svg {
-  flex: 0 0 auto;
-  color: var(--es-action);
-}
-.data-list__name strong {
-  overflow: hidden;
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.data-list__name mark {
-  padding: 2px 5px;
-  border-radius: 3px;
-  background: var(--es-bg-emphasized);
-  color: var(--es-action);
-  font: 600 8px var(--es-font-mono);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.data-list__type {
-  font: 600 10px var(--es-font-mono);
-  text-transform: uppercase;
-}
 .data-workspace__state {
   min-height: 180px;
   display: grid;
@@ -3429,16 +3363,6 @@ nav {
   .data-workspace__count {
     min-width: 0;
   }
-  .data-list__header {
-    display: none;
-  }
-  .data-list__row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-  .data-list__row > span:nth-child(3),
-  .data-list__row > span:nth-child(4) {
-    display: none;
-  }
 }
 
 @media (max-width: 480px) {
@@ -3567,33 +3491,6 @@ nav {
   border: 1px solid var(--es-border);
   display: grid;
   gap: 12px;
-}
-
-/* Dataset actions remain separate from the button that opens its map. */
-.data-list__entry {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid var(--es-border);
-}
-.data-list__entry > .data-list__row {
-  flex: 1;
-  min-width: 0;
-}
-.data-list__actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-@media (max-width: 700px) {
-  .data-list__entry {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .data-list__actions {
-    padding: 8px;
-  }
 }
 
 .dataset-import__picker {

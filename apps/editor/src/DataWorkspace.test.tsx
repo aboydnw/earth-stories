@@ -11,7 +11,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   projectSourceSchema,
   storyProjectSchema,
@@ -44,9 +44,21 @@ vi.mock("./api", () => ({
 vi.mock("@earth-stories/viewer/map", () => ({
   MapChapter: () => <div>Dataset preview</div>,
 }));
+beforeEach(() => {
+  // jsdom has no layout observer; actual popup geometry is verified in Chromium.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 const source = projectSourceSchema.parse({
   id: "12345678-1234-1234-1234-123456789012",
@@ -238,14 +250,17 @@ it("offers original download and deletion separately from opening a dataset", as
   });
   vi.mocked(deleteWorkspaceData).mockResolvedValue(undefined);
   render(<Harness projects={[]} />);
-  const download = await screen.findByRole("link", {
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Actions for places.geojson" }),
+  );
+  const download = await screen.findByRole("menuitem", {
     name: /Download original/,
   });
   expect(download.getAttribute("href")).toBe(
     `/api/data-library/${source.id}/original`,
   );
   await userEvent.click(
-    screen.getByRole("button", { name: "Delete places.geojson" }),
+    screen.getByRole("menuitem", { name: "Delete dataset…" }),
   );
   expect(screen.getByRole("alertdialog")).toBeTruthy();
   expect(deleteWorkspaceData).not.toHaveBeenCalled();
@@ -351,3 +366,124 @@ it.each(["tif", "zip"])(
     expect(screen.getByRole("alertdialog")).toBeTruthy();
   },
 );
+
+it("keeps used datasets downloadable and explains deletion with story links", async () => {
+  vi.mocked(listWorkspaceData).mockResolvedValue({
+    sources: [source],
+    invalidEntries: [],
+  });
+  vi.mocked(openProject).mockResolvedValue({
+    ...project,
+    sources: [...project.sources, source],
+  });
+  render(<Harness projects={[summary]} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Actions for places.geojson" }),
+  );
+  expect(
+    screen.getByRole("menuitem", { name: /Download original/ }),
+  ).toBeTruthy();
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: "Delete dataset…" }),
+  );
+  const panel = await screen.findByRole("dialog");
+  expect(
+    within(panel).getByText(/Remove.*stories before deleting/),
+  ).toBeTruthy();
+  expect(
+    within(panel)
+      .getByRole("link", { name: project.metadata.title })
+      .getAttribute("href"),
+  ).toBe(`/stories/${project.id}`);
+  expect(deleteWorkspaceData).not.toHaveBeenCalled();
+});
+
+it("edits details from the table without opening the map", async () => {
+  vi.mocked(listWorkspaceData).mockResolvedValue({
+    sources: [source],
+    invalidEntries: [],
+  });
+  vi.mocked(updateWorkspaceData).mockImplementation(async (next) => next);
+  render(<Harness projects={[]} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Actions for places.geojson" }),
+  );
+  await userEvent.click(screen.getByRole("menuitem", { name: "Edit details" }));
+  fireEvent.change(screen.getByLabelText("Source label"), {
+    target: { value: "Renamed places" },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(
+    await screen.findByRole("button", {
+      name: /Renamed places, local-geojson/,
+    }),
+  ).toBeTruthy();
+  expect(screen.queryByText("Dataset preview")).toBeNull();
+});
+
+it("offers connection removal without a file download and returns focus after Escape", async () => {
+  const connected = projectSourceSchema.parse({
+    id: "remote",
+    label: "Remote",
+    kind: "cog",
+    locator: "https://example.com/data.tif",
+    delivery: "connected",
+  });
+  vi.mocked(listWorkspaceData).mockResolvedValue({
+    sources: [connected],
+    invalidEntries: [],
+  });
+  render(<Harness projects={[]} />);
+  const trigger = await screen.findByRole("button", {
+    name: "Actions for Remote",
+  });
+  trigger.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(
+    await screen.findByRole("menuitem", { name: "Open source" }),
+  ).toHaveProperty("href", "https://example.com/data.tif");
+  expect(
+    screen.queryByRole("menuitem", { name: /Download original/ }),
+  ).toBeNull();
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  await userEvent.click(trigger);
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: "Remove connection…" }),
+  );
+  expect(
+    await screen.findByRole("alertdialog", { name: "Remove connection?" }),
+  ).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(deleteWorkspaceData).not.toHaveBeenCalled();
+});
+
+it("shows story ownership through usage and a management link without claiming an original exists", async () => {
+  vi.mocked(listWorkspaceData).mockResolvedValue({
+    sources: [],
+    invalidEntries: [],
+  });
+  vi.mocked(openProject).mockResolvedValue({ ...project, sources: [source] });
+  render(<Harness projects={[summary]} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Usage of places.geojson" }),
+  );
+  expect(
+    within(screen.getByRole("dialog")).getByRole("link", {
+      name: project.metadata.title,
+    }),
+  ).toBeTruthy();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Actions for places.geojson" }),
+  );
+  expect(
+    screen
+      .getByRole("menuitem", { name: "Manage in story" })
+      .getAttribute("href"),
+  ).toBe(`/stories/${project.id}`);
+  expect(screen.getByRole("menuitem", { name: "Edit details" })).toBeTruthy();
+  expect(
+    screen.queryByRole("menuitem", { name: /Download original/ }),
+  ).toBeNull();
+});
