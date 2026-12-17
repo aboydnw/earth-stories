@@ -471,6 +471,17 @@ export function App() {
     next = {
       ...next,
       chapters: next.chapters.map((chapter) => {
+        if (
+          (chapter.type === "map" || chapter.type === "scrolly") &&
+          chapter.rasterTimeline
+        ) {
+          const timeline = chapter.rasterTimeline;
+          if (
+            timeline.frames.find((f) => f.id === timeline.initialFrameId)
+              ?.sourceId !== chapter.sourceId
+          )
+            chapter = { ...chapter, rasterTimeline: undefined };
+        }
         if (!chapter.layerOverrides) return chapter;
         const ids = mapLayerIds(chapter);
         return {
@@ -2308,6 +2319,10 @@ export function App() {
                 chapterTitles={project.chapters.flatMap((chapter) =>
                   ("sourceId" in chapter &&
                     chapter.sourceId === selectedSourceDetails.id) ||
+                  ("rasterTimeline" in chapter &&
+                    chapter.rasterTimeline?.frames.some(
+                      (f) => f.sourceId === selectedSourceDetails.id,
+                    )) ||
                   ("overlaySourceIds" in chapter &&
                     chapter.overlaySourceIds?.includes(
                       selectedSourceDetails.id,

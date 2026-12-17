@@ -1,3 +1,4 @@
+import type { SwipeRange } from "./SwipeExtension.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PublicationAsset } from "@earth-stories/story-schema";
 import { GeoTIFF } from "@developmentseed/geotiff";
@@ -21,6 +22,7 @@ export function CogOverlay({
   onColorRampAvailable,
   projectionDefinitions = [],
   offline = false,
+  swipeRange,
 }: {
   asset: PublicationAsset;
   url: string;
@@ -30,6 +32,7 @@ export function CogOverlay({
   onColorRampAvailable?: (available: boolean) => void;
   projectionDefinitions?: Array<{ epsg: number; definition: string }>;
   offline?: boolean;
+  swipeRange?: SwipeRange;
 }) {
   const maps = useMap();
   const raster = useRef<{
@@ -53,15 +56,17 @@ export function CogOverlay({
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   const [rescaleMin, rescaleMax] = asset.presentation.rescale ?? [null, null];
-  const preparedKey = cogPreparationKey({
-    url,
-    rasterBand: asset.presentation.rasterBand,
-    rescaleMin,
-    rescaleMax,
-    projection: asset.cog,
-    projectionDefinitions,
-    offline,
-  });
+  const preparedKey =
+    `${asset.presentation.rasterMode ?? "auto"}:${Object.keys(asset.presentation.categoryColors).length > 0}:` +
+    cogPreparationKey({
+      url,
+      rasterBand: asset.presentation.rasterBand,
+      rescaleMin,
+      rescaleMax,
+      projection: asset.cog,
+      projectionDefinitions,
+      offline,
+    });
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -80,7 +85,16 @@ export function CogOverlay({
           rescaleMin !== null && rescaleMax !== null
             ? [rescaleMin, rescaleMax]
             : null;
-        if (!rescale && !supportsInferredPipeline(source)) {
+        const categorical =
+          asset.presentation.rasterMode === "categorical" ||
+          (asset.presentation.rasterMode !== "continuous" &&
+            Object.keys(asset.presentation.categoryColors).length > 0);
+        if (
+          !rescale &&
+          !categorical &&
+          (!supportsInferredPipeline(source) ||
+            asset.presentation.rasterMode === "continuous")
+        ) {
           rescale = await deriveCogRescale(
             source,
             asset.presentation.rasterBand,
@@ -125,9 +139,11 @@ export function CogOverlay({
     };
     // preparedKey encodes every input that should trigger a re-open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preparedKey]);
+  }, [preparedKey, asset.presentation.rasterMode]);
   const hasCategories =
-    Object.keys(asset.presentation.categoryColors).length > 0;
+    asset.presentation.rasterMode === "categorical" ||
+    (asset.presentation.rasterMode !== "continuous" &&
+      Object.keys(asset.presentation.categoryColors).length > 0);
   useEffect(() => {
     // Report the pipeline actually used, including embedded palettes and RGB.
     onColorRampAvailable?.(
@@ -147,9 +163,19 @@ export function CogOverlay({
             () => setInitializedLayerKey(preparedKey),
             projectionDefinitions,
             offline,
+            swipeRange,
           )
         : [],
-    [asset, offline, onError, prepared, preparedKey, projectionDefinitions],
+    [
+      asset,
+      offline,
+      onError,
+      prepared,
+      preparedKey,
+      projectionDefinitions,
+      swipeRange?.[0],
+      swipeRange?.[1],
+    ],
   );
   const reportRendered = useCallback(() => {
     if (
@@ -163,7 +189,19 @@ export function CogOverlay({
   useEffect(() => {
     const map = maps.current?.getMap();
     if (!map) return;
-    const inspect = async (event: { lngLat: { lng: number; lat: number } }) => {
+    const inspect = async (event: {
+      point?: { x: number };
+      lngLat: { lng: number; lat: number };
+    }) => {
+      if (
+        swipeRange &&
+        event.point &&
+        (event.point.x / map.getCanvas().clientWidth < swipeRange[0] ||
+          event.point.x / map.getCanvas().clientWidth >= swipeRange[1])
+      ) {
+        setInspection(null);
+        return;
+      }
       const current = raster.current;
       if (!current) return;
       try {
@@ -218,7 +256,13 @@ export function CogOverlay({
     return () => {
       map.off("click", inspect);
     };
-  }, [asset.presentation.rasterBand, maps, onError]);
+  }, [
+    asset.presentation.rasterBand,
+    maps,
+    onError,
+    swipeRange?.[0],
+    swipeRange?.[1],
+  ]);
   return (
     <>
       <DeckOverlay

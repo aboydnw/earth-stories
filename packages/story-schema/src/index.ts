@@ -41,3 +41,14 @@ export * from "./mapCapabilities.js";
 
 export { categoricalPresentation } from "./categoricalPreparation.js";
 export * from "./datasetImport.js";
+
+export { usesScientificMaps } from "./scientificMaps.js";
+
+export {
+  scientificEvidenceSchema,
+  scientificEvidenceFields,
+  scientificEvidenceEntries,
+  type ScientificEvidence,
+} from "./scientificMaps.js";
+
+export * from "./rasterTimeline.js";

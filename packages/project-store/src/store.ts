@@ -748,9 +748,11 @@ export class ProjectStore {
         if (JSON.parse(previous).schema !== nextSchema) {
           const preserved = join(
             privateDirectory,
-            nextSchema === "earth-stories/project/v6"
-              ? "pre-v6-story.json"
-              : "pre-v5-story.json",
+            nextSchema === "earth-stories/project/v7"
+              ? "pre-v7-story.json"
+              : nextSchema === "earth-stories/project/v6"
+                ? "pre-v6-story.json"
+                : "pre-v5-story.json",
           );
           const existing = await lstat(preserved).catch(
             (error: NodeJS.ErrnoException) => {

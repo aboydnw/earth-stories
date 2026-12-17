@@ -473,9 +473,14 @@ it("shows story ownership through usage and a management link without claiming a
       name: project.metadata.title,
     }),
   ).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(
+      true,
+    ),
+  );
   await userEvent.keyboard("{Escape}");
   await userEvent.click(
-    screen.getByRole("button", { name: "Actions for places.geojson" }),
+    await screen.findByRole("button", { name: "Actions for places.geojson" }),
   );
   expect(
     screen

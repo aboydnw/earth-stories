@@ -6,6 +6,7 @@ import {
   type ProjectChapterV3,
   type ProjectChapter,
   type ProjectSource,
+  type SourcePresentation,
   type StoryProject,
   type StoryProjectV3,
 } from "@earth-stories/story-schema";
@@ -88,6 +89,55 @@ export function chapterCompileIssues(
           message: `Chapter "${chapter.title}" requires geospatial overlays`,
         });
       }
+    }
+  }
+  if (
+    (chapter.type === "map" || chapter.type === "scrolly") &&
+    chapter.rasterTimeline
+  ) {
+    const timeline = chapter.rasterTimeline;
+    const primary = sources.get(chapter.sourceId);
+    const style: Partial<SourcePresentation> = {
+      ...primary?.presentation,
+      ...chapter.layerOverrides?.[chapter.sourceId]?.presentation,
+    };
+    if (!(
+      style.rasterMode === "categorical" ||
+      (style.rasterMode !== "continuous" &&
+        Object.keys(style.categoryColors ?? {}).length > 0) ||
+      style.rescale
+    ))
+      issues.push({
+        code: "invalid-source",
+        chapterId: chapter.id,
+        message:
+          "Raster timelines require class colors or an explicit shared minimum and maximum",
+      });
+    if (
+      timeline.frames.find((f) => f.id === timeline.initialFrameId)
+        ?.sourceId !== chapter.sourceId
+    )
+      issues.push({
+        code: "invalid-source",
+        chapterId: chapter.id,
+        message: "The initial timeline frame must match the primary raster",
+      });
+    for (const frame of timeline.frames) {
+      const raster = sources.get(frame.sourceId);
+      if (!raster || raster.kind !== "cog")
+        issues.push({
+          code: raster ? "incompatible-source" : "missing-source",
+          chapterId: chapter.id,
+          resourceId: frame.sourceId,
+          message: `Timeline frame "${frame.label}" requires a prepared COG raster`,
+        });
+      if (chapter.overlaySourceIds?.includes(frame.sourceId))
+        issues.push({
+          code: "invalid-source",
+          chapterId: chapter.id,
+          resourceId: frame.sourceId,
+          message: "A timeline frame cannot also be an overlay",
+        });
     }
   }
   const sourceId = chapter.sourceId;

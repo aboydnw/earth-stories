@@ -1,3 +1,5 @@
+import { rasterTimelineSchema } from "./rasterTimeline.js";
+import { scientificEvidenceSchema } from "./scientificMaps.js";
 import { mapLayerIds } from "./manualStorytelling.js";
 import { storyPresentationSchema } from "./composition.js";
 import { validatePresentation } from "./compositionEditing.js";
@@ -41,6 +43,7 @@ const isoDateOrDateTimeSchema = z.union([
 ]);
 
 export const sourceProvenanceSchema = z.object({
+  scientificEvidence: scientificEvidenceSchema.optional(),
   parentSourceId: z.string().min(1).optional(),
   publisher: z.string().nullable().default(null),
   sourceUrl: httpUrlSchema.nullable().default(null),
@@ -130,6 +133,8 @@ export const sourcePresentationSchema = z.object({
   categoryColors: z
     .record(z.string(), z.string().regex(/^#[0-9a-f]{6}$/i))
     .default({}),
+  categoryLabels: z.record(z.string(), z.string().max(200)).optional(),
+  rasterMode: z.enum(["auto", "continuous", "categorical"]).optional(),
   filterProperty: z.string().nullable().default(null),
   filterValue: z.string().nullable().default(null),
 });
@@ -171,6 +176,8 @@ export const presentationOverridesSchema = z
     categoryColors: sourcePresentationSchema.shape.categoryColors
       .removeDefault()
       .optional(),
+    categoryLabels: sourcePresentationSchema.shape.categoryLabels,
+    rasterMode: sourcePresentationSchema.shape.rasterMode,
     filterProperty: sourcePresentationSchema.shape.filterProperty
       .removeDefault()
       .optional(),
@@ -338,6 +345,7 @@ export const legacyProjectChapterSchema = z.discriminatedUnion("type", [
     overlaySourceIds: z.array(z.string().min(1)).optional(),
     transition: z.enum(["fly-to", "instant"]).optional(),
     temporalPosition: z.number().min(0).max(1).optional(),
+    rasterTimeline: rasterTimelineSchema.optional(),
   }),
   chapterBaseSchema.extend({
     type: z.literal("scrolly"),
@@ -349,6 +357,7 @@ export const legacyProjectChapterSchema = z.discriminatedUnion("type", [
     transition: z.enum(["fly-to", "instant"]).optional(),
     overlayPosition: z.enum(["left", "right", "below"]).optional(),
     temporalPosition: z.number().min(0).max(1).optional(),
+    rasterTimeline: rasterTimelineSchema.optional(),
   }),
   chapterBaseSchema.extend({
     type: z.literal("image"),
@@ -617,9 +626,11 @@ export const storyProjectSchema = z.preprocess((value, ctx) => {
   if (!value || typeof value !== "object") return value;
   let migrated: unknown = value;
   if (
-    ["earth-stories/project/v5", "earth-stories/project/v6"].includes(
-      String((value as { schema?: unknown }).schema),
-    )
+    [
+      "earth-stories/project/v5",
+      "earth-stories/project/v6",
+      "earth-stories/project/v7",
+    ].includes(String((value as { schema?: unknown }).schema))
   )
     return fromComposedProject(value as ComposedProject);
   if ((migrated as { schema?: unknown }).schema === "earth-stories/project/v1")
@@ -672,6 +683,7 @@ export function parseStoryProject(value: unknown): StoryProject {
       return storyProjectSchema.parse(value);
     case "earth-stories/project/v4":
       return storyProjectV4Schema.parse(value);
+    case "earth-stories/project/v7":
     case "earth-stories/project/v6":
     case "earth-stories/project/v5":
       return fromComposedProject(value as ComposedProject);

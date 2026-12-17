@@ -528,3 +528,18 @@ Library detail edits set defaults for future selections; existing stories retain
 copied metadata and overrides. Example catalog entries are read-only. A source owned
 by a story saves back to that story. Preview opacity/ramp controls remain temporary;
 persistent defaults are edited in the dialog.
+
+### Scientific raster authoring
+
+Class value, human-readable label and authored color are distinct. Preserve
+inactive category definitions when switching to continuous rendering. Explain
+unmatched values and NoData without inventing class meaning.
+
+Annual raster frames use explicit labels and a common display scale. The author
+chooses the initial frame or an initial swipe pair and divider. Reader controls
+change the viewing session; they do not rewrite the authored starting state.
+Retain the displayed frame during buffering, distinguish loading from the visible
+year, stop playback on failure, and provide retry. Honor reduced motion. Swipe
+uses an accessible range input and one shared map camera; common overlays appear
+once above both sides. Scientific methods and limitations remain optional,
+collapsed provenance content labelled as author supplied.

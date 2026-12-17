@@ -260,3 +260,36 @@ chapter or tour stop, preserving whether the author requested a primary layer or
 an overlay. Originals remain in the library with Download original. Closing the
 story target aborts a file copy; already-started preparation remains in the Data
 library. Image and chart-specific upload controls retain their existing behavior.
+
+## Classified rasters and annual comparisons
+
+Prepared categorical rasters retain class labels from conversion metadata. In
+source details, authors can edit numeric values, labels and colors separately,
+and choose automatic, categorical or continuous rendering. Chapter layer settings
+can override these defaults. Unknown class values use the fill color; NoData stays
+transparent. Categories use exact source values and nearest texture sampling.
+
+For a map chapter or guided-tour stop with a prepared COG, **Raster timeline**
+combines 2–64 existing raster sources. Add explicit year labels, order frames and
+choose the starting frame. Filenames do not supply inferred dates. Set either
+class colors or a shared minimum/maximum first: every frame uses the starting
+raster's band, colors and scale. Changing the primary dataset outside timeline
+settings clears the timeline. Disabling a timeline retains its datasets.
+
+Readers can select a year, play the sequence, or compare two years using a swipe
+divider. Playback waits for loaded imagery. A failed load retains the previous
+frame with a retry action. Swipe uses one camera and canvas, including snapshots;
+archival captions identify the authored left/right pair. Independently
+georeferenced inputs are not silently aligned or resampled, so this is a visual
+comparison, not a pixel-level change calculation. All frame sources participate
+in publication, provenance and dataset usage checks, including offline delivery.
+
+**Scientific evidence** in source details accepts author-supplied model/version,
+imagery, observation period, output meaning, threshold, CRS, resolution, training
+and validation methods/counts, and limitations. Unknown fields remain blank;
+zero counts remain zero. Reader provenance and archival HTML include the supplied
+information without treating it as independent validation.
+
+These optional capabilities save as project v7 and publication v6. The store
+preserves the prior project bytes before upgrading. Older readers must reject
+these feature versions rather than silently lose class meaning or timeline frames.

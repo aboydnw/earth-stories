@@ -1,3 +1,4 @@
+import { VisualizationProvenance } from "./VisualizationProvenance.js";
 import { StoryMapHydrationBoundary } from "./StoryMapHydrationBoundary.js";
 import { ChapterVisualContent } from "./ChapterVisualAccent.js";
 import type { PublicationVisualAccent as VisualAccent } from "@earth-stories/story-schema";
@@ -196,6 +197,7 @@ export function ScrollytellingBlock({
               }
             >
               <MapChapter
+                timelineAssets={[...assets.values()]}
                 chapter={{ ...chapter, transition: "instant" }}
                 asset={assets.get(chapter.assetId) ?? null}
                 overlayAssets={chapter.overlayAssetIds.flatMap((id) =>
@@ -219,6 +221,22 @@ export function ScrollytellingBlock({
               >
                 <h2>{chapter.title}</h2>
                 <ReactMarkdown>{chapter.narrative}</ReactMarkdown>
+                {!snapshotMode ? (
+                  <VisualizationProvenance
+                    scientificOnly={!chapter.rasterTimeline}
+                    assets={[
+                      ...new Set([
+                        chapter.assetId,
+                        ...chapter.overlayAssetIds,
+                        ...(chapter.rasterTimeline?.frames.map(
+                          (f) => f.assetId,
+                        ) ?? []),
+                      ]),
+                    ].flatMap((id) =>
+                      assets.has(id) ? [assets.get(id)!] : [],
+                    )}
+                  />
+                ) : null}
               </ChapterVisualContent>
             </div>
           </section>
@@ -279,6 +297,7 @@ export function ScrollytellingBlock({
                 key={scene.key}
               >
                 <MapChapter
+                  timelineAssets={[...assets.values()]}
                   chapter={scene.chapter}
                   asset={scene.asset}
                   overlayAssets={scene.overlays}
@@ -340,6 +359,22 @@ export function ScrollytellingBlock({
                 >
                   <h2>{chapter.title}</h2>
                   <ReactMarkdown>{chapter.narrative}</ReactMarkdown>
+                  {!snapshotMode ? (
+                    <VisualizationProvenance
+                      scientificOnly={!chapter.rasterTimeline}
+                      assets={[
+                        ...new Set([
+                          chapter.assetId,
+                          ...chapter.overlayAssetIds,
+                          ...(chapter.rasterTimeline?.frames.map(
+                            (f) => f.assetId,
+                          ) ?? []),
+                        ]),
+                      ].flatMap((id) =>
+                        assets.has(id) ? [assets.get(id)!] : [],
+                      )}
+                    />
+                  ) : null}
                 </ChapterVisualContent>
               </div>
             </div>

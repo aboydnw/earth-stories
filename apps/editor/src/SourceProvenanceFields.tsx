@@ -1,3 +1,4 @@
+import { ScientificEvidenceFields } from "./ScientificEvidenceFields";
 import type { SourceProvenance } from "@earth-stories/story-schema";
 import {
   CollapsibleSection,
@@ -206,6 +207,10 @@ export function SourceProvenanceFields({
           />
         </FormField>
       </CollapsibleSection>
+      <ScientificEvidenceFields
+        value={value.scientificEvidence}
+        onChange={(next) => update("scientificEvidence", next)}
+      />
     </div>
   );
 }

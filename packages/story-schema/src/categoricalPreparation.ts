@@ -27,7 +27,10 @@ function isWorkerCategory(item: unknown): item is WorkerCategory {
  */
 export function categoricalPresentation(
   output: Record<string, unknown>,
-): Pick<Presentation, "categoryColors" | "rescale" | "legendTitle"> | null {
+): Pick<
+  Presentation,
+  "categoryColors" | "categoryLabels" | "rasterMode" | "rescale" | "legendTitle"
+> | null {
   const raw = output.categories;
   if (!Array.isArray(raw)) return null;
   const categories = raw.filter(isWorkerCategory);
@@ -39,6 +42,15 @@ export function categoricalPresentation(
     categoryColors: Object.fromEntries(
       categories.map((item) => [String(item.value), item.color.toLowerCase()]),
     ),
+    categoryLabels: Object.fromEntries(
+      categories.map((item) => [
+        String(item.value),
+        typeof item.label === "string" && item.label.trim()
+          ? item.label.trim().slice(0, 200)
+          : String(item.value),
+      ]),
+    ),
+    rasterMode: "categorical",
     rescale: [minimum, maximum === minimum ? minimum + 1 : maximum],
     legendTitle: "",
   };

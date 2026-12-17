@@ -104,3 +104,22 @@ describe("resolveCogProjection", () => {
     ).rejects.toThrow("EPSG:32619 is not included in this offline publication");
   });
 });
+
+it("normalizes angular units for offline geographic proj4 definitions", async () => {
+  const projection = await resolveCogLayerProjection(
+    4326,
+    null,
+    async () => {
+      throw Error("Network is unavailable");
+    },
+    [
+      {
+        epsg: 4326,
+        definition: "+proj=longlat +datum=WGS84 +no_defs +type=crs",
+      },
+    ],
+    true,
+  );
+  expect(projection.projName).toBe("longlat");
+  expect(projection.units).toBe("degree");
+});

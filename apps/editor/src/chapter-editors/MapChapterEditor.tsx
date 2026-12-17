@@ -1,3 +1,4 @@
+import { RasterTimelineEditor } from "../RasterTimelineEditor";
 import type { ReactNode } from "react";
 import { supportsGlobeSourceKind } from "@earth-stories/story-schema";
 import type {
@@ -37,6 +38,11 @@ export function MapChapterEditor({
         onChange={(next) => onChange(next as MapChapter)}
       />
       {layerControls}
+      <RasterTimelineEditor
+        chapter={chapter}
+        sources={sources}
+        onChange={onChange}
+      />
 
       <CollapsibleSection
         title="Reader behavior"

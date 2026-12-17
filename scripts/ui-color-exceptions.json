@@ -258,5 +258,33 @@
     "context": "\"background-color\":",
     "domain": "rendering",
     "reason": "Local-only basemap background for the guided-tour transition fixture."
+  },
+  {
+    "file": "apps/editor/src/ScientificRasters.stories.tsx",
+    "value": "#008000",
+    "context": "categoryColors:",
+    "domain": "authored-data",
+    "reason": "Synthetic raster category colors demonstrate authored data styles, not product chrome."
+  },
+  {
+    "file": "apps/editor/src/ScientificRasters.stories.tsx",
+    "value": "#ff8000",
+    "context": "categoryColors:",
+    "domain": "authored-data",
+    "reason": "Synthetic raster category colors demonstrate authored data styles, not product chrome."
+  },
+  {
+    "file": "apps/editor/src/CategoryFields.test.tsx",
+    "value": "#ff8000",
+    "context": "categoryColors:",
+    "domain": "authored-data",
+    "reason": "Regression fixture edits authored raster class colors; not product chrome."
+  },
+  {
+    "file": "apps/editor/src/CategoryFields.test.tsx",
+    "value": "#0000ff",
+    "context": "target:",
+    "domain": "authored-data",
+    "reason": "Regression fixture edits authored raster class colors; not product chrome."
   }
 ]
