@@ -241,3 +241,28 @@ it("does not offer a raw ZIP as a fallback map after conversion fails", async ()
     screen.queryByRole("button", { name: "Use original as-is" }),
   ).toBeNull();
 });
+
+it("does not restart a failed request when queue details are closed or reopened", async () => {
+  vi.mocked(startWorkspaceRasterPreparation).mockRejectedValue(
+    new Error("Service unavailable"),
+  );
+  const props = { source, onPrepared: vi.fn() };
+  const view = render(
+    <EarthStoriesProvider>
+      <WorkspaceRasterPreparation {...props} openRequest={1} />
+    </EarthStoriesProvider>,
+  );
+  await screen.findByText("Service unavailable");
+  view.rerender(
+    <EarthStoriesProvider>
+      <WorkspaceRasterPreparation {...props} openRequest={0} />
+    </EarthStoriesProvider>,
+  );
+  view.rerender(
+    <EarthStoriesProvider>
+      <WorkspaceRasterPreparation {...props} openRequest={1} />
+    </EarthStoriesProvider>,
+  );
+  await screen.findByRole("button", { name: "Retry preparation" });
+  expect(startWorkspaceRasterPreparation).toHaveBeenCalledTimes(1);
+});

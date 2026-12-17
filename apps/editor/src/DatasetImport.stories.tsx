@@ -46,5 +46,18 @@ export const ShapefileIncomplete: Story = {
   },
 };
 export const FileSelection: Story = {
-  render: () => <DatasetFilePicker file={null} onChange={() => {}} />,
+  render: () => <DatasetFilePicker files={[]} onChange={() => {}} />,
+};
+
+export const MultipleFiles: Story = {
+  render: () => (
+    <DatasetFilePicker
+      files={[
+        new File(["fixture"], "mortality-2019.tif"),
+        new File(["fixture"], "mortality-2025.tif"),
+        new File(["fixture"], "survey-points.csv"),
+      ]}
+      onChange={() => {}}
+    />
+  ),
 };

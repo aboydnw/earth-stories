@@ -250,14 +250,38 @@ bundle, without adding a vector-tool download. Other vector operations retain
 their existing capability environments. Native target-platform release gates
 remain separate from local validation.
 
+### Uploading several files
+
+The Data library and story map/guided-tour upload pickers accept multiple files
+or a multi-file drop. Each file remains a separate dataset. Unsupported and empty
+files are identified by name while valid selections are retained. Remove an
+individual selection before starting, or cancel/retry an individual queued copy.
+Completed files are not uploaded again when another file fails.
+
+Files copy sequentially, with separate progress and results. TIFFs and zipped
+shapefiles prepare automatically; CSV, container and scientific formats keep their
+per-file configuration steps. Open a file's preparation details to review errors,
+retry or cancel conversion, or respond to a tool disclosure. The service runs one
+conversion worker at a time across uploads and retries to bound memory and CPU
+use. A job awaiting tool approval holds that slot until approved or cancelled.
+
+The batch panel stays open to show all results. Closing it stops remaining copies;
+already copied originals and started preparation jobs stay in the library.
+Reopening the upload panel starts a new selection. Use the library's configuration
+and preparation actions to continue previously copied files. Multiple shapefile
+components still need to be packaged as one ZIP; a batch does not combine files,
+infer annual labels or ingest Zarr folders.
+
 ### Uploading from a story map or guided tour
 
 The chapter's Add layer upload uses the shared Data library uploader, format
 inspection/configuration, and preparation dialogs. TIFF and zipped-shapefile
 preparation starts automatically; configurable formats use the same choices as
 the Data workspace. Only the ready representation is attached to the selected
-chapter or tour stop, preserving whether the author requested a primary layer or
-an overlay. Originals remain in the library with Download original. Closing the
+chapter or tour stop. The first successfully attached file fills the requested
+primary or overlay slot; additional ready files become overlays. A failed file
+does not overwrite a successful primary. The chapter target remains open until
+the author closes it. Originals remain in the library with Download original. Closing the
 story target aborts a file copy; already-started preparation remains in the Data
 library. Image and chart-specific upload controls retain their existing behavior.
 

@@ -3512,3 +3512,20 @@ nav {
 .data-map-viewer__file-info {
   margin-top: 24px;
 }
+
+.dataset-upload-queue,
+.dataset-upload-queue__rows,
+.dataset-upload-queue__rows > li {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.dataset-upload-queue__rows {
+  list-style: none;
+  padding: 0;
+}
+.dataset-upload-queue__rows > li {
+  padding-block: 12px;
+  border-top: 1px solid var(--es-border);
+  overflow-wrap: anywhere;
+}

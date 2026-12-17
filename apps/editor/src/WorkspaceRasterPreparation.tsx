@@ -19,10 +19,14 @@ export function WorkspaceRasterPreparation({
   source,
   openRequest,
   onPrepared,
+  onOpenChange,
+  onStatus,
 }: {
   source: ProjectSource;
   openRequest: number;
   onPrepared(source: ProjectSource): void;
+  onOpenChange?: (open: boolean) => void;
+  onStatus?: (status: string) => void;
 }) {
   const vector = source.kind === "pmtiles";
   const target = vector ? "PMTiles" : "COG";
@@ -36,6 +40,29 @@ export function WorkspaceRasterPreparation({
   const handled = useRef<string | null>(null);
   const onPreparedRef = useRef(onPrepared);
   onPreparedRef.current = onPrepared;
+  const statusRef = useRef(onStatus);
+  statusRef.current = onStatus;
+  useEffect(() => {
+    statusRef.current?.(
+      error
+        ? "Needs attention"
+        : job?.status === "awaiting-approval"
+          ? "Needs approval"
+          : job?.status === "failed"
+            ? "Preparation failed"
+            : job?.status === "cancelled"
+              ? "Preparation cancelled"
+              : job?.status === "succeeded"
+                ? "Ready"
+                : job?.status === "running"
+                  ? "Preparing"
+                  : "Queued for preparation",
+    );
+  }, [job?.status, error]);
+  function changeOpen(value: boolean) {
+    setOpen(value);
+    onOpenChange?.(value);
+  }
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -140,7 +167,7 @@ export function WorkspaceRasterPreparation({
     if (requested.current === openRequest) return;
     requested.current = openRequest;
     setOpen(openRequest > 0);
-    if (!job && !pending) void action();
+    if (!job && !pending && !error) void action();
   }, [openRequest]);
 
   const disclosure = [...(job?.events ?? [])]
@@ -158,14 +185,14 @@ export function WorkspaceRasterPreparation({
     <>
       <PanelShell
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={changeOpen}
         title={completedSource ? `${target} ready` : `Convert to ${target}`}
         footer={
           completedSource ? (
             <ActionButton
               type="button"
               variant="solid"
-              onClick={() => setOpen(false)}
+              onClick={() => changeOpen(false)}
             >
               Open map
             </ActionButton>

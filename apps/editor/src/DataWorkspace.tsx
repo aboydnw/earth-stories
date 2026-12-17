@@ -1,14 +1,11 @@
+import { DatasetUploadQueue } from "./DatasetUploadQueue";
 import {
   ZarrConnectionConfiguration,
   type ZarrConfiguration,
 } from "./ZarrConnectionConfiguration";
 import { WorkspaceImport } from "./WorkspaceImport";
 import type { DatasetImport } from "@earth-stories/story-schema";
-import {
-  DatasetFilePicker,
-  DatasetImportProgress,
-  formatDatasetBytes,
-} from "./DatasetImport";
+import { formatDatasetBytes } from "./DatasetImport";
 import { WorkspaceRasterPreparation } from "./WorkspaceRasterPreparation";
 import { SourceDetailsEditor } from "./SourceDetailsEditor";
 import { sourceChapterIds } from "./sourceUsage";
@@ -17,7 +14,6 @@ import {
   Suspense,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -46,7 +42,6 @@ import {
   DataSourceRow,
   OverflowMenu,
   type OverflowAction,
-  FileInput,
   FormField,
   PanelShell,
   SelectInput,
@@ -57,7 +52,6 @@ import {
   deleteWorkspaceData,
   discoverSource,
   listWorkspaceData,
-  uploadWorkspaceData,
   connectWorkspaceData,
   updateWorkspaceData,
   saveProject,
@@ -128,30 +122,41 @@ export function DataWorkspace({
   const [rawImports, setRawImports] = useState<DatasetImport[]>([]);
   const [activeImport, setActiveImport] = useState<DatasetImport | null>(null);
   const [deleteImport, setDeleteImport] = useState<DatasetImport | null>(null);
-  useEffect(() => {
-    if (!rawImports.length) return;
-    const timer = setInterval(() => {
-      listWorkspaceData()
-        .then(({ sources, imports }) => {
-          setLibrarySources(sources);
-          setRawImports(imports ?? []);
-        })
-        .catch((cause) =>
-          setLibraryError(
-            cause instanceof Error
-              ? cause.message
-              : "Could not refresh preparation status",
-          ),
-        );
-    }, 2000);
-    return () => clearInterval(timer);
-  }, [rawImports.length]);
   const [preparations, setPreparations] = useState<
     Record<string, { source: ProjectSource; openRequest: number }>
   >({});
   const [pendingPreparationIds, setPendingPreparationIds] = useState<string[]>(
     [],
   );
+  useEffect(() => {
+    if (!rawImports.length && !pendingPreparationIds.length) return;
+    let active = true;
+    const timer = setInterval(() => {
+      listWorkspaceData()
+        .then(
+          ({ sources, imports, pendingPreparationIds, pendingRasterIds }) => {
+            if (!active) return;
+            setLibrarySources(sources);
+            setRawImports(imports ?? []);
+            setPendingPreparationIds(
+              pendingPreparationIds ?? pendingRasterIds ?? [],
+            );
+          },
+        )
+        .catch((cause) => {
+          if (active)
+            setLibraryError(
+              cause instanceof Error
+                ? cause.message
+                : "Could not refresh preparation status",
+            );
+        });
+    }, 2000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [rawImports.length, pendingPreparationIds.length]);
   const [deleting, setDeleting] = useState<ProjectSource | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -216,7 +221,6 @@ export function DataWorkspace({
   const [warning, setWarning] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addMode, setAddMode] = useState<"upload" | "connect">("upload");
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [zarrConfiguration, setZarrConfiguration] =
     useState<ZarrConfiguration | null>(null);
   const [connectedUrl, setConnectedUrl] = useState("");
@@ -225,11 +229,9 @@ export function DataWorkspace({
     ReturnType<typeof discoverSource>
   > | null>(null);
   const [addPending, setAddPending] = useState(false);
-  const [uploadedBytes, setUploadedBytes] = useState(0);
   const [preparationSummary, setPreparationSummary] = useState<
     Record<string, string>
   >({});
-  const uploadController = useRef<AbortController | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
   const [addNotice, setAddNotice] = useState<string | null>(null);
 
@@ -370,69 +372,38 @@ export function DataWorkspace({
   }
   async function addWorkspaceData(event: FormEvent) {
     event.preventDefault();
-    if (addMode === "upload" && !uploadFile) return;
+    if (addMode === "upload") return;
     try {
       setAddPending(true);
       setAddError(null);
-      setUploadedBytes(0);
-      let source: ProjectSource;
-      if (addMode === "upload") {
-        const file = uploadFile;
-        if (!file) return;
-        const controller = new AbortController();
-        uploadController.current = controller;
-        const uploaded = await uploadWorkspaceData(
-          file,
-          setUploadedBytes,
-          controller.signal,
+      const connected = connectedSource(
+        connectedUrl.trim(),
+        connectedKind,
+        connectionDiscovery,
+      );
+      if (connected.kind === "zarr" && !zarrConfiguration)
+        throw Error(
+          "Inspect and configure the Zarr variable and spatial grid first.",
         );
-        if (uploaded.kind === "dataset-import") {
-          setRawImports((items) => [...items, uploaded]);
-          setActiveImport(uploaded);
-          setAddOpen(false);
-          setUploadFile(null);
-          return;
-        }
-        source = uploaded;
-      } else {
-        const connected = connectedSource(
-          connectedUrl.trim(),
-          connectedKind,
-          connectionDiscovery,
-        );
-        if (connected.kind === "zarr" && !zarrConfiguration)
-          throw Error(
-            "Inspect and configure the Zarr variable and spatial grid first.",
-          );
-        source = await connectWorkspaceData(
-          connected.kind === "zarr"
-            ? {
-                ...connected,
-                ...zarrConfiguration!,
-                provenance: {
-                  ...connected.provenance,
-                  transformations: [
-                    "Author reviewed Zarr variable, indices and spatial metadata for this connection.",
-                  ],
-                },
-              }
-            : connected,
-        );
-      }
+      const source = await connectWorkspaceData(
+        connected.kind === "zarr"
+          ? {
+              ...connected,
+              ...zarrConfiguration!,
+              provenance: {
+                ...connected.provenance,
+                transformations: [
+                  "Author reviewed Zarr variable, indices and spatial metadata for this connection.",
+                ],
+              },
+            }
+          : connected,
+      );
       setLibrarySources((current) => [...current, source]);
-      if (
-        addMode === "upload" &&
-        (source.kind === "cog" || sourcePath(source).endsWith("/data.zip"))
-      ) {
-        setPendingPreparationIds((current) => [...current, source.id]);
-        requestPreparation(source);
-        onDatasetChange(`library:${source.id}`);
-      }
       setAddNotice(
         `${source.label} was added to the shared workspace library.`,
       );
       setAddOpen(false);
-      setUploadFile(null);
       setConnectedUrl("");
       setConnectionDiscovery(null);
     } catch (cause) {
@@ -440,7 +411,6 @@ export function DataWorkspace({
         cause instanceof Error ? cause.message : "Could not add this dataset.",
       );
     } finally {
-      uploadController.current = null;
       setAddPending(false);
     }
   }
@@ -769,24 +739,46 @@ export function DataWorkspace({
               </button>
             </div>
             {addMode === "upload" ? (
-              <>
-                {!addPending ? (
-                  <DatasetFilePicker
-                    file={uploadFile}
-                    onChange={setUploadFile}
-                  />
-                ) : null}
-                {addPending && uploadFile ? (
-                  <DatasetImportProgress
-                    filename={uploadFile.name}
-                    raster={/\.tiff?$/i.test(uploadFile.name)}
-                    vector={/\.zip$/i.test(uploadFile.name)}
-                    stage="uploading"
-                    uploaded={uploadedBytes}
-                    total={uploadFile.size}
-                  />
-                ) : null}
-              </>
+              addOpen ? (
+                <DatasetUploadQueue
+                  buttonLabel="Add data"
+                  onImported={(result) => {
+                    if (result.kind === "dataset-import") {
+                      setRawImports((items) => [
+                        ...items.filter((item) => item.id !== result.id),
+                        result,
+                      ]);
+                    } else {
+                      setLibrarySources((items) => [
+                        ...items.filter((item) => item.id !== result.id),
+                        result,
+                      ]);
+                      if (
+                        result.kind === "cog" ||
+                        sourcePath(result).endsWith("/data.zip")
+                      )
+                        setPendingPreparationIds((ids) => [
+                          ...new Set([...ids, result.id]),
+                        ]);
+                    }
+                  }}
+                  onPrepared={(source) => {
+                    setLibrarySources((items) => [
+                      ...items.filter((item) => item.id !== source.id),
+                      source,
+                    ]);
+                    setRawImports((items) =>
+                      items.filter((item) => item.id !== source.id),
+                    );
+                    setPendingPreparationIds((ids) =>
+                      ids.filter((id) => id !== source.id),
+                    );
+                    setAddNotice(
+                      `${source.label} was added to the shared workspace library.`,
+                    );
+                  }}
+                />
+              ) : null
             ) : (
               <>
                 <FormField label="Public URL" required>
@@ -868,26 +860,24 @@ export function DataWorkspace({
                 variant="ghost"
                 type="button"
                 onClick={() => {
-                  if (uploadController.current)
-                    uploadController.current.abort();
-                  else setAddOpen(false);
+                  setAddOpen(false);
                 }}
               >
-                Cancel
+                Close
               </ActionButton>
-              <ActionButton
-                variant="solid"
-                type="submit"
-                disabled={
-                  addPending ||
-                  (addMode === "upload"
-                    ? !uploadFile
-                    : !connectedUrl.trim() ||
-                      (connectedKind === "zarr" && !zarrConfiguration))
-                }
-              >
-                {addPending ? "Adding data…" : "Add data"}
-              </ActionButton>
+              {addMode === "connect" ? (
+                <ActionButton
+                  variant="solid"
+                  type="submit"
+                  disabled={
+                    addPending ||
+                    !connectedUrl.trim() ||
+                    (connectedKind === "zarr" && !zarrConfiguration)
+                  }
+                >
+                  {addPending ? "Adding data…" : "Add data"}
+                </ActionButton>
+              ) : null}
             </div>
           </form>
         </PanelShell>

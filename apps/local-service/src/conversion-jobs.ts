@@ -56,6 +56,7 @@ export class ConversionJobs {
   readonly #store: ProjectStore;
   readonly #stat: (path: string) => Promise<Stats>;
   #accepting = true;
+  #executionTail: Promise<void> = Promise.resolve();
 
   constructor(
     store: ProjectStore,
@@ -512,9 +513,17 @@ export class ConversionJobs {
     request: Record<string, unknown>,
     controller: AbortController,
   ): Promise<void> {
-    snapshot.status = "running";
-    snapshot.updatedAt = new Date().toISOString();
+    // Bound worker execution across uploads, retries and clients.
+    const previous = this.#executionTail;
+    let release!: () => void;
+    this.#executionTail = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
     try {
+      controller.signal.throwIfAborted();
+      snapshot.status = "running";
+      snapshot.updatedAt = new Date().toISOString();
       const workspaceSource = this.#workspaceSources.get(snapshot.id);
       if (workspaceSource && request.workspaceImport) {
         await this.#runWorkspaceImport(
@@ -584,6 +593,7 @@ export class ConversionJobs {
     } finally {
       snapshot.updatedAt = new Date().toISOString();
       this.#controllers.delete(snapshot.id);
+      release();
       if (this.#controllers.size === 0) {
         for (const resolveIdle of this.#idleWaiters) resolveIdle();
         this.#idleWaiters.clear();

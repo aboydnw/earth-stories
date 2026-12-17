@@ -119,7 +119,7 @@ it("uploads without a story and edits dataset details with cancel and recoverabl
   await userEvent.upload(within(dialog).getByLabelText(/Local dataset/), file);
   const submit = within(dialog).getByRole("button", { name: "Add data" });
   expect(submit).toHaveProperty("disabled", false);
-  fireEvent.submit(submit.closest("form")!);
+  await userEvent.click(submit);
   expect(
     await screen.findByText(/was added to the shared workspace library/),
   ).toBeTruthy();
@@ -129,6 +129,7 @@ it("uploads without a story and edits dataset details with cancel and recoverabl
     expect.any(AbortSignal),
   );
   expect(updateWorkspaceData).not.toHaveBeenCalled();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
   view.rerender(<Harness projects={[summary]} />);
   await userEvent.click(
     await screen.findByRole("button", {
@@ -328,11 +329,19 @@ it.each(["tif", "zip"])(
         type: extension === "zip" ? "application/zip" : "image/tiff",
       }),
     );
-    fireEvent.submit(
-      within(dialog).getByRole("button", { name: "Add data" }).closest("form")!,
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Add data" }),
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Open map" }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Close" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp("survey\\." + extension + ","),
+      }),
     );
     await screen.findByText("Dataset preview");
     expect(startWorkspaceRasterPreparation).toHaveBeenCalledWith(source.id);
@@ -491,4 +500,38 @@ it("shows story ownership through usage and a management link without claiming a
   expect(
     screen.queryByRole("menuitem", { name: /Download original/ }),
   ).toBeNull();
+});
+
+it("adds all files in a batch to the library without requiring a story", async () => {
+  vi.mocked(listWorkspaceData).mockResolvedValue({
+    sources: [],
+    invalidEntries: [],
+  });
+  vi.mocked(uploadWorkspaceData)
+    .mockResolvedValueOnce({ ...source, label: "first.geojson" })
+    .mockResolvedValueOnce({
+      ...source,
+      id: "second-source",
+      label: "second.geojson",
+    });
+  render(<Harness projects={[]} />);
+  await userEvent.click(screen.getAllByRole("button", { name: "Add data" })[0]);
+  const dialog = screen.getByRole("dialog");
+  await userEvent.upload(within(dialog).getByLabelText(/Local datasets/), [
+    new File(["{}"], "first.geojson"),
+    new File(["{}"], "second.geojson"),
+  ]);
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: "Add data" }),
+  );
+  await within(dialog).findByText(/2 of 2 datasets ready/);
+  await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(
+    await screen.findByRole("button", { name: /first.geojson, local-geojson/ }),
+  ).toBeTruthy();
+  expect(
+    await screen.findByRole("button", {
+      name: /second.geojson, local-geojson/,
+    }),
+  ).toBeTruthy();
 });

@@ -18,37 +18,51 @@ export function formatDatasetBytes(bytes: number) {
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }
 export function DatasetFilePicker({
-  file,
+  files,
   onChange,
   disabled = false,
 }: {
-  file: File | null;
-  onChange: (file: File | null) => void;
+  files: File[];
+  onChange: (files: File[]) => void;
   disabled?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  function select(files: File[]) {
-    if (disabled) return;
-    if (files.length !== 1) {
-      setError("Choose one dataset at a time.");
-      return;
+  function select(incoming: File[]) {
+    if (disabled || !incoming.length) return;
+    const errors: string[] = [];
+    const valid = incoming.filter((file) => {
+      const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+      if (!DATASET_ACCEPT.split(",").includes(ext)) {
+        errors.push(
+          `${file.name}: choose a supported geospatial file. Use a connection for Zarr stores.`,
+        );
+        return false;
+      }
+      if (!file.size) {
+        errors.push(`${file.name}: this file is empty.`);
+        return false;
+      }
+      return true;
+    });
+    setError(errors.length ? errors.join(" ") : null);
+    if (valid.length) {
+      const combined = [...files];
+      for (const file of valid) {
+        if (
+          !combined.some(
+            (old) =>
+              old.name === file.name &&
+              old.size === file.size &&
+              old.lastModified === file.lastModified,
+          )
+        )
+          combined.push(file);
+      }
+      onChange(combined);
     }
-    const next = files[0];
-    const ext = next.name.slice(next.name.lastIndexOf(".")).toLowerCase();
-    if (!DATASET_ACCEPT.split(",").includes(ext)) {
-      setError(
-        "Choose a supported geospatial file. Use a connection for Zarr stores.",
-      );
-      return;
-    }
-    if (!next.size) {
-      setError("This file is empty. Choose a dataset with data.");
-      return;
-    }
-    setError(null);
-    onChange(next);
+    if (input.current) input.current.value = "";
   }
   return (
     <section
@@ -67,20 +81,27 @@ export function DatasetFilePicker({
       }}
     >
       <FormField
-        label="Local dataset"
+        label="Local datasets"
         hint="GeoTIFF, GeoJSON, CSV/TSV, GeoPackage, KML/KMZ, FlatGeobuf, GPX, NetCDF/HDF5, LAS/LAZ, PMTiles, GeoParquet or a zipped shapefile. Originals stay available to download. Use a connection for Zarr."
         required
       >
         <FileInput
           ref={input}
+          multiple
           disabled={disabled}
           accept={DATASET_ACCEPT}
           onChange={(event) => select(Array.from(event.target.files ?? []))}
         />
       </FormField>
-      <p>Drop a file here, or choose one above.</p>
-      {file ? (
-        <div className="dataset-import__selection">
+      <p>
+        Drop files here, or choose them above. Each file becomes a separate
+        dataset.
+      </p>
+      {files.map((file, index) => (
+        <div
+          className="dataset-import__selection"
+          key={`${file.name}:${index}`}
+        >
           <span>
             {file.name} · {formatDatasetBytes(file.size)}
           </span>
@@ -88,15 +109,13 @@ export function DatasetFilePicker({
             type="button"
             variant="ghost"
             disabled={disabled}
-            onClick={() => {
-              onChange(null);
-              if (input.current) input.current.value = "";
-            }}
+            aria-label={`Remove ${file.name}`}
+            onClick={() => onChange(files.filter((_, i) => i !== index))}
           >
-            Remove file
+            Remove
           </ActionButton>
         </div>
-      ) : null}
+      ))}
       {error ? <p role="alert">{error}</p> : null}
     </section>
   );

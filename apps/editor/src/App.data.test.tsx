@@ -173,6 +173,8 @@ it.each(["map", "scrolly"] as const)(
       },
     });
     fireEvent.click(screen.getByRole("button", { name: "Add dataset" }));
+    await screen.findByText(/1 of 1 datasets ready/);
+    fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.uploadWorkspaceData).toHaveBeenCalled();
     expect(api.importAsset).not.toHaveBeenCalled();
@@ -383,5 +385,52 @@ it.each([
     });
     await screen.findByText(/Choose a compatible chart file/);
     expect(api.importAsset).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["map", "scrolly"] as const)(
+  "attaches a batch to one %s with one primary and additional overlays",
+  async (type) => {
+    project.chapters = [
+      {
+        id: "map",
+        type,
+        title: "Batch map",
+        narrative: "",
+        sourceId: "missing-map",
+        overlaySourceIds: [],
+        camera: { center: [0, 0], zoom: 2, bearing: 0, pitch: 0 },
+      },
+    ];
+    api.uploadWorkspaceData.mockImplementation(async (file: File) => ({
+      id: file.name,
+      kind: "local-geojson",
+      label: file.name,
+      path: "workspace-data/" + file.name + "/data.geojson",
+      delivery: "included",
+      attribution: null,
+      sizeBytes: file.size,
+      provenance: createDefaultSourceProvenance(),
+    }));
+    await openEditor();
+    fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+    fireEvent.change(await screen.findByLabelText(/Local datasets/), {
+      target: {
+        files: [
+          new File(["{}"], "first.geojson"),
+          new File(["{}"], "second.geojson"),
+        ],
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add datasets" }));
+    await screen.findByText(/2 of 2 datasets ready/);
+    fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
+    const saved = await save();
+    expect(saved.sources).toHaveLength(2);
+    expect(saved.chapters).toHaveLength(1);
+    expect(saved.chapters[0]).toMatchObject({
+      sourceId: "first.geojson",
+      overlaySourceIds: ["second.geojson"],
+    });
   },
 );

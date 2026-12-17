@@ -8,7 +8,7 @@ it("accepts a supported dropped dataset and explains unsupported files", () => {
   const selected = vi.fn();
   render(
     <EarthStoriesProvider>
-      <DatasetFilePicker file={null} onChange={selected} />
+      <DatasetFilePicker files={[]} onChange={selected} />
     </EarthStoriesProvider>,
   );
   fireEvent.drop(screen.getByTestId("dataset-drop-zone"), {
@@ -20,7 +20,7 @@ it("accepts a supported dropped dataset and explains unsupported files", () => {
   fireEvent.drop(screen.getByTestId("dataset-drop-zone"), {
     dataTransfer: { files: [file] },
   });
-  expect(selected).toHaveBeenCalledWith(file);
+  expect(selected).toHaveBeenCalledWith([file]);
 });
 it("shows actual transfer progress separately from preparation", () => {
   render(
@@ -50,4 +50,39 @@ it("does not promise COG conversion for a non-raster upload", () => {
   );
   expect(screen.queryByText("Convert to COG")).toBeNull();
   expect(screen.queryByText("Validate COG")).toBeNull();
+});
+
+it("keeps supported files from a mixed batch and identifies each rejected file", () => {
+  const selected = vi.fn();
+  render(
+    <EarthStoriesProvider>
+      <DatasetFilePicker files={[]} onChange={selected} />
+    </EarthStoriesProvider>,
+  );
+  const a = new File(["a"], "2019.tif");
+  const b = new File(["b"], "2025.tif");
+  fireEvent.drop(screen.getByTestId("dataset-drop-zone"), {
+    dataTransfer: {
+      files: [a, new File(["x"], "bad.exe"), b, new File([], "empty.csv")],
+    },
+  });
+  expect(selected).toHaveBeenCalledWith([a, b]);
+  expect(screen.getByRole("alert").textContent).toContain("bad.exe");
+  expect(screen.getByRole("alert").textContent).toContain("empty.csv");
+  expect(screen.getByLabelText(/Local dataset/)).toHaveProperty(
+    "multiple",
+    true,
+  );
+});
+it("removes only the chosen file", () => {
+  const selected = vi.fn();
+  const a = new File(["a"], "2019.tif");
+  const b = new File(["b"], "2025.tif");
+  render(
+    <EarthStoriesProvider>
+      <DatasetFilePicker files={[a, b]} onChange={selected} />
+    </EarthStoriesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Remove 2019.tif" }));
+  expect(selected).toHaveBeenCalledWith([b]);
 });

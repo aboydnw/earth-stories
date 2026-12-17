@@ -28,9 +28,16 @@ vi.mock("./WorkspaceRasterPreparation", () => ({
     onPrepared,
   }: {
     onPrepared: (value: unknown) => void;
-    source: { kind: string };
+    source: { id: string; kind: string };
   }) => (
-    <button onClick={() => onPrepared({ id: "prepared", kind: source.kind })}>
+    <button
+      onClick={() =>
+        onPrepared({
+          id: source.id === "raw" ? "prepared" : source.id,
+          kind: source.kind,
+        })
+      }
+    >
       Finish conversion
     </button>
   ),
@@ -63,7 +70,12 @@ it("uses shared inspection and configuration before attaching a container file",
   });
   expect(done).not.toHaveBeenCalled();
   fireEvent.click(finish);
-  expect(done).toHaveBeenCalledWith({ id: "prepared", kind: "pmtiles" });
+  await waitFor(() =>
+    expect(done).toHaveBeenCalledWith(
+      { id: "prepared", kind: "pmtiles" },
+      false,
+    ),
+  );
 });
 it.each(["raster.tif", "boundaries.zip"])(
   "automatically prepares %s before attaching the ready source",
@@ -80,10 +92,15 @@ it.each(["raster.tif", "boundaries.zip"])(
     });
     expect(done).not.toHaveBeenCalled();
     fireEvent.click(finish);
-    expect(done).toHaveBeenCalledWith({
-      id: "prepared",
-      kind: filename.endsWith(".zip") ? "pmtiles" : "cog",
-    });
+    await waitFor(() =>
+      expect(done).toHaveBeenCalledWith(
+        {
+          id: "prepared",
+          kind: filename.endsWith(".zip") ? "pmtiles" : "cog",
+        },
+        false,
+      ),
+    );
   },
 );
 it("keeps failed uploads retryable and never attaches them", async () => {
@@ -96,9 +113,12 @@ it("keeps failed uploads retryable and never attaches them", async () => {
     "Copy failed",
   );
   expect(done).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Add dataset" }));
+  fireEvent.click(screen.getByRole("button", { name: "Retry points.geojson" }));
   await waitFor(() =>
-    expect(done).toHaveBeenCalledWith({ id: "ready", kind: "local-geojson" }),
+    expect(done).toHaveBeenCalledWith(
+      { id: "ready", kind: "local-geojson" },
+      false,
+    ),
   );
 });
 
@@ -127,4 +147,65 @@ it("does not attach a table-only CSV to a map", async () => {
     "cannot be used as a map layer",
   );
   expect(done).not.toHaveBeenCalled();
+});
+
+it("keeps the story upload open and treats subsequent ready files as additional layers", async () => {
+  upload
+    .mockResolvedValueOnce({ id: "first", kind: "local-geojson" })
+    .mockResolvedValueOnce({ id: "second", kind: "local-geojson" });
+  const done = setup();
+  fireEvent.change(screen.getByLabelText(/Local datasets/), {
+    target: {
+      files: [
+        new File(["{}"], "first.geojson"),
+        new File(["{}"], "second.geojson"),
+      ],
+    },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add datasets" }));
+  await waitFor(() => expect(done).toHaveBeenCalledTimes(2));
+  expect(done.mock.calls).toEqual([
+    [{ id: "first", kind: "local-geojson" }, false],
+    [{ id: "second", kind: "local-geojson" }, true],
+  ]);
+});
+
+it("serializes simultaneous preparation completions before choosing an additional layer", async () => {
+  upload
+    .mockResolvedValueOnce({ id: "first", kind: "cog" })
+    .mockResolvedValueOnce({ id: "second", kind: "cog" });
+  let finishFirst!: () => void;
+  const prepared = vi.fn().mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finishFirst = resolve;
+      }),
+  );
+  render(
+    <EarthStoriesProvider>
+      <StoryDatasetImport onPrepared={prepared} />
+    </EarthStoriesProvider>,
+  );
+  fireEvent.change(screen.getByLabelText(/Local datasets/), {
+    target: {
+      files: [new File(["x"], "first.tif"), new File(["x"], "second.tif")],
+    },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add datasets" }));
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole("button", { name: "Finish conversion" }),
+    ).toHaveLength(2),
+  );
+  for (const button of screen.getAllByRole("button", {
+    name: "Finish conversion",
+  }))
+    fireEvent.click(button);
+  await waitFor(() => expect(prepared).toHaveBeenCalledTimes(1));
+  finishFirst();
+  await waitFor(() => expect(prepared).toHaveBeenCalledTimes(2));
+  expect(prepared.mock.calls).toEqual([
+    [{ id: "first", kind: "cog" }, false],
+    [{ id: "second", kind: "cog" }, true],
+  ]);
 });

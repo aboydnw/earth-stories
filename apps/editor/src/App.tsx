@@ -2893,19 +2893,40 @@ export function App() {
               <section id="story-data-import">
                 <h3>Upload from computer</h3>
                 <p>
-                  Choose a file to use in this chapter and keep in your data
-                  library.
+                  Choose files to use in this chapter and keep in your data
+                  library. For maps and guided tours, additional ready files
+                  become overlays.
                 </p>
                 {dataTargetChapter?.type === "map" ||
                 dataTargetChapter?.type === "scrolly" ? (
                   <StoryDatasetImport
                     key={`${project.id}:${dataTarget?.chapterId}:${dataTarget?.mode}`}
-                    onPrepared={(source) => {
-                      if (!acceptsChapterSource(dataTargetChapter, source))
+                    onPrepared={(source, additional) => {
+                      if (
+                        !dataTarget ||
+                        !acceptsChapterSource(dataTargetChapter, source)
+                      )
                         throw new Error(
                           "Choose a source compatible with this chapter.",
                         );
-                      selectWorkspaceSource(source);
+                      const target = additional
+                        ? { ...dataTarget, mode: "overlay" as const }
+                        : dataTarget;
+                      changeProject((current) => ({
+                        ...current,
+                        sources: current.sources.some(
+                          (item) => item.id === source.id,
+                        )
+                          ? current.sources
+                          : [...current.sources, source],
+                        chapters: assignChapterSource(
+                          current.chapters,
+                          source,
+                          target,
+                        ),
+                      }));
+                      if (target.mode === "primary")
+                        requestInitialFit(target.chapterId, source.id);
                     }}
                   />
                 ) : (
