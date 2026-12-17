@@ -316,8 +316,18 @@
   inset: 0;
 }
 .story-map-scene.is-pending {
-  visibility: hidden;
+  opacity: 0;
+  z-index: 1;
   pointer-events: none;
+  transition: opacity 400ms ease;
+}
+.story-map-scene.is-entering {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-map-scene.is-pending {
+    transition: none;
+  }
 }
 .story-map__preparing {
   position: absolute;

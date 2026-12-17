@@ -237,5 +237,26 @@
     "context": "strokeColor: \"#123456\"",
     "domain": "authored-data",
     "reason": "Regression fixture verifies existing authored stroke overrides survive unrelated layer edits after stroke controls are removed."
+  },
+  {
+    "file": "apps/editor/src/TourTransitions.stories.tsx",
+    "value": "#246b59",
+    "context": "color: index ?",
+    "domain": "authored-data",
+    "reason": "Generated tour fixture dataset color, rendered on the map rather than product chrome."
+  },
+  {
+    "file": "apps/editor/src/TourTransitions.stories.tsx",
+    "value": "#cf3f02",
+    "context": "color: index ?",
+    "domain": "authored-data",
+    "reason": "Generated tour fixture dataset color, rendered on the map rather than product chrome."
+  },
+  {
+    "file": "apps/editor/src/TourTransitions.stories.tsx",
+    "value": "#eef0ed",
+    "context": "\"background-color\":",
+    "domain": "rendering",
+    "reason": "Local-only basemap background for the guided-tour transition fixture."
   }
 ]

@@ -68,3 +68,59 @@ describe("chapter navigation", () => {
     expect(map.jumpTo).toHaveBeenCalledTimes(1);
   });
 });
+
+it("reports arrival only on moveend and cancels obsolete arrival callbacks", () => {
+  const listeners = new Set<() => void>();
+  const map = {
+    getCenter: () => ({ lng: 0, lat: 0 }),
+    getZoom: () => 1,
+    getBearing: () => 0,
+    getPitch: () => 0,
+    stop: vi.fn(),
+    flyTo: vi.fn(),
+    once: (_: string, callback: () => void) => listeners.add(callback),
+    off: (_: string, callback: () => void) => listeners.delete(callback),
+  };
+  const first = vi.fn(),
+    second = vi.fn();
+  const { rerender, unmount } = renderHook(
+    ({ id, settled }) =>
+      useMapCamera({
+        map: map as never,
+        camera: { center: [10, 20], zoom: 5, bearing: 0, pitch: 0 },
+        transition: "fly-to",
+        enabled: true,
+        navigationKey: id,
+        onSettled: settled,
+      }),
+    { initialProps: { id: "first", settled: first } },
+  );
+  expect(first).not.toHaveBeenCalled();
+  rerender({ id: "second", settled: second });
+  expect(listeners.size).toBe(1);
+  for (const listener of [...listeners]) listener();
+  expect(first).not.toHaveBeenCalled();
+  expect(second).toHaveBeenCalledOnce();
+  unmount();
+  expect(listeners.size).toBe(0);
+});
+
+it("reports an already aligned camera without waiting for a nonexistent flight", () => {
+  const onSettled = vi.fn();
+  const map = {
+    getCenter: () => ({ lng: 0, lat: 0 }),
+    getZoom: () => 1,
+    getBearing: () => 0,
+    getPitch: () => 0,
+  };
+  renderHook(() =>
+    useMapCamera({
+      map: map as never,
+      camera: { center: [0, 0], zoom: 1, bearing: 0, pitch: 0 },
+      transition: "fly-to",
+      enabled: true,
+      onSettled,
+    }),
+  );
+  expect(onSettled).toHaveBeenCalledOnce();
+});

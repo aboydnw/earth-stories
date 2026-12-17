@@ -1,3 +1,4 @@
+import { StoryDatasetImport } from "./StoryDatasetImport";
 import { RawDataAssets, type MultidimChoice } from "./RawDataAssets";
 import {
   awaitsFirstSource,
@@ -2880,33 +2881,49 @@ export function App() {
                   Choose a file to use in this chapter and keep in your data
                   library.
                 </p>
-                <label className="file-import">
-                  <FileArrowUp size={18} /> Choose a file
-                  <input
-                    type="file"
-                    accept={
-                      chartDataTarget
-                        ? chartFileAccept(chartDataTarget)
-                        : ".tif,.tiff,.zip,.nc,.netcdf,.h5,.hdf5,.las,.laz,.gpx,.geojson,.json,.pmtiles,.parquet,.csv,.png,.jpg,.jpeg,.webp,.gif"
-                    }
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) void handleFile(file);
-                      event.target.value = "";
+                {dataTargetChapter?.type === "map" ||
+                dataTargetChapter?.type === "scrolly" ? (
+                  <StoryDatasetImport
+                    key={`${project.id}:${dataTarget?.chapterId}:${dataTarget?.mode}`}
+                    onPrepared={(source) => {
+                      if (!acceptsChapterSource(dataTargetChapter, source))
+                        throw new Error(
+                          "Choose a source compatible with this chapter.",
+                        );
+                      selectWorkspaceSource(source);
                     }}
                   />
-                </label>
-                <small>
-                  {chartDataTarget ? (
-                    "Choose data matching the chart source selected in the sidebar."
-                  ) : (
-                    <>
-                      GeoTIFF, zipped Shapefile, NetCDF, HDF5, LAS/LAZ, GPX,
-                      GeoJSON, PMTiles, GeoParquet, CSV, images, or
-                      browser-ready <code>*.trips.json</code>.
-                    </>
-                  )}
-                </small>
+                ) : (
+                  <>
+                    <label className="file-import">
+                      <FileArrowUp size={18} /> Choose a file
+                      <input
+                        type="file"
+                        accept={
+                          chartDataTarget
+                            ? chartFileAccept(chartDataTarget)
+                            : ".tif,.tiff,.zip,.nc,.netcdf,.h5,.hdf5,.las,.laz,.gpx,.geojson,.json,.pmtiles,.parquet,.csv,.png,.jpg,.jpeg,.webp,.gif"
+                        }
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) void handleFile(file);
+                          event.target.value = "";
+                        }}
+                      />
+                    </label>
+                    <small>
+                      {chartDataTarget ? (
+                        "Choose data matching the chart source selected in the sidebar."
+                      ) : (
+                        <>
+                          GeoTIFF, zipped Shapefile, NetCDF, HDF5, LAS/LAZ, GPX,
+                          GeoJSON, PMTiles, GeoParquet, CSV, images, or
+                          browser-ready <code>*.trips.json</code>.
+                        </>
+                      )}
+                    </small>
+                  </>
+                )}
               </section>
               {!chartDataTarget || chartDataTarget.series.kind !== "table" ? (
                 <section>

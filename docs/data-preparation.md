@@ -249,3 +249,14 @@ conversion reuses the existing raster tool environment, including the desktop
 bundle, without adding a vector-tool download. Other vector operations retain
 their existing capability environments. Native target-platform release gates
 remain separate from local validation.
+
+### Uploading from a story map or guided tour
+
+The chapter's Add layer upload uses the shared Data library uploader, format
+inspection/configuration, and preparation dialogs. TIFF and zipped-shapefile
+preparation starts automatically; configurable formats use the same choices as
+the Data workspace. Only the ready representation is attached to the selected
+chapter or tour stop, preserving whether the author requested a primary layer or
+an overlay. Originals remain in the library with Download original. Closing the
+story target aborts a file copy; already-started preparation remains in the Data
+library. Image and chart-specific upload controls retain their existing behavior.

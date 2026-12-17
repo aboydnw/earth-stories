@@ -76,6 +76,8 @@ export interface MapChapterProps {
   snapshotMode?: boolean;
   onMapReady?: (map: maplibregl.Map | null) => void;
   onCameraChange?: (camera: Camera) => void;
+  onCameraSettled?: () => void;
+  cameraNavigationKey?: string;
   onFitAvailabilityChange?: (available: boolean) => void;
   onFitCameraChange?: (camera: Camera) => void;
   onReady?: () => void;
@@ -472,6 +474,8 @@ export function MapChapter({
   snapshotMode = false,
   onMapReady,
   onCameraChange,
+  onCameraSettled,
+  cameraNavigationKey,
   onFitAvailabilityChange,
   onFitCameraChange,
   onReady,
@@ -558,7 +562,8 @@ export function MapChapter({
     camera: chapter.camera,
     transition: chapter.transition,
     enabled: interaction.followCamera,
-    navigationKey: chapter.id,
+    navigationKey: cameraNavigationKey ?? chapter.id,
+    onSettled: onCameraSettled,
     motion,
   });
   useEffect(() => {
@@ -742,7 +747,7 @@ export function MapChapter({
   );
   useEffect(() => {
     if (ready && dataReady) onReadyRef.current?.();
-  }, [dataReady, ready]);
+  }, [dataReady, ready, chapter.id]);
 
   return (
     <div
