@@ -589,7 +589,7 @@ export function createLocalServer(
           });
           return;
         }
-        if ((await imports.list()).some((item) => item.id === id))
+        if (await imports.isPending(id))
           await imports.removePending(id, () => store.workspaceDataUsage(id));
         else await library.remove(id, () => store.workspaceDataUsage(id));
         json(response, 200, { deleted: id });
@@ -610,11 +610,7 @@ export function createLocalServer(
         /^\/api\/data-library\/([^/]+)\/stories\/([^/]+)$/,
       );
       if (libraryAttach && request.method === "POST") {
-        if (
-          (await imports.list()).some(
-            (item) => item.id === decodeURIComponent(libraryAttach[1]),
-          )
-        ) {
+        if (await imports.isPending(decodeURIComponent(libraryAttach[1]))) {
           json(response, 409, {
             error: "Prepare this dataset before adding it to a story.",
           });
@@ -662,11 +658,7 @@ export function createLocalServer(
         originalFilename = original.filename;
       }
       if (libraryContent && request.method === "GET") {
-        if (
-          (await imports.list()).some(
-            (item) => item.id === decodeURIComponent(libraryContent[1]),
-          )
-        ) {
+        if (await imports.isPending(decodeURIComponent(libraryContent[1]))) {
           json(response, 409, {
             error: "Prepare this dataset before opening its map.",
           });

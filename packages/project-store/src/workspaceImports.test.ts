@@ -5,6 +5,7 @@ import {
   writeFile,
   mkdir,
   stat,
+  symlink,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,6 +27,7 @@ it("persists configured raw imports separately from map sources and promotes ato
     })(),
     1024,
   );
+  expect(await imports.isPending(item.id)).toBe(true);
   expect((await new WorkspaceDataStore(root).list()).sources).toEqual([]);
   await imports.configure(item.id, {
     kind: "table",
@@ -43,6 +45,7 @@ it("persists configured raw imports separately from map sources and promotes ato
       new AbortController().signal,
     ),
   ).rejects.toThrow("interrupted");
+  expect(await imports.isPending(item.id)).toBe(true);
   expect((await new WorkspaceDataStore(root).list()).sources).toEqual([]);
   const abandoned = join(
     root,
@@ -63,6 +66,8 @@ it("persists configured raw imports separately from map sources and promotes ato
   );
   await expect(stat(abandoned)).rejects.toMatchObject({ code: "ENOENT" });
   expect(source.id).toBe(item.id);
+  expect(await imports.isPending(item.id)).toBe(false);
+  expect(await imports.exists(item.id)).toBe(true);
   expect(await imports.list()).toEqual([]);
   expect(await readFile((await imports.original(item.id)).path)).toEqual(bytes);
   expect((await new WorkspaceDataStore(root).list()).sources).toEqual([source]);
@@ -102,4 +107,22 @@ it("blocks pending deletion when a story references the import", async () => {
     imports.removePending(item.id, async () => ["Example story"]),
   ).rejects.toThrow("Example story");
   expect((await imports.read(item.id)).id).toBe(item.id);
+});
+
+it("checks only the requested import while preserving path and record validation", async () => {
+  root = await mkdtemp(join(tmpdir(), "format-import-"));
+  const imports = new WorkspaceImports(root);
+  const id = "00000000-0000-0000-0000-000000000000";
+  expect(await imports.isPending(id)).toBe(false);
+  await expect(imports.isPending("../secret")).rejects.toThrow(
+    "Invalid import ID",
+  );
+  const dir = join(root, ".data-library", id);
+  await mkdir(dir);
+  expect(await imports.isPending(id)).toBe(false);
+  await writeFile(join(dir, "import.json"), "invalid json");
+  await expect(imports.isPending(id)).rejects.toThrow();
+  await rm(dir, { recursive: true });
+  await symlink(root, dir);
+  await expect(imports.isPending(id)).rejects.toThrow("outside the library");
 });

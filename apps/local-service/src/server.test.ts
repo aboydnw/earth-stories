@@ -1086,3 +1086,87 @@ it("deletes unused workspace data but reports the stories that still reference i
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+it("serves and attaches imports without library scans while preserving deletion guards", async () => {
+  const { config, store, jobs } = await setup();
+  const { WorkspaceImports } = await import("@earth-stories/project-store");
+  const imports = new WorkspaceImports(store.root);
+  const item = await imports.importFile(
+    "points.csv",
+    (async function* () {
+      yield Buffer.from("x,y\n1,2\n");
+    })(),
+    1024,
+  );
+  const story = await store.create({ title: "Import checks" });
+  const { createLocalServer } = await import("./server.js");
+  const server = createLocalServer(store, config, jobs);
+  const origin = `http://127.0.0.1:${await listen(server)}`;
+  // Tile requests and attachment must never depend on a library-wide scan.
+  const scan = vi
+    .spyOn(WorkspaceImports.prototype, "list")
+    .mockRejectedValue(new Error("Unexpected library scan"));
+  const base = `${origin}/api/data-library/${item.id}`;
+  try {
+    expect((await fetch(`${base}/content`)).status).toBe(409);
+    expect(
+      (
+        await fetch(`${base}/stories/${story.id}`, {
+          method: "POST",
+          headers: { origin },
+        })
+      ).status,
+    ).toBe(409);
+    await imports.prepare(
+      item.id,
+      "pmtiles",
+      async (_input, output) => {
+        await writeFile(output, "PMTiles fixture");
+        return "Test conversion";
+      },
+      new AbortController().signal,
+    );
+    const range = await fetch(`${base}/content`, {
+      headers: { range: "bytes=0-6" },
+    });
+    expect(range.status).toBe(206);
+    expect(await range.text()).toBe("PMTiles");
+    expect(
+      (
+        await fetch(`${base}/stories/${story.id}`, {
+          method: "POST",
+          headers: { origin },
+        })
+      ).status,
+    ).toBe(200);
+    // Deletion intentionally scans references to protect related datasets.
+    scan.mockRestore();
+    // Prepared imports still retain import.json; deletion must use source guards.
+    const blocked = await fetch(base, {
+      method: "DELETE",
+      headers: { origin },
+    });
+    expect(await blocked.json()).toMatchObject({
+      error: expect.stringContaining("Import checks"),
+    });
+    expect(blocked.status).toBe(400);
+    expect((await store.read(story.id)).sources).toHaveLength(1);
+    const pending = await imports.importFile(
+      "other.csv",
+      (async function* () {
+        yield Buffer.from("x,y\n");
+      })(),
+      1024,
+    );
+    const removed = await fetch(`${origin}/api/data-library/${pending.id}`, {
+      method: "DELETE",
+      headers: { origin },
+    });
+    expect(await removed.json()).toEqual({ deleted: pending.id });
+    expect(removed.status).toBe(200);
+    expect(await imports.exists(pending.id)).toBe(false);
+  } finally {
+    scan.mockRestore();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

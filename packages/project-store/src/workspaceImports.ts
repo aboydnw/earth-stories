@@ -77,6 +77,18 @@ export class WorkspaceImports {
       throw e;
     }
   }
+  /** Check one dataset without scanning the library on every tile request. */
+  async isPending(id: string): Promise<boolean> {
+    if (!(await this.exists(id))) return false;
+    const dir = await this.directory(id);
+    try {
+      await lstat(join(dir, "source.json"));
+      return false;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return true;
+      throw error;
+    }
+  }
   async list() {
     const dir = await this.library();
     const items: DatasetImport[] = [];
