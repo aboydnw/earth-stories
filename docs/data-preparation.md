@@ -265,14 +265,22 @@ retry or cancel conversion, or respond to a tool disclosure. The service runs on
 conversion worker at a time across uploads and retries to bound memory and CPU
 use. A job awaiting tool approval holds that slot until approved or cancelled.
 
-In the Data library, **Add data** sits below the upload queue. The panel closes
-automatically after every file has been prepared and added successfully, unless
-more files are selected but not yet submitted. Failed or cancelled files and
-imports needing configuration keep it open for attention or retry. The header X
-remains available for dismissal. Closing it stops remaining copies;
-already copied originals and started preparation jobs stay in the library.
-Reopening the upload panel starts a new selection. Use the library's configuration
-and preparation actions to continue previously copied files. Multiple shapefile
+In the Data library, **Add data** submits one batch. File selection, source-type
+switching and the Add data button then disappear. The same panel shows upload,
+preparation and any required configuration, with **Cancel** at the bottom. It
+closes automatically when all files are ready. Errors remain visible for retry.
+
+Cancel, the header X and Escape request confirmation. Confirming stops the batch,
+waits for its workers to release files, and removes every new dataset in the
+batch, including ready files and retained workspace originals. The original
+files selected on the author's computer and existing library datasets are never
+removed. Service-owned batch tracking covers files committed before their upload
+response reaches the browser. Cleanup errors keep the panel available for retry;
+story-reference deletion checks remain authoritative. Reopening Add data starts
+fresh. Batch tracking lasts for the service session; after a service restart,
+review retained files in Data rather than assuming cancellation succeeded.
+
+Multiple shapefile
 components still need to be packaged as one ZIP; a batch does not combine files,
 infer annual labels or ingest Zarr folders.
 

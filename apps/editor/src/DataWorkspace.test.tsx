@@ -19,6 +19,9 @@ import {
 import { EarthStoriesProvider } from "@earth-stories/ui";
 import { DataWorkspace } from "./DataWorkspace";
 import {
+  createUploadBatch,
+  cancelUploadBatch,
+  finishUploadBatch,
   startWorkspaceRasterPreparation,
   getConversionJob,
   deleteWorkspaceData,
@@ -29,6 +32,9 @@ import {
   type ProjectSummary,
 } from "./api";
 vi.mock("./api", () => ({
+  createUploadBatch: vi.fn(),
+  cancelUploadBatch: vi.fn(),
+  finishUploadBatch: vi.fn(),
   startWorkspaceRasterPreparation: vi.fn(),
   getConversionJob: vi.fn(),
   actOnConversionJob: vi.fn(),
@@ -45,6 +51,8 @@ vi.mock("@earth-stories/viewer/map", () => ({
   MapChapter: () => <div>Dataset preview</div>,
 }));
 beforeEach(() => {
+  vi.mocked(createUploadBatch).mockResolvedValue({ id: "upload-session" });
+  vi.mocked(finishUploadBatch).mockResolvedValue({});
   // jsdom has no layout observer; actual popup geometry is verified in Chromium.
   vi.stubGlobal(
     "ResizeObserver",
@@ -129,6 +137,7 @@ it("uploads without a story and edits dataset details with cancel and recoverabl
     file,
     expect.any(Function),
     expect.any(AbortSignal),
+    "upload-session",
   );
   expect(updateWorkspaceData).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -531,4 +540,154 @@ it("adds all files in a batch to the library without requiring a story", async (
       name: /second.geojson, local-geojson/,
     }),
   ).toBeTruthy();
+});
+
+it.each(["Cancel", "Close panel", "Escape"])(
+  "confirms %s during an upload, removes the whole batch, and starts fresh next time",
+  async (dismiss) => {
+    vi.mocked(listWorkspaceData).mockResolvedValue({
+      sources: [],
+      invalidEntries: [],
+    });
+    vi.mocked(uploadWorkspaceData)
+      .mockResolvedValueOnce(source)
+      .mockImplementationOnce(
+        (_file, _progress, signal) =>
+          new Promise((_resolve, reject) =>
+            signal?.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError")),
+            ),
+          ),
+      );
+    vi.mocked(cancelUploadBatch).mockResolvedValue({ removed: [source.id] });
+    render(<Harness projects={[]} />);
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Add data" })[0],
+    );
+    const dialog = screen.getByRole("dialog");
+    await userEvent.upload(within(dialog).getByLabelText(/Local datasets/), [
+      new File(["{}"], "first.geojson"),
+      new File(["{}"], "second.geojson"),
+    ]);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Add data" }),
+    );
+    await waitFor(() => expect(uploadWorkspaceData).toHaveBeenCalledTimes(2));
+    expect(within(dialog).queryByLabelText(/Local datasets/)).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: "Add data" }),
+    ).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: "Connect source" }),
+    ).toBeNull();
+    const close = async () =>
+      dismiss === "Escape"
+        ? userEvent.keyboard("{Escape}")
+        : userEvent.click(
+            within(dialog).getByRole("button", { name: dismiss }),
+          );
+    await close();
+    let confirmation = await screen.findByRole("alertdialog");
+    expect(cancelUploadBatch).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(getComputedStyle(confirmation).pointerEvents).not.toBe("none"),
+    );
+    await userEvent.click(
+      within(confirmation).getByRole("button", { name: "Keep uploading" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() =>
+      expect(getComputedStyle(dialog).pointerEvents).not.toBe("none"),
+    );
+    await close();
+    confirmation = await screen.findByRole("alertdialog");
+    await waitFor(() =>
+      expect(getComputedStyle(confirmation).pointerEvents).not.toBe("none"),
+    );
+    await userEvent.click(
+      within(confirmation).getByRole("button", {
+        name: "Cancel upload and remove files",
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(cancelUploadBatch).toHaveBeenCalledWith("upload-session");
+    expect(
+      screen.queryByRole("button", { name: /places.geojson, local-geojson/ }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Add data" })[0],
+    );
+    expect(screen.getByLabelText(/Local datasets/)).toBeTruthy();
+    expect(screen.queryByText("first.geojson")).toBeNull();
+  },
+);
+
+it("shows preparation inline and retains cleanup errors for retry before closing", async () => {
+  const raster = projectSourceSchema.parse({
+    ...source,
+    kind: "cog",
+    label: "classes.tif",
+    locator: `workspace-data/${source.id}/data.tif`,
+  });
+  vi.mocked(listWorkspaceData).mockResolvedValue({
+    sources: [],
+    invalidEntries: [],
+  });
+  vi.mocked(uploadWorkspaceData).mockResolvedValue(raster);
+  vi.mocked(startWorkspaceRasterPreparation).mockResolvedValue({
+    id: "running",
+    projectId: "workspace:" + source.id,
+    status: "running",
+    events: [],
+    createdAt: "now",
+    updatedAt: "now",
+  });
+  vi.mocked(getConversionJob).mockImplementation(() => new Promise(() => {}));
+  vi.mocked(cancelUploadBatch)
+    .mockRejectedValueOnce(
+      new Error("Files are still in use. Retry cancellation."),
+    )
+    .mockResolvedValueOnce({ removed: [source.id] });
+  render(<Harness projects={[]} />);
+  await userEvent.click(screen.getAllByRole("button", { name: "Add data" })[0]);
+  await userEvent.upload(
+    screen.getByLabelText(/Local datasets/),
+    new File(["pixels"], "classes.tif"),
+  );
+  const dialog = screen.getByRole("dialog");
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: "Add data" }),
+  );
+  await within(dialog).findByText("Creating a Cloud Optimized GeoTIFF (COG)");
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(
+    within(dialog).queryByRole("button", { name: "Cancel preparation" }),
+  ).toBeNull();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  const confirmation = await screen.findByRole("alertdialog");
+  await waitFor(() =>
+    expect(getComputedStyle(confirmation).pointerEvents).not.toBe("none"),
+  );
+  await userEvent.click(
+    within(confirmation).getByRole("button", {
+      name: "Cancel upload and remove files",
+    }),
+  );
+  expect(
+    (await within(confirmation).findByRole("alert")).textContent,
+  ).toContain("Files are still in use");
+  expect(screen.getByRole("dialog", { hidden: true })).toBeTruthy();
+  await userEvent.click(
+    within(confirmation).getByRole("button", {
+      name: "Cancel upload and remove files",
+    }),
+  );
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  expect(cancelUploadBatch).toHaveBeenCalledTimes(2);
 });

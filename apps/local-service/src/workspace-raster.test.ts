@@ -275,3 +275,76 @@ it("inspects and configures a raw workspace import before exposing its map sourc
   expect((await library.list()).sources[0].kind).toBe("pmtiles");
   expect((await library.original(item.id)).filename).toBe("points.csv");
 });
+
+it("waits for preparation to release files before discarding and blocks retries", async () => {
+  let stop!: () => void;
+  let running!: () => void;
+  const started = new Promise<void>((resolve) => {
+    running = resolve;
+  });
+  const f = await fixture(async (_request, _emit, signal) => {
+    running();
+    await new Promise<void>((resolve) => {
+      signal?.addEventListener(
+        "abort",
+        () => {
+          stop = resolve;
+        },
+        { once: true },
+      );
+    });
+  });
+  const job = await f.jobs.createWorkspaceRaster(f.source.id);
+  await started;
+  let settled = false;
+  const discard = f.jobs.discardWorkspaceSource(f.source.id).then(() => {
+    settled = true;
+  });
+  expect(job.status).toBe("cancelled");
+  expect(settled).toBe(false);
+  expect(f.jobs.retry(job.id)).toBeNull();
+  stop();
+  await discard;
+  expect(settled).toBe(true);
+  await expect(f.jobs.createWorkspaceRaster(f.source.id)).rejects.toThrow(
+    /being removed/,
+  );
+  await f.library.remove(f.source.id, async () => []);
+  expect((await f.library.list()).sources).toEqual([]);
+});
+
+it("discards queued preparation immediately without letting later jobs overtake the active worker", async () => {
+  let finish!: () => void;
+  let started!: () => void;
+  const firstStarted = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const executions: string[] = [];
+  const f = await fixture(async (raw) => {
+    const request = raw as any;
+    executions.push(request.input.path);
+    if (executions.length === 1) {
+      started();
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    }
+  });
+  const input = async function* () {
+    yield Buffer.from("original");
+  };
+  const queued = await f.library.importFile("queued.tif", input(), 1024);
+  const last = await f.library.importFile("last.tif", input(), 1024);
+  await f.jobs.createWorkspaceRaster(f.source.id);
+  await firstStarted;
+  await f.jobs.createWorkspaceRaster(queued.id);
+  await f.jobs.discardWorkspaceSource(queued.id);
+  expect(f.jobs.activity()).toBe(1);
+  const later = await f.jobs.createWorkspaceRaster(last.id);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(later.status).toBe("queued");
+  expect(executions).toHaveLength(1);
+  finish();
+  await f.jobs.whenIdle();
+  expect(executions).toHaveLength(2);
+});

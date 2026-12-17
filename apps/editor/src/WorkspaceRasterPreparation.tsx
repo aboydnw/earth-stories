@@ -22,6 +22,8 @@ export function WorkspaceRasterPreparation({
   onOpenChange,
   onStatus,
   completeAutomatically = false,
+  inline = false,
+  onCancelUpload,
 }: {
   source: ProjectSource;
   openRequest: number;
@@ -29,6 +31,8 @@ export function WorkspaceRasterPreparation({
   onOpenChange?: (open: boolean) => void;
   onStatus?: (status: string) => void;
   completeAutomatically?: boolean;
+  inline?: boolean;
+  onCancelUpload?: () => void;
 }) {
   const vector = source.kind === "pmtiles";
   const target = vector ? "PMTiles" : "COG";
@@ -184,117 +188,123 @@ export function WorkspaceRasterPreparation({
     .find((event) => event.type === "failure");
   const busy = job?.status === "running" || job?.status === "queued";
   const failed = job?.status === "failed" || job?.status === "cancelled";
-  return (
+  const content = (
     <>
-      <PanelShell
-        open={open}
-        onOpenChange={changeOpen}
-        title={completedSource ? `${target} ready` : `Convert to ${target}`}
-        footer={
-          completedSource ? (
-            <ActionButton
-              type="button"
-              variant="solid"
-              onClick={() => changeOpen(false)}
-            >
-              Open map
-            </ActionButton>
-          ) : null
+      <DatasetImportProgress
+        filename={source.label}
+        vector={vector}
+        stage={
+          completedSource
+            ? "ready"
+            : failed
+              ? "failed"
+              : progress?.type === "progress" && progress.stage === "verifying"
+                ? "verifying"
+                : "preparing"
         }
-      >
-        <DatasetImportProgress
-          filename={source.label}
-          vector={vector}
-          stage={
-            completedSource
-              ? "ready"
-              : failed
-                ? "failed"
-                : progress?.type === "progress" &&
-                    progress.stage === "verifying"
-                  ? "verifying"
-                  : "preparing"
-          }
-          detail={
-            completedSource
-              ? `${target} validation passed. Your original file is preserved.`
-              : failed
-                ? vector
-                  ? "Your original ZIP is preserved. Check the archive and upload it again, or retry if conversion was interrupted."
-                  : "Your original is preserved. Retry preparation or use it without optimization."
+        detail={
+          completedSource
+            ? `${target} validation passed. Your original file is preserved.`
+            : failed
+              ? vector
+                ? "Your original ZIP is preserved. Check the archive and upload it again, or retry if conversion was interrupted."
+                : "Your original is preserved. Retry preparation or use it without optimization."
+              : inline
+                ? "Your original file is unchanged. Cancel removes this entire upload batch."
                 : "Your original is preserved. You can close this panel while preparation continues."
-          }
-        />
-        {error || (failed && failure?.type === "failure") ? (
-          <p role="alert">
-            {error ??
-              (failure?.type === "failure"
-                ? failure.message
-                : "Preparation failed.")}
+        }
+      />
+      {error || (failed && failure?.type === "failure") ? (
+        <p role="alert">
+          {error ??
+            (failure?.type === "failure"
+              ? failure.message
+              : "Preparation failed.")}
+        </p>
+      ) : null}
+      {job?.status === "awaiting-approval" &&
+      disclosure?.type === "provisioning-disclosure" ? (
+        <fieldset disabled={pending}>
+          <ProvisioningDialog
+            disclosure={disclosure}
+            returnHint="Open this dataset in Data to review the installation."
+            onAcknowledge={() => void action("acknowledge")}
+            onCancel={onCancelUpload ?? (() => void action("cancel"))}
+          />
+        </fieldset>
+      ) : null}
+      {busy && !inline ? (
+        <ActionButton
+          variant="ghost"
+          type="button"
+          disabled={pending}
+          onClick={() => void action("cancel")}
+        >
+          Cancel preparation
+        </ActionButton>
+      ) : null}
+      {failed ? (
+        <ActionButton
+          variant="surface"
+          type="button"
+          disabled={pending}
+          onClick={() => void action("retry")}
+        >
+          Retry preparation
+        </ActionButton>
+      ) : null}
+      {error && !failed ? (
+        <ActionButton
+          variant="surface"
+          type="button"
+          disabled={pending}
+          onClick={() => void action(job ? "check" : undefined)}
+        >
+          {job ? "Check preparation" : "Retry preparation"}
+        </ActionButton>
+      ) : null}
+      {!vector &&
+      (failed || (error && !busy && job?.status !== "awaiting-approval")) ? (
+        <>
+          <p>
+            You can use the original TIFF without optimization. Large files may
+            load slowly; unsupported files may still fail to display.
           </p>
-        ) : null}
-        {job?.status === "awaiting-approval" &&
-        disclosure?.type === "provisioning-disclosure" ? (
-          <fieldset disabled={pending}>
-            <ProvisioningDialog
-              disclosure={disclosure}
-              returnHint="Open this dataset in Data to review the installation."
-              onAcknowledge={() => void action("acknowledge")}
-              onCancel={() => void action("cancel")}
-            />
-          </fieldset>
-        ) : null}
-        {busy ? (
-          <ActionButton
-            variant="ghost"
-            type="button"
-            disabled={pending}
-            onClick={() => void action("cancel")}
-          >
-            Cancel preparation
-          </ActionButton>
-        ) : null}
-        {failed ? (
           <ActionButton
             variant="surface"
             type="button"
             disabled={pending}
-            onClick={() => void action("retry")}
+            onClick={() => void useOriginal()}
           >
-            Retry preparation
+            Use original as-is
           </ActionButton>
-        ) : null}
-        {error && !failed ? (
-          <ActionButton
-            variant="surface"
-            type="button"
-            disabled={pending}
-            onClick={() => void action(job ? "check" : undefined)}
-          >
-            {job ? "Check preparation" : "Retry preparation"}
-          </ActionButton>
-        ) : null}
-        {!vector &&
-        (failed || (error && !busy && job?.status !== "awaiting-approval")) ? (
-          <>
-            <p>
-              You can use the original TIFF without optimization. Large files
-              may load slowly; unsupported files may still fail to display.
-            </p>
-            <ActionButton
-              variant="surface"
-              type="button"
-              disabled={pending}
-              onClick={() => void useOriginal()}
-            >
-              Use original as-is
-            </ActionButton>
-          </>
-        ) : null}
-        {job?.status === "cancelled" && !failure ? (
-          <p>Preparation cancelled. Your original is unchanged.</p>
-        ) : null}
-      </PanelShell>
+        </>
+      ) : null}
+      {job?.status === "cancelled" && !failure ? (
+        <p>Preparation cancelled. Your original is unchanged.</p>
+      ) : null}
     </>
+  );
+  return inline ? (
+    content
+  ) : (
+    <PanelShell
+      open={open}
+      onOpenChange={changeOpen}
+      title={completedSource ? `${target} ready` : `Convert to ${target}`}
+      footer={
+        completedSource ? (
+          <ActionButton
+            type="button"
+            variant="solid"
+            onClick={() => changeOpen(false)}
+          >
+            Open map
+          </ActionButton>
+        ) : null
+      }
+    >
+      {content}
+    </PanelShell>
   );
 }

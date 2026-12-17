@@ -14,6 +14,7 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -119,6 +120,7 @@ export function DataWorkspace({
   selectedDatasetId: string | null;
   onDatasetChange: (id: string | null) => void;
 }) {
+  const removedUploadIds = useRef(new Set<string>());
   const [rawImports, setRawImports] = useState<DatasetImport[]>([]);
   const [activeImport, setActiveImport] = useState<DatasetImport | null>(null);
   const [deleteImport, setDeleteImport] = useState<DatasetImport | null>(null);
@@ -136,10 +138,20 @@ export function DataWorkspace({
         .then(
           ({ sources, imports, pendingPreparationIds, pendingRasterIds }) => {
             if (!active) return;
-            setLibrarySources(sources);
-            setRawImports(imports ?? []);
+            setLibrarySources(
+              sources.filter(
+                (source) => !removedUploadIds.current.has(source.id),
+              ),
+            );
+            setRawImports(
+              (imports ?? []).filter(
+                (item) => !removedUploadIds.current.has(item.id),
+              ),
+            );
             setPendingPreparationIds(
-              pendingPreparationIds ?? pendingRasterIds ?? [],
+              (pendingPreparationIds ?? pendingRasterIds ?? []).filter(
+                (id) => !removedUploadIds.current.has(id),
+              ),
             );
           },
         )
@@ -220,6 +232,8 @@ export function DataWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [uploadActive, setUploadActive] = useState(false);
+  const [uploadCancelRequest, setUploadCancelRequest] = useState(0);
   const [addMode, setAddMode] = useState<"upload" | "connect">("upload");
   const [zarrConfiguration, setZarrConfiguration] =
     useState<ZarrConfiguration | null>(null);
@@ -248,12 +262,27 @@ export function DataWorkspace({
         }) => {
           pendingPreparationIds ??= pendingRasterIds ?? [];
           if (active) {
-            setLibrarySources(sources);
-            setRawImports(imports ?? []);
+            setLibrarySources(
+              sources.filter(
+                (source) => !removedUploadIds.current.has(source.id),
+              ),
+            );
+            setRawImports(
+              (imports ?? []).filter(
+                (item) => !removedUploadIds.current.has(item.id),
+              ),
+            );
             setInvalidEntries(invalidEntries);
-            setPendingPreparationIds(pendingPreparationIds);
+            setPendingPreparationIds(
+              pendingPreparationIds.filter(
+                (id) => !removedUploadIds.current.has(id),
+              ),
+            );
             for (const source of sources)
-              if (pendingPreparationIds.includes(source.id))
+              if (
+                !removedUploadIds.current.has(source.id) &&
+                pendingPreparationIds.includes(source.id)
+              )
                 requestPreparation(source, false);
           }
         },
@@ -706,6 +735,10 @@ export function DataWorkspace({
         <PanelShell
           open={addOpen}
           onOpenChange={(open) => {
+            if (!open && uploadActive) {
+              setUploadCancelRequest((value) => value + 1);
+              return;
+            }
             if (!open && addPending) return;
             setAddOpen(open);
           }}
@@ -717,33 +750,57 @@ export function DataWorkspace({
           }
         >
           <form className="workspace-data-form" onSubmit={addWorkspaceData}>
-            <div
-              className="workspace-data-form__modes"
-              aria-label="Data source type"
-            >
-              <button
-                type="button"
-                className={addMode === "upload" ? "is-active" : ""}
-                aria-pressed={addMode === "upload"}
-                onClick={() => setAddMode("upload")}
+            {!uploadActive ? (
+              <div
+                className="workspace-data-form__modes"
+                aria-label="Data source type"
               >
-                <FileArrowUp size={16} /> Upload local file
-              </button>
-              <button
-                type="button"
-                className={addMode === "connect" ? "is-active" : ""}
-                aria-pressed={addMode === "connect"}
-                onClick={() => setAddMode("connect")}
-              >
-                <Link size={16} /> Connect source
-              </button>
-            </div>
+                <button
+                  type="button"
+                  className={addMode === "upload" ? "is-active" : ""}
+                  aria-pressed={addMode === "upload"}
+                  onClick={() => setAddMode("upload")}
+                >
+                  <FileArrowUp size={16} /> Upload local file
+                </button>
+                <button
+                  type="button"
+                  className={addMode === "connect" ? "is-active" : ""}
+                  aria-pressed={addMode === "connect"}
+                  onClick={() => setAddMode("connect")}
+                >
+                  <Link size={16} /> Connect source
+                </button>
+              </div>
+            ) : null}
             {addMode === "upload" ? (
               addOpen ? (
                 <DatasetUploadQueue
                   buttonLabel="Add data"
                   actionPlacement="footer"
-                  onComplete={() => setAddOpen(false)}
+                  onActiveChange={setUploadActive}
+                  cancelRequest={uploadCancelRequest}
+                  onComplete={() => {
+                    setUploadActive(false);
+                    setAddOpen(false);
+                  }}
+                  onCancelled={(removed) => {
+                    for (const id of removed) removedUploadIds.current.add(id);
+                    setLibrarySources((items) =>
+                      items.filter((item) => !removed.includes(item.id)),
+                    );
+                    setRawImports((items) =>
+                      items.filter((item) => !removed.includes(item.id)),
+                    );
+                    setPendingPreparationIds((ids) =>
+                      ids.filter((id) => !removed.includes(id)),
+                    );
+                    setUploadActive(false);
+                    setAddOpen(false);
+                    setAddNotice(
+                      "Upload cancelled. Files from this batch were removed.",
+                    );
+                  }}
                   onImported={(result) => {
                     if (result.kind === "dataset-import") {
                       setRawImports((items) => [

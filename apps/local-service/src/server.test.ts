@@ -1170,3 +1170,63 @@ it("serves and attaches imports without library scans while preserving deletion 
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+it("cancels a whole upload batch including ready and partially copied files, preserving existing data", async () => {
+  const { config, store, jobs } = await setup();
+  const { createLocalServer } = await import("./server.js");
+  const server = createLocalServer(store, config, jobs);
+  const origin = `http://127.0.0.1:${await listen(server)}`;
+  const post = (path: string, body?: string) =>
+    fetch(origin + path, { method: "POST", headers: { origin }, body });
+  try {
+    const existing = await (
+      await post("/api/data-library?filename=existing.geojson", "{}")
+    ).json();
+    const { id } = await (await post("/api/data-upload-batches")).json();
+    const ready = await (
+      await post(`/api/data-library?filename=ready.geojson&batchId=${id}`, "{}")
+    ).json();
+    const pending = httpRequest(
+      `${origin}/api/data-library?filename=partial.tif&batchId=${id}`,
+      { method: "POST", headers: { origin, "content-length": "1000000" } },
+    );
+    pending.on("error", () => {});
+    pending.write(Buffer.alloc(256));
+    await waitUntil(
+      async () =>
+        (await readdir(join(store.root, ".data-library"))).some((name) =>
+          name.startsWith(".pending-"),
+        ),
+      2000,
+    );
+    const cancelled = await post(`/api/data-upload-batches/${id}/cancel`);
+    expect(cancelled.status).toBe(200);
+    expect(await cancelled.json()).toEqual({ removed: [ready.id] });
+    pending.destroy();
+    expect(
+      (await (await fetch(origin + "/api/data-library")).json()).sources.map(
+        (source: any) => source.id,
+      ),
+    ).toEqual([existing.id]);
+    expect(
+      (await readdir(join(store.root, ".data-library"))).filter((name) =>
+        name.startsWith(".pending-"),
+      ),
+    ).toEqual([]);
+    expect(
+      (
+        await post(
+          `/api/data-library?filename=late.geojson&batchId=${id}`,
+          "{}",
+        )
+      ).ok,
+    ).toBe(false);
+    expect((await post(`/api/data-upload-batches/${id}/cancel`)).ok).toBe(true);
+    expect(
+      (await fetch(`${origin}/api/data-library/${existing.id}/original`)).ok,
+    ).toBe(true);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

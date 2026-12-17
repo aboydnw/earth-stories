@@ -22,12 +22,16 @@ export function WorkspaceImport({
   onPrepared,
   onUpdated,
   completeAutomatically = false,
+  inline = false,
+  onCancelUpload,
 }: {
   item: DatasetImport;
   onClose(): void;
   onPrepared(source: ProjectSource): void;
   onUpdated(item: DatasetImport): void;
   completeAutomatically?: boolean;
+  inline?: boolean;
+  onCancelUpload?: () => void;
 }) {
   const [completed, setCompleted] = useState<ProjectSource | null>(null);
   const onPreparedRef = useRef(onPrepared);
@@ -122,24 +126,8 @@ export function WorkspaceImport({
       setError(e instanceof Error ? e.message : "Could not update preparation");
     }
   }
-  return (
-    <PanelShell
-      open
-      title={completed ? `${item.label} is ready` : `Prepare ${item.label}`}
-      onOpenChange={(open) => {
-        if (!open) {
-          if (completed) onPrepared(completed);
-          else onClose();
-        }
-      }}
-    >
-      <p>Your original is preserved. Preparation runs locally.</p>
-      <a
-        href={`/api/data-library/${encodeURIComponent(item.id)}/original`}
-        download
-      >
-        Download original
-      </a>
+  const content = (
+    <>
       {error || failure?.type === "failure" ? (
         <p role="alert">
           {error ?? (failure?.type === "failure" ? failure.message : "")}
@@ -184,7 +172,7 @@ export function WorkspaceImport({
         <ProvisioningDialog
           disclosure={disclosure}
           onAcknowledge={() => void action("acknowledge")}
-          onCancel={() => void action("cancel")}
+          onCancel={onCancelUpload ?? (() => void action("cancel"))}
         />
       ) : null}
       {completed ? (
@@ -201,14 +189,16 @@ export function WorkspaceImport({
           </ActionButton>
         </>
       ) : active ? (
-        <ActionButton
-          type="button"
-          variant="ghost"
-          disabled={!job}
-          onClick={() => void action("cancel")}
-        >
-          Cancel preparation
-        </ActionButton>
+        inline ? null : (
+          <ActionButton
+            type="button"
+            variant="ghost"
+            disabled={!job}
+            onClick={() => void action("cancel")}
+          >
+            Cancel preparation
+          </ActionButton>
+        )
       ) : current.inspection ? (
         <DatasetConfiguration
           key={current.id}
@@ -224,6 +214,29 @@ export function WorkspaceImport({
           Inspect again
         </ActionButton>
       )}
+    </>
+  );
+  return inline ? (
+    content
+  ) : (
+    <PanelShell
+      open
+      title={completed ? `${item.label} is ready` : `Prepare ${item.label}`}
+      onOpenChange={(open) => {
+        if (!open) {
+          if (completed) onPrepared(completed);
+          else onClose();
+        }
+      }}
+    >
+      <p>Your original is preserved. Preparation runs locally.</p>
+      <a
+        href={`/api/data-library/${encodeURIComponent(item.id)}/original`}
+        download
+      >
+        Download original
+      </a>
+      {content}
     </PanelShell>
   );
 }

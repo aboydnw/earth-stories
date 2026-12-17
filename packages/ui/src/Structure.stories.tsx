@@ -211,3 +211,29 @@ export const DatasetActions: Story = {
     </div>
   ),
 };
+
+export const CancelUpload: Story = {
+  render: function Render() {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <ActionButton
+          type="button"
+          variant="surface"
+          onClick={() => setOpen(true)}
+        >
+          Cancel upload
+        </ActionButton>
+        <ConfirmDialog
+          open={open}
+          title="Cancel upload and remove files?"
+          description="This stops upload and preparation and removes every dataset in this new batch, including files that are already ready. Original files on your computer and existing datasets are not removed."
+          confirmLabel="Cancel upload and remove files"
+          cancelLabel="Keep uploading"
+          onConfirm={() => setOpen(false)}
+          onOpenChange={setOpen}
+        />
+      </>
+    );
+  },
+};

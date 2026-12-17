@@ -638,6 +638,18 @@ export async function listWorkspaceData() {
     })
     .parse(await request<unknown>("/api/data-library"));
 }
+export const createUploadBatch = () =>
+  request<{ id: string }>("/api/data-upload-batches", { method: "POST" });
+export const cancelUploadBatch = (id: string) =>
+  request<{ removed: string[] }>(
+    `/api/data-upload-batches/${encodeURIComponent(id)}/cancel`,
+    { method: "POST" },
+  );
+export const finishUploadBatch = (id: string) =>
+  request(`/api/data-upload-batches/${encodeURIComponent(id)}/finish`, {
+    method: "POST",
+  });
+
 export async function deleteWorkspaceData(id: string): Promise<void> {
   await request(`/api/data-library/${encodeURIComponent(id)}`, {
     method: "DELETE",

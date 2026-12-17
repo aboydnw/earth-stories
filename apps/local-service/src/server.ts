@@ -1,3 +1,4 @@
+import { UploadBatches } from "./upload-batches.js";
 import { WorkspaceImports } from "@earth-stories/project-store";
 import { rawDatasetFormat } from "@earth-stories/story-schema";
 import { z } from "zod";
@@ -300,6 +301,24 @@ export function createLocalServer(
   );
   const conversionJobs = jobs.conversion;
   const pagesJobs = jobs.pages;
+  const uploadBatches = new UploadBatches(async (id) => {
+    await conversionJobs.discardWorkspaceSource(id);
+    const imports = new WorkspaceImports(store.root);
+    const library = new WorkspaceDataStore(store.root);
+    try {
+      if (await imports.isPending(id))
+        await imports.removePending(id, () => store.workspaceDataUsage(id));
+      else await library.remove(id, () => store.workspaceDataUsage(id));
+    } catch (cause) {
+      if (!(
+        cause &&
+        typeof cause === "object" &&
+        "code" in cause &&
+        cause.code === "ENOENT"
+      ))
+        throw cause;
+    }
+  });
   const immutableEditorPaths = config.editorDirectory
     ? loadImmutableEditorPaths(config.editorDirectory)
     : Promise.resolve(new Set<string>());
@@ -481,41 +500,71 @@ export function createLocalServer(
         });
         return;
       }
-      if (url.pathname === "/api/data-library" && request.method === "POST") {
-        const filename = url.searchParams.get("filename");
-        if (
-          filename &&
-          rawDatasetFormat(
-            filename,
-            Number(
-              request.headers["content-length"] ?? Number.MAX_SAFE_INTEGER,
-            ),
-          )
-        ) {
-          const item = await imports.importFile(
-            filename,
-            request,
-            config.limits.maxAssetBytes,
-          );
-          await conversionJobs.createWorkspaceImport(item.id, "inspect");
-          json(response, 201, item);
-          return;
+      if (
+        url.pathname === "/api/data-upload-batches" &&
+        request.method === "POST"
+      ) {
+        json(response, 201, { id: uploadBatches.create() });
+        return;
+      }
+      const uploadBatchAction = url.pathname.match(
+        /^\/api\/data-upload-batches\/([^/]+)\/(cancel|finish)$/,
+      );
+      if (uploadBatchAction && request.method === "POST") {
+        const id = decodeURIComponent(uploadBatchAction[1]);
+        if (uploadBatchAction[2] === "cancel")
+          json(response, 200, { removed: await uploadBatches.cancel(id) });
+        else {
+          uploadBatches.finish(id);
+          json(response, 200, { completed: true });
         }
-        const source = filename
-          ? await library.importFile(
+        return;
+      }
+      if (url.pathname === "/api/data-library" && request.method === "POST") {
+        const upload = async (record: (id: string) => void) => {
+          const filename = url.searchParams.get("filename");
+          if (
+            filename &&
+            rawDatasetFormat(
+              filename,
+              Number(
+                request.headers["content-length"] ?? Number.MAX_SAFE_INTEGER,
+              ),
+            )
+          ) {
+            const item = await imports.importFile(
               filename,
               request,
               config.limits.maxAssetBytes,
-            )
-          : await library.connect(
-              await readJson(request, config.limits.maxBodyBytes),
             );
-        if (
-          filename &&
-          (source.kind === "cog" || filename.toLowerCase().endsWith(".zip"))
-        )
-          await conversionJobs.createWorkspacePreparation(source.id);
-        json(response, 201, source);
+            record(item.id);
+            await conversionJobs.createWorkspaceImport(item.id, "inspect");
+            return item;
+          }
+          const source = filename
+            ? await library.importFile(
+                filename,
+                request,
+                config.limits.maxAssetBytes,
+              )
+            : await library.connect(
+                await readJson(request, config.limits.maxBodyBytes),
+              );
+          if (filename) record(source.id);
+          if (
+            filename &&
+            (source.kind === "cog" || filename.toLowerCase().endsWith(".zip"))
+          )
+            await conversionJobs.createWorkspacePreparation(source.id);
+          return source;
+        };
+        const batchId = url.searchParams.get("batchId");
+        if (batchId && !url.searchParams.get("filename"))
+          throw Error("Upload sessions only accept local files.");
+        const result = batchId
+          ? await uploadBatches.upload(batchId, () => request.destroy(), upload)
+          : await upload(() => {});
+        json(response, 201, result);
         return;
       }
       const importAction = url.pathname.match(

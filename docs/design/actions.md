@@ -246,3 +246,10 @@ with story links. Service-side reference checks remain authoritative even when
 some stories could not load. Story-owned sources offer Manage in story, and
 catalog examples are read-only. The `DatasetActions` Storybook fixture covers
 long names, used and unused data, local downloads, and remote connections.
+
+Upload cancellation uses `ConfirmDialog` with a specific destructive action
+(**Cancel upload and remove files**) and `cancelLabel="Keep uploading"` for the
+safe alternative. The latter dismisses the confirmation without cancelling the
+batch. During cleanup both actions are disabled; a cleanup failure offers retry,
+with **Back** returning to the stopped batch. The `CancelUpload` Storybook fixture
+covers this label distinction. Existing confirmations retain **Cancel** by default.

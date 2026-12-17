@@ -7,6 +7,7 @@ export function uploadDataset(
   file: File,
   onProgress?: (bytes: number) => void,
   signal?: AbortSignal,
+  batchId?: string,
 ) {
   return new Promise<
     ReturnType<typeof projectSourceSchema.parse> | DatasetImport
@@ -20,7 +21,7 @@ export function uploadDataset(
     }
     xhr.open(
       "POST",
-      `/api/data-library?filename=${encodeURIComponent(file.name)}`,
+      `/api/data-library?filename=${encodeURIComponent(file.name)}${batchId ? `&batchId=${encodeURIComponent(batchId)}` : ""}`,
     );
     xhr.setRequestHeader(
       "Content-Type",

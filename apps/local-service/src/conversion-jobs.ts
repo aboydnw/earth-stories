@@ -55,6 +55,8 @@ export class ConversionJobs {
   readonly #runtime: ConversionRuntime;
   readonly #store: ProjectStore;
   readonly #stat: (path: string) => Promise<Stats>;
+  readonly #discardingSources = new Set<string>();
+  readonly #settledWaiters = new Map<string, Set<() => void>>();
   #accepting = true;
   #executionTail: Promise<void> = Promise.resolve();
 
@@ -103,6 +105,7 @@ export class ConversionJobs {
     const request = this.#requests.get(id);
     if (
       !this.#accepting ||
+      this.#discardingSources.has(this.#workspaceSources.get(id) ?? "") ||
       !snapshot ||
       !request ||
       (snapshot.status !== "failed" && snapshot.status !== "cancelled") ||
@@ -140,6 +143,23 @@ export class ConversionJobs {
     return new Promise((resolveIdle) => this.#idleWaiters.add(resolveIdle));
   }
 
+  async discardWorkspaceSource(sourceId: string): Promise<void> {
+    this.#discardingSources.add(sourceId);
+    const waits: Promise<void>[] = [];
+    for (const [id, source] of this.#workspaceSources) {
+      if (source !== sourceId || !this.#controllers.has(id)) continue;
+      waits.push(
+        new Promise<void>((resolve) => {
+          const waiters = this.#settledWaiters.get(id) ?? new Set();
+          waiters.add(resolve);
+          this.#settledWaiters.set(id, waiters);
+        }),
+      );
+      this.cancel(id);
+    }
+    await Promise.all(waits);
+  }
+
   workspaceJob(sourceId: string): ConversionJobSnapshot | null {
     const entries = [...this.#workspaceSources.entries()].reverse();
     const match = entries.find(([, source]) => source === sourceId);
@@ -172,6 +192,8 @@ export class ConversionJobs {
       throw new Error(
         "The local service is shutting down and cannot start new jobs.",
       );
+    if (this.#discardingSources.has(sourceId))
+      throw Error("This upload is being removed.");
     // Repeated clicks/reconnecting clients reattach to the same active preparation.
     for (const [id, existing] of this.#workspaceSources) {
       if (
@@ -212,6 +234,8 @@ export class ConversionJobs {
     if (existing && this.#controllers.has(existing.id)) return existing;
     if (operation === "prepare" && options !== undefined)
       await imports.configure(id, options);
+    if (this.#discardingSources.has(id))
+      throw Error("This upload is being removed.");
     const jobId = crypto.randomUUID();
     const now = new Date().toISOString();
     const snapshot: ConversionJobSnapshot = {
@@ -519,8 +543,14 @@ export class ConversionJobs {
     this.#executionTail = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await previous;
+    let stopWaiting!: () => void;
+    const aborted = new Promise<void>((resolve) => {
+      stopWaiting = resolve;
+    });
+    controller.signal.addEventListener("abort", stopWaiting, { once: true });
+    if (controller.signal.aborted) stopWaiting();
     try {
+      await Promise.race([previous, aborted]);
       controller.signal.throwIfAborted();
       snapshot.status = "running";
       snapshot.updatedAt = new Date().toISOString();
@@ -593,7 +623,13 @@ export class ConversionJobs {
     } finally {
       snapshot.updatedAt = new Date().toISOString();
       this.#controllers.delete(snapshot.id);
-      release();
+      controller.signal.removeEventListener("abort", stopWaiting);
+      // A cancelled queued job settles immediately without letting later jobs
+      // overtake the worker that is still running before it.
+      void previous.then(release);
+      for (const settled of this.#settledWaiters.get(snapshot.id) ?? [])
+        settled();
+      this.#settledWaiters.delete(snapshot.id);
       if (this.#controllers.size === 0) {
         for (const resolveIdle of this.#idleWaiters) resolveIdle();
         this.#idleWaiters.clear();
