@@ -494,6 +494,29 @@ def main(raw: dict[str, Any]) -> None:
 
     tools: list[dict[str, str]] = []
     warnings: list[str] = []
+    if options.get("workspaceImport"):
+        from import_formats import inspect_input, prepare_input
+        if request.capability.value == "pointcloud":
+            tools = [{"name": "PDAL", "version": tool_version(["pdal", "--version"])}]
+        else:
+            from osgeo import gdal
+            tools = [{"name": "GDAL", "version": gdal.VersionInfo("--version")}]
+            if request.capability.value == "multidim":
+                import xarray
+                tools.append({"name": "xarray", "version": xarray.__version__})
+        if request.operation.value == "inspect":
+            output = inspect_input(path)
+        elif request.operation.value == "prepare":
+            output_path = Path(str(options["outputPath"]))
+            prepare_input(path, output_path, options["configuration"])
+            emit({"protocol": PROTOCOL, "requestId": request_id, "type": "progress", "stage": "verifying", "completed": 0, "total": 1, "unit": "steps", "message": "Checking prepared dataset"})
+            if not output_path.is_file() or output_path.stat().st_size == 0:
+                raise ValueError("Prepared output is missing or empty")
+            output = {"path": str(output_path), "sizeBytes": output_path.stat().st_size}
+        else:
+            raise ValueError("Unsupported workspace import operation")
+        emit({"protocol": PROTOCOL, "requestId": request_id, "type": "result", "status": "succeeded", "output": output, "tools": tools, "warnings": warnings})
+        return
     if request.operation.value in ("inspect", "configure"):
         if request.capability.value == "multidim":
             output, tools = inspect_multidim(path)

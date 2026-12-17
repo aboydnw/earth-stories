@@ -7,7 +7,8 @@
   "types": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./map": "./src/MapChapter.tsx"
+    "./map": "./src/MapChapter.tsx",
+    "./zarr-coordinates": "./src/zarrCoordinates.ts"
   },
   "dependencies": {
     "@cogeotiff/core": "^9.5.0",

@@ -64,7 +64,13 @@ function parseArguments(argv) {
   if (outputParts.at(-1) !== "resources" || outputParts.at(-2) !== "build") {
     throw new Error("The staging output must end in build/resources");
   }
-  return { output, repository, rasterBundle: values.get("raster-bundle") };
+  return {
+    output,
+    repository,
+    rasterBundle: values.get("raster-bundle"),
+    multidimBundle: values.get("multidim-bundle"),
+    pointcloudBundle: values.get("pointcloud-bundle"),
+  };
 }
 
 async function assertInputs(repository) {
@@ -102,7 +108,13 @@ async function sha256(path) {
     .digest("hex");
 }
 
-async function stage({ output, repository, rasterBundle }) {
+async function stage({
+  output,
+  repository,
+  rasterBundle,
+  multidimBundle,
+  pointcloudBundle,
+}) {
   await assertInputs(repository);
   const temporary = `${output}.tmp-${process.pid}`;
   const backup = `${output}.backup-${process.pid}`;
@@ -113,6 +125,12 @@ async function stage({ output, repository, rasterBundle }) {
     for (const [source, destination] of [
       ...resources,
       ...(rasterBundle ? [[resolve(rasterBundle), "conversion/raster"]] : []),
+      ...(multidimBundle
+        ? [[resolve(multidimBundle), "conversion/multidim"]]
+        : []),
+      ...(pointcloudBundle
+        ? [[resolve(pointcloudBundle), "conversion/pointcloud"]]
+        : []),
     ]) {
       const sourcePath = resolve(repository, source);
       const destinationPath = join(temporary, destination);
@@ -121,6 +139,8 @@ async function stage({ output, repository, rasterBundle }) {
       await cp(sourcePath, destinationPath, {
         recursive: sourceMetadata.isDirectory(),
         errorOnExist: true,
+        filter: (path) =>
+          !path.split(sep).includes("__pycache__") && !path.endsWith(".pyc"),
       });
     }
     const files = await listFiles(temporary);

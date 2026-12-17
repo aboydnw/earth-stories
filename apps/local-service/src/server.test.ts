@@ -746,6 +746,7 @@ it("adds shared data without a story, attaches without a client save, and serves
     const source = (await response.json()) as { id: string; path: string };
     expect(await (await fetch(`${origin}/api/data-library`)).json()).toEqual({
       sources: [source],
+      imports: [],
       invalidEntries: [],
     });
     const story = await store.create({ title: "Shared map" });

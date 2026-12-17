@@ -162,7 +162,14 @@ export class BundledRaster {
       await access(python);
       await run(
         python,
-        ["-c", "import rasterio, rio_cogeo, pydantic; from osgeo import gdal"],
+        [
+          "-c",
+          manifest.capability === "pointcloud"
+            ? "import pdal, pydantic"
+            : manifest.capability === "multidim"
+              ? "import xarray, h5netcdf, netCDF4, rasterio, rio_cogeo, pydantic"
+              : "import rasterio, rio_cogeo, pydantic; from osgeo import gdal",
+        ],
         rasterEnvironment(prefix),
       );
       signal?.throwIfAborted();

@@ -34,6 +34,7 @@ export async function bundleRaster(
     Object.keys(targets).find(
       (k) => targets[k][0] === `${process.platform}-${process.arch}`,
     ),
+  capability = "raster",
 ) {
   if (!targets[platform])
     throw Error(`Unsupported raster bundle platform: ${platform}`);
@@ -41,7 +42,9 @@ export async function bundleRaster(
     (v) => v[0] === `${process.platform}-${process.arch}`,
   );
   if (!host) throw Error("Unsupported raster bundler host");
-  const output = join(root, "apps/desktop/build/raster", platform);
+  if (!["raster", "multidim", "pointcloud"].includes(capability))
+    throw Error("Unsupported bundle capability");
+  const output = join(root, `apps/desktop/build/${capability}`, platform);
   const cache = join(root, "apps/desktop/build/raster-cache");
   await mkdir(cache, { recursive: true });
   async function binary(name) {
@@ -86,7 +89,7 @@ export async function bundleRaster(
       pack,
       [
         "--environment",
-        "raster",
+        capability,
         "--platform",
         platform,
         "--output-file",
@@ -111,6 +114,7 @@ export async function bundleRaster(
       JSON.stringify(
         {
           version: 1,
+          capability,
           platform: targets[platform][0],
           lockSha256,
           manifestSha256,
@@ -123,7 +127,7 @@ export async function bundleRaster(
     );
     await writeFile(
       join(temporary, "NOTICES.txt"),
-      "Raster environment packages are pinned in the adjacent pixi.lock. The archive retains the original conda packages, including their info/licenses and package metadata.\nPixi-pack and pixi-unpack: BSD-3-Clause, Copyright (c) QuantCo contributors. See PIXI_PACK_LICENSE.\n",
+      `${capability} environment packages are pinned in the adjacent pixi.lock. The archive retains the original conda packages, including their info/licenses and package metadata.\nPixi-pack and pixi-unpack: BSD-3-Clause, Copyright (c) QuantCo contributors. See PIXI_PACK_LICENSE.\n`,
     );
     const licenseResponse = await fetch(
       "https://raw.githubusercontent.com/Quantco/pixi-pack/v0.7.12/LICENSE",

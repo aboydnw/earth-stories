@@ -222,3 +222,19 @@ Those gates above remain open and need their own installed-app capture evidence.
 
 Linux automated packaging and conversion evidence belongs in the PR; it does
 not check off these target-machine release gates.
+
+## Expanded data-import runtimes (PR #63)
+
+The packaging hook now requires matching `raster`, `multidim` and `pointcloud`
+archives. Linux x64 generated-fixture operations cover CSV/TSV, GPKG vectors and
+rasters, KML/KMZ, FlatGeobuf, static/timed GPX, regular NetCDF/HDF5 slices and
+LAS-to-COPC/existing-COPC reuse. Browser proofs cover preview and exported maps;
+these are development proofs, not signed installed-app certification.
+
+Before release, repeat native fixture operations and first-use extraction in the
+installed application on macOS arm64/x64 and Windows x64. Confirm each runtime's
+upstream notices, scratch-space behavior, cancellation, update cleanup and no
+network/package prompt. Do not infer those platform passes from Linux packaging
+or a successful version probe. The new archives add approximately 528 MiB
+compressed in aggregate on Linux; installer size and extracted disk use need to
+remain visible in release review.

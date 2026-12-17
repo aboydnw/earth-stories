@@ -44,6 +44,7 @@ export function ZarrOverlay({
   }, [maps]);
   useEffect(() => {
     let active = true;
+    setOpened(null);
     (async () => {
       try {
         const result = await openZarrVariable(
@@ -113,6 +114,8 @@ export function ZarrOverlay({
           asset.presentation.rescale,
         ])}`,
         node: opened.node,
+        maxRequests: 6,
+        maxCacheByteSize: 128 * 1024 * 1024,
         variable: opened.variable,
         selection,
         opacity: asset.presentation.opacity,
@@ -134,9 +137,25 @@ export function ZarrOverlay({
             : undefined),
         getTileData: async (array, options) => {
           try {
-            const chunk = (await zarr.get(array, options.sliceSpec)) as {
+            // A small requested window can still decode a very large native chunk.
+            const chunkCells = array.chunks.reduce(
+              (total, size) => total * size,
+              1,
+            );
+            if (
+              !Number.isSafeInteger(chunkCells) ||
+              chunkCells * 8 > 64 * 1024 * 1024 ||
+              options.width * options.height > 4 * 1024 * 1024
+            )
+              throw new Error(
+                "This Zarr chunk is too large for interactive viewing. Connect a rechunked store with smaller spatial chunks or overviews.",
+              );
+            const chunk = (await zarr.get(array, options.sliceSpec, {
+              signal: options.signal,
+            })) as {
               data: ArrayLike<number>;
             };
+            options.signal?.throwIfAborted();
             const normalized = new Uint8Array(options.width * options.height);
             for (let index = 0; index < normalized.length; index += 1) {
               const value = Number(chunk.data[index]);
@@ -165,10 +184,12 @@ export function ZarrOverlay({
                 },
               }) as Texture,
               device: options.device,
+              byteLength: normalized.byteLength,
               width: options.width,
               height: options.height,
             };
           } catch (cause) {
+            if (options.signal?.aborted) throw cause;
             onError(
               cause instanceof Error
                 ? cause.message

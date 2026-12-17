@@ -48,3 +48,17 @@ DuckDB or PyArrow. Other vector conversions keep the vector environment.
 The ZIP contains one complete shapefile with CRS; conversion uses an explicit
 zoom 0–14 profile and validates PMTiles before atomically promoting the map copy.
 The unchanged ZIP remains a downloadable original, never a viewer fallback.
+
+## Amendment: included scientific and point-cloud tools (2026-12-17)
+
+Packaged desktop resources now include separate locked `raster`, `multidim` and
+`pointcloud` archives. Workspace imports reuse GDAL for CSV/TSV, GeoPackage,
+KML/KMZ, FlatGeobuf, GPX static maps and large GeoJSON; xarray prepares selected
+regular scientific slices and PDAL prepares COPC. All three capabilities unpack
+locally without a per-import package download. Development provisioning remains
+available. The target guard checks every archive's platform before packaging.
+Linux archives measured approximately 131, 159 and 238 MiB compressed respectively;
+this duplication is explicit, pending a separately measured consolidation design.
+Package-specific notices travel with each archive. Target-machine and licensing
+release gates remain authoritative; Linux development proofs do not establish
+macOS/Windows installed-app support.

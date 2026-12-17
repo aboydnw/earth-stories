@@ -1,4 +1,10 @@
 import {
+  ZarrConnectionConfiguration,
+  type ZarrConfiguration,
+} from "./ZarrConnectionConfiguration";
+import { WorkspaceImport } from "./WorkspaceImport";
+import type { DatasetImport } from "@earth-stories/story-schema";
+import {
   DatasetFilePicker,
   DatasetImportProgress,
   formatDatasetBytes,
@@ -117,6 +123,27 @@ export function DataWorkspace({
   selectedDatasetId: string | null;
   onDatasetChange: (id: string | null) => void;
 }) {
+  const [rawImports, setRawImports] = useState<DatasetImport[]>([]);
+  const [activeImport, setActiveImport] = useState<DatasetImport | null>(null);
+  const [deleteImport, setDeleteImport] = useState<DatasetImport | null>(null);
+  useEffect(() => {
+    if (!rawImports.length) return;
+    const timer = setInterval(() => {
+      listWorkspaceData()
+        .then(({ sources, imports }) => {
+          setLibrarySources(sources);
+          setRawImports(imports ?? []);
+        })
+        .catch((cause) =>
+          setLibraryError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not refresh preparation status",
+          ),
+        );
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [rawImports.length]);
   const [preparations, setPreparations] = useState<
     Record<string, { source: ProjectSource; openRequest: number }>
   >({});
@@ -162,6 +189,8 @@ export function DataWorkspace({
   const [addOpen, setAddOpen] = useState(false);
   const [addMode, setAddMode] = useState<"upload" | "connect">("upload");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [zarrConfiguration, setZarrConfiguration] =
+    useState<ZarrConfiguration | null>(null);
   const [connectedUrl, setConnectedUrl] = useState("");
   const [connectedKind, setConnectedKind] = useState<ConnectableKind>("cog");
   const [connectionDiscovery, setConnectionDiscovery] = useState<Awaited<
@@ -182,6 +211,7 @@ export function DataWorkspace({
       .then(
         ({
           sources,
+          imports,
           invalidEntries,
           pendingPreparationIds,
           pendingRasterIds,
@@ -189,6 +219,7 @@ export function DataWorkspace({
           pendingPreparationIds ??= pendingRasterIds ?? [];
           if (active) {
             setLibrarySources(sources);
+            setRawImports(imports ?? []);
             setInvalidEntries(invalidEntries);
             setPendingPreparationIds(pendingPreparationIds);
             for (const source of sources)
@@ -293,7 +324,10 @@ export function DataWorkspace({
     try {
       setAddPending(true);
       setAddError(null);
-      const discovery = await discoverSource(connectedUrl.trim());
+      const discovery = await discoverSource(
+        connectedUrl.trim(),
+        connectedKind === "zarr" ? "zarr" : undefined,
+      );
       setConnectionDiscovery(discovery);
       if (discovery.kind !== "unknown") setConnectedKind(discovery.kind);
     } catch (cause) {
@@ -319,18 +353,42 @@ export function DataWorkspace({
         if (!file) return;
         const controller = new AbortController();
         uploadController.current = controller;
-        source = await uploadWorkspaceData(
+        const uploaded = await uploadWorkspaceData(
           file,
           setUploadedBytes,
           controller.signal,
         );
+        if (uploaded.kind === "dataset-import") {
+          setRawImports((items) => [...items, uploaded]);
+          setActiveImport(uploaded);
+          setAddOpen(false);
+          setUploadFile(null);
+          return;
+        }
+        source = uploaded;
       } else {
+        const connected = connectedSource(
+          connectedUrl.trim(),
+          connectedKind,
+          connectionDiscovery,
+        );
+        if (connected.kind === "zarr" && !zarrConfiguration)
+          throw Error(
+            "Inspect and configure the Zarr variable and spatial grid first.",
+          );
         source = await connectWorkspaceData(
-          connectedSource(
-            connectedUrl.trim(),
-            connectedKind,
-            connectionDiscovery,
-          ),
+          connected.kind === "zarr"
+            ? {
+                ...connected,
+                ...zarrConfiguration!,
+                provenance: {
+                  ...connected.provenance,
+                  transformations: [
+                    "Author reviewed Zarr variable, indices and spatial metadata for this connection.",
+                  ],
+                },
+              }
+            : connected,
         );
       }
       setLibrarySources((current) => [...current, source]);
@@ -467,6 +525,40 @@ export function DataWorkspace({
               </div>
               <span>Select a source to inspect it on an interactive map.</span>
             </header>
+            {rawImports.length ? (
+              <section aria-label="Datasets awaiting preparation">
+                <h2>Datasets awaiting preparation</h2>
+                {rawImports.map((item) => (
+                  <div key={item.id} className="chapter-editor-fields">
+                    <span>{item.label}</span>
+                    <ActionButton
+                      type="button"
+                      variant="surface"
+                      onClick={() => setActiveImport(item)}
+                    >
+                      Configure dataset
+                    </ActionButton>
+                    <a
+                      href={`/api/data-library/${encodeURIComponent(item.id)}/original`}
+                      download
+                    >
+                      Download original
+                    </a>
+                    <ActionButton
+                      type="button"
+                      variant="ghost"
+                      tone="danger"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteImport(item);
+                      }}
+                    >
+                      Delete dataset
+                    </ActionButton>
+                  </div>
+                ))}
+              </section>
+            ) : null}
             {loading ? (
               <div className="data-workspace__state">
                 <BrandSpinner size="md" label="Loading data library" />
@@ -660,6 +752,16 @@ export function DataWorkspace({
                     {addPending ? "Inspecting…" : "Inspect connection"}
                   </ActionButton>
                 </div>
+                {connectedKind === "zarr" ? (
+                  <ZarrConnectionConfiguration
+                    key={
+                      connectedUrl +
+                      JSON.stringify(connectionDiscovery?.details)
+                    }
+                    discovery={connectionDiscovery}
+                    onChange={setZarrConfiguration}
+                  />
+                ) : null}
                 {connectionDiscovery ? (
                   <StatePanel
                     compact
@@ -704,7 +806,10 @@ export function DataWorkspace({
                 type="submit"
                 disabled={
                   addPending ||
-                  (addMode === "upload" ? !uploadFile : !connectedUrl.trim())
+                  (addMode === "upload"
+                    ? !uploadFile
+                    : !connectedUrl.trim() ||
+                      (connectedKind === "zarr" && !zarrConfiguration))
                 }
               >
                 {addPending ? "Adding data…" : "Add data"}
@@ -762,6 +867,59 @@ export function DataWorkspace({
           }
         }}
       />
+      <ConfirmDialog
+        error={deleteError}
+        loading={deletePending}
+        open={!!deleteImport}
+        onOpenChange={(open) => {
+          if (!open) setDeleteImport(null);
+        }}
+        title="Delete dataset?"
+        description="This removes the managed original and any incomplete preparation."
+        confirmLabel="Delete dataset"
+        onConfirm={async () => {
+          if (!deleteImport) return;
+          setDeletePending(true);
+          setDeleteError(null);
+          try {
+            await deleteWorkspaceData(deleteImport.id);
+            setRawImports((items) =>
+              items.filter((item) => item.id !== deleteImport.id),
+            );
+            setDeleteImport(null);
+          } catch (e) {
+            setDeleteError(
+              e instanceof Error ? e.message : "Could not delete dataset",
+            );
+          } finally {
+            setDeletePending(false);
+          }
+        }}
+      />
+      {activeImport ? (
+        <WorkspaceImport
+          key={activeImport.id}
+          item={activeImport}
+          onClose={() => setActiveImport(null)}
+          onUpdated={(item) => {
+            setRawImports((items) =>
+              items.map((old) => (old.id === item.id ? item : old)),
+            );
+            setActiveImport(item);
+          }}
+          onPrepared={(source) => {
+            setLibrarySources((items) => [
+              ...items.filter((item) => item.id !== source.id),
+              source,
+            ]);
+            setRawImports((items) =>
+              items.filter((item) => item.id !== source.id),
+            );
+            setActiveImport(null);
+            setAddNotice(`${source.label} is ready to use.`);
+          }}
+        />
+      ) : null}
       {Object.values(preparations).map(({ source, openRequest }) => (
         <WorkspaceRasterPreparation
           key={source.id}
@@ -838,6 +996,7 @@ function DataMapViewer({
       ? sourceChapter.camera
       : defaultCamera;
   const compiled = useMemo(() => {
+    if (item.source.kind === "csv") return { manifest: null, error: null };
     try {
       return {
         manifest: compileProject({
@@ -1020,18 +1179,20 @@ function DataMapViewer({
               />
             )}
           </PanelShell>
-          <label>
-            Layer opacity
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={opacity}
-              onChange={(event) => setOpacity(Number(event.target.value))}
-            />
-            <small>{Math.round(opacity * 100)}%</small>
-          </label>
+          {item.source.kind !== "csv" ? (
+            <label>
+              Layer opacity
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={opacity}
+                onChange={(event) => setOpacity(Number(event.target.value))}
+              />
+              <small>{Math.round(opacity * 100)}%</small>
+            </label>
+          ) : null}
           {item.source.kind === "cog" && colorRampAvailable ? (
             <FormField label="Color ramp">
               <SelectInput
@@ -1115,7 +1276,12 @@ function DataMapViewer({
           className="data-map-viewer__map story-map-theme"
           aria-label="Dataset map"
         >
-          {asset ? (
+          {item.source.kind === "csv" ? (
+            <div className="data-workspace__state">
+              This table is ready for chart chapters. Add it to a story to build
+              a chart; it has no map geometry.
+            </div>
+          ) : asset ? (
             <Suspense
               fallback={
                 <div className="data-workspace__state">

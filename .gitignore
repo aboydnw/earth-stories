@@ -24,3 +24,6 @@ fixtures/*/.earth-stories-cache/
 # Rebuildable native raster packaging inputs
 apps/desktop/build/raster/
 apps/desktop/build/raster-cache/
+
+apps/desktop/build/multidim/
+apps/desktop/build/pointcloud/

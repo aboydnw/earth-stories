@@ -1,3 +1,4 @@
+import { RAW_DATA_EXTENSIONS } from "@earth-stories/story-schema";
 // Import interaction adapted from CNG Sandbox (fd4845c): FileUploader and
 // ProgressTracker. Copyright (c) 2025 Anthony Boyd, MIT; see THIRD_PARTY_NOTICES.
 import { useRef, useState } from "react";
@@ -9,7 +10,8 @@ import {
   type TaskProgressStep,
 } from "@earth-stories/ui";
 export const DATASET_ACCEPT =
-  ".tif,.tiff,.geojson,.json,.pmtiles,.parquet,.zip";
+  ".tif,.tiff,.geojson,.json,.pmtiles,.parquet,.geoparquet,.zip," +
+  RAW_DATA_EXTENSIONS.map((ext) => "." + ext).join(",");
 export function formatDatasetBytes(bytes: number) {
   if (bytes < 1000) return `${bytes} B`;
   if (bytes < 1_000_000) return `${(bytes / 1000).toFixed(1)} KB`;
@@ -37,7 +39,7 @@ export function DatasetFilePicker({
     const ext = next.name.slice(next.name.lastIndexOf(".")).toLowerCase();
     if (!DATASET_ACCEPT.split(",").includes(ext)) {
       setError(
-        "This file type is not supported here. Choose GeoTIFF, GeoJSON, PMTiles, GeoParquet or a zipped shapefile.",
+        "Choose a supported geospatial file. Use a connection for Zarr stores.",
       );
       return;
     }
@@ -66,7 +68,7 @@ export function DatasetFilePicker({
     >
       <FormField
         label="Local dataset"
-        hint="GeoTIFF, GeoJSON, PMTiles, GeoParquet or a zipped shapefile. TIFFs become COGs and shapefiles become PMTiles automatically; originals stay available to download."
+        hint="GeoTIFF, GeoJSON, CSV/TSV, GeoPackage, KML/KMZ, FlatGeobuf, GPX, NetCDF/HDF5, LAS/LAZ, PMTiles, GeoParquet or a zipped shapefile. Originals stay available to download. Use a connection for Zarr."
         required
       >
         <FileInput

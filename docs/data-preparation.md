@@ -1,19 +1,84 @@
 # Data preparation
 
-Earth Stories prepares raw geospatial data locally and keeps both the input and
-prepared output inside the author's project. Nothing is uploaded. Desktop TIFF preparation uses the included raster tools without an installation
-prompt. ZIP-to-PMTiles conversion reuses GDAL from those same tools. Other capabilities disclose their estimated installed size and provision
-a pinned Pixi environment on first use; later jobs reuse the environment. A failed provision or conversion is
-visible, retryable, and never turns a partial output into a project source.
+Earth Stories copies local inputs into the managed workspace library, retains the
+unchanged original for **Download original**, and prepares a separate display
+asset. Nothing is uploaded to a hosted conversion service. A dataset becomes
+available to stories only after preparation and validation succeed. Failed or
+cancelled imports retain their original and configuration for retry.
 
-| Input                | Prepared output                    | Primary tools                               |
-| -------------------- | ---------------------------------- | ------------------------------------------- |
-| GeoTIFF              | validated COG                      | rio-cogeo, rasterio, GDAL                   |
-| Shapefile / GeoJSON  | GeoParquet or PMTiles              | DuckDB Spatial, GDAL PMTiles; GDAL fallback |
-| CSV with coordinates | GeoParquet or PMTiles              | DuckDB Spatial, GDAL PMTiles                |
-| NetCDF / HDF5        | selected 2D slice as validated COG | xarray, rasterio, rio-cogeo, GDAL           |
-| LAS / LAZ            | COPC                               | PDAL                                        |
-| GPX                  | trajectory sidecar JSON            | Earth Stories local worker                  |
+Packaged desktop builds include the pinned raster, multidimensional and
+point-cloud runtimes. First use extracts these application resources locally;
+it does not download packages or ask authors to install GDAL/PDAL. Development
+checkouts may still need the existing consented environment setup. Installed-app
+and target-platform validation remain separate release gates.
+
+| Local input                                      | Choice and prepared representation                                              |
+| ------------------------------------------------ | ------------------------------------------------------------------------------- |
+| GeoTIFF                                          | Automatic validated COG                                                         |
+| Zipped shapefile                                 | One complete shapefile with CRS → PMTiles                                       |
+| CSV / TSV                                        | Explicit XY or WKT columns and CRS → PMTiles; table-only → CSV for charts       |
+| GeoJSON / JSON                                   | Below 8 MiB uses existing direct import; larger feature collections → PMTiles   |
+| GeoPackage                                       | Select one vector layer → PMTiles or supported raster table → COG               |
+| KML / KMZ                                        | Select vector features → PMTiles; one KML document per KMZ                      |
+| FlatGeobuf                                       | Geographic features → PMTiles                                                   |
+| GPX                                              | Static tracks/routes/waypoints → PMTiles, or observed timed tracks → trajectory |
+| NetCDF (`.nc`, `.nc4`, `.netcdf`)                | Select variable and nonspatial indices → COG                                    |
+| HDF5 (`.h5`, `.hdf5`)                            | Select group, compatible variable and indices → COG                             |
+| LAS / LAZ                                        | COPC; an already-valid COPC is checked and reused unchanged                     |
+| PMTiles / GeoParquet (`.parquet`, `.geoparquet`) | Existing prepared-file path                                                     |
+
+These are display derivatives. PMTiles uses zoom levels 0–14 and quantized tile
+geometry; the unchanged original remains the analytical/download source. Table
+attributes are retained as strings to avoid rounding large identifiers. Coordinate
+rows with blank, invalid or out-of-range geometry fail with the offending row;
+there is no silent drop policy. Table-only CSV is for charts, not map viewing.
+
+A GeoPackage import selects one layer/table. Importing another selection currently
+requires another import; shared-original ownership across multiple datasets is
+not implemented. KML scene styles, overlays, models, altitude behavior and timed
+tracks are disclosed as unsupported; NetworkLinks and XML entities are rejected.
+GPX timed playback requires increasing, timezone-qualified timestamps on every
+track point and preserves segment boundaries. Routes and waypoints use static
+maps. No timestamps are invented.
+
+Scientific conversion supports regular, georeferenced, real-valued 2D slices.
+Generic XY arrays need CRS metadata; curvilinear/swath grids, arbitrary HDF5
+containers, external HDF5 links and slices above 512 MiB decoded are rejected.
+Coordinate labels retain their units and calendar; they are not silently converted
+to Gregorian dates. Other variables and timesteps remain in the original.
+LAS waveform formats are unsupported; COPC conversion checks point count, bounds
+and CRS, while the original remains authoritative for all metadata.
+
+Imports stream to disk under the service upload limit. Preparation checks free
+space against three times the original size, stages output, and promotes it only
+after validation. This is a conservative initial estimate, not an exact scratch
+space prediction. Native parsing also bounds archives, metadata and decoded
+array sizes. Cancelling terminates the worker process group and removes staging.
+Deletion in Data and dataset details remains blocked while stories reference the
+dataset; pending imports also support original download and deletion.
+
+## Connected Zarr
+
+Use **Add connection**, choose Zarr, and inspect the store. Consolidated v2/v3
+metadata and direct array URLs can be inspected without enumerating a whole
+store. Nonconsolidated groups require a direct array URL. Choose the variable,
+spatial dimensions, CRS/affine grid, nonspatial indices and color range. Supplied
+spatial metadata must be reviewed; manual overrides are recorded in provenance.
+The app does not scan the cube for statistics.
+
+Small time coordinates (at most 512 values, 12 requests and 1 MiB) can supply
+labels with original units/calendar. Otherwise the selected index is labeled
+explicitly. Browser CORS, codec and chunk errors are shown by the shared map
+viewer. Tile requests pass cancellation signals, use at most six concurrent
+requests and a 128 MiB tile cache; native chunks above a conservative 64 MiB
+decoded estimate are rejected with a rechunking recommendation. These limits do
+not claim universal Zarr/GeoZarr compatibility or an exact total GPU-memory cap.
+
+Zarr remains connected in publications with its exact selection and geography.
+It requires network access and does not become verified offline. Whole-store
+folder/ZIP upload, bulk scientific archives, sensor-specific swath processing,
+private credential distribution and remote raw NetCDF/HDF5/FGB readers remain
+outside this implementation. Prefer hosted COG/Zarr/COPC for very large sources.
 
 Raster preparation also inspects the finished COG for a colour table, a raster
 attribute table, or an integer band with no more than thirty distinct values.
@@ -27,8 +92,8 @@ author chooses a variable and indices for non-spatial dimensions; this release
 stores and prepares that selected 2D slice. Time-series authoring can build on
 the same selection contract later.
 
-Prepared vector output is selected automatically. GeoParquet is the reusable
-feature target; PMTiles is selected for tiled delivery. GDAL's native PMTiles
+Workspace raw vector imports use PMTiles for tiled delivery. Older story-data
+preparation also offers GeoParquet as a reusable feature target. GDAL's native PMTiles
 driver is the v1 implementation, avoiding a mandatory tippecanoe installation.
 See [ADR 0001](adr/0001-conversion-runtime.md) for the tradeoffs.
 

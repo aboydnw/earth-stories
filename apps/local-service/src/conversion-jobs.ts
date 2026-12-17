@@ -11,6 +11,7 @@ import {
 } from "@earth-stories/story-schema";
 import {
   WorkspaceDataStore,
+  WorkspaceImports,
   type ProjectStore,
 } from "@earth-stories/project-store";
 import { ConversionRuntime } from "./conversion-runtime.js";
@@ -198,6 +199,151 @@ export class ConversionJobs {
     return snapshot;
   }
 
+  async createWorkspaceImport(
+    id: string,
+    operation: "inspect" | "prepare",
+    options?: unknown,
+  ): Promise<ConversionJobSnapshot> {
+    if (!this.#accepting) throw Error("The service is shutting down.");
+    const imports = new WorkspaceImports(this.#store.root);
+    await imports.read(id);
+    const existing = this.workspaceJob(id);
+    if (existing && this.#controllers.has(existing.id)) return existing;
+    if (operation === "prepare" && options !== undefined)
+      await imports.configure(id, options);
+    const jobId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const snapshot: ConversionJobSnapshot = {
+      id: jobId,
+      projectId: `workspace:${id}`,
+      status: "queued",
+      events: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.#jobs.set(jobId, snapshot);
+    this.#workspaceSources.set(jobId, id);
+    const request = { workspaceImport: true, operation };
+    this.#requests.set(jobId, request);
+    const controller = new AbortController();
+    this.#controllers.set(jobId, controller);
+    void this.#run(snapshot, request, controller);
+    return snapshot;
+  }
+
+  async #runWorkspaceImport(
+    snapshot: ConversionJobSnapshot,
+    id: string,
+    operation: unknown,
+    signal: AbortSignal,
+  ) {
+    const imports = new WorkspaceImports(this.#store.root);
+    const item = await imports.read(id);
+    const options = item.options;
+    const capability = ["nc", "nc4", "netcdf", "h5", "hdf5"].includes(
+      item.format,
+    )
+      ? "multidim"
+      : ["las", "laz"].includes(item.format)
+        ? "pointcloud"
+        : "raster";
+    let result: Extract<ConversionJobEvent, { type: "result" }> | undefined;
+    const execute = async (input: string, output?: string) => {
+      await this.#runtime.execute(
+        {
+          protocol: CONVERSION_PROTOCOL_VERSION,
+          requestId: snapshot.id,
+          projectId: snapshot.projectId,
+          operation,
+          capability,
+          input: {
+            path: input,
+            filename: item.label,
+            sizeBytes: item.sizeBytes,
+            mediaType: null,
+          },
+          options: {
+            workspaceImport: true,
+            configuration: options,
+            ...(output ? { outputPath: output } : {}),
+          },
+        },
+        (event) => {
+          if (signal.aborted) return;
+          if (event.type === "result") {
+            result = event;
+            return;
+          }
+          if (event.type === "failure") throw Error(event.message);
+          snapshot.events.push(event);
+          snapshot.status =
+            event.type === "provisioning-disclosure"
+              ? "awaiting-approval"
+              : "running";
+          snapshot.updatedAt = new Date().toISOString();
+        },
+        signal,
+      );
+      signal.throwIfAborted();
+      if (!result) throw Error("The worker returned no verified result.");
+    };
+    if (operation === "inspect") {
+      await execute((await imports.original(id)).path);
+      const inspected = await imports.inspect(id, result!.output);
+      const layers = inspected.inspection!.layers;
+      if (
+        ["geojson", "json", "fgb"].includes(item.format) &&
+        layers.length === 1 &&
+        layers[0].kind === "vector" &&
+        layers[0].crs &&
+        !inspected.inspection!.warnings.length
+      ) {
+        await imports.configure(id, { kind: "vector", layer: layers[0].name });
+        await this.#runWorkspaceImport(snapshot, id, "prepare", signal);
+        return;
+      }
+      if (inspected.inspection!.copc) {
+        await imports.configure(id, { kind: "pointcloud" });
+        await this.#runWorkspaceImport(snapshot, id, "prepare", signal);
+        return;
+      }
+      snapshot.events.push({ ...result!, output: { import: inspected } });
+    } else {
+      if (!options) throw Error("Configure this dataset before preparing it.");
+      const target =
+        options.kind === "table-only"
+          ? "csv"
+          : options.kind === "array" || options.kind === "raster-table"
+            ? "cog"
+            : options.kind === "pointcloud"
+              ? "copc"
+              : options.kind === "gpx" && options.mode === "timed"
+                ? "trajectory"
+                : "pmtiles";
+      const source = await imports.prepare(
+        id,
+        target,
+        async (input, output) => {
+          await execute(input, output);
+          if (result!.output.path !== output)
+            throw Error("Unexpected conversion output.");
+          return `Prepared ${item.format} as ${target}; selection: ${JSON.stringify(options)}. Original preserved. Tools: ${result!.tools.map((tool) => `${tool.name} ${tool.version}`).join(", ")}. ${[...(item.inspection?.warnings ?? []), ...result!.warnings].join(" ")}`;
+        },
+        signal,
+      );
+      snapshot.events.push({
+        protocol: CONVERSION_PROTOCOL_VERSION,
+        requestId: snapshot.id,
+        type: "result",
+        status: "succeeded",
+        tools: result?.tools ?? [],
+        warnings: result?.warnings ?? [],
+        output: { source },
+      });
+    }
+    snapshot.status = "succeeded";
+  }
+
   createWorkspaceRaster(sourceId: string) {
     return this.createWorkspacePreparation(sourceId);
   }
@@ -370,6 +516,15 @@ export class ConversionJobs {
     snapshot.updatedAt = new Date().toISOString();
     try {
       const workspaceSource = this.#workspaceSources.get(snapshot.id);
+      if (workspaceSource && request.workspaceImport) {
+        await this.#runWorkspaceImport(
+          snapshot,
+          workspaceSource,
+          request.operation,
+          controller.signal,
+        );
+        return;
+      }
       if (workspaceSource) {
         await this.#prepareWorkspaceRaster(
           snapshot,
@@ -419,7 +574,7 @@ export class ConversionJobs {
         status: cancelled ? "cancelled" : "failed",
         code: cancelled ? "provisioning-cancelled" : "runtime-error",
         message: cancelled
-          ? "Tool installation was cancelled. You can retry this conversion."
+          ? "Dataset preparation was cancelled. You can retry this conversion."
           : cause instanceof Error
             ? cause.message
             : "Conversion runtime failed",

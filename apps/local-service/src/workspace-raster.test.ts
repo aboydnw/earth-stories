@@ -232,3 +232,46 @@ it("keeps failed shapefile conversions pending and never allows use-original as 
     await readFile((await f.library.original(f.source.id)).path, "utf8"),
   ).toBe("original");
 });
+it("inspects and configures a raw workspace import before exposing its map source", async () => {
+  const { WorkspaceImports } = await import("@earth-stories/project-store");
+  const root = await mkdtemp(join(tmpdir(), "workspace-import-job-"));
+  roots.push(root);
+  const imports = new WorkspaceImports(root);
+  const library = new WorkspaceDataStore(root);
+  const item = await imports.importFile(
+    "points.csv",
+    (async function* () {
+      yield Buffer.from("x,y\n1,2\n");
+    })(),
+    1024,
+  );
+  const jobs = new ConversionJobs(new ProjectStore(root), {
+    execute: async (raw: any, emit: (event: ConversionJobEvent) => void) => {
+      if (raw.operation === "inspect")
+        emit(result(raw, { format: "csv", columns: ["x", "y"] }));
+      else {
+        expect(raw.options.configuration.geometry).toEqual({
+          mode: "xy",
+          xColumn: "x",
+          yColumn: "y",
+          crs: "EPSG:4326",
+        });
+        await writeFile(raw.options.outputPath, "PMTiles");
+        emit(result(raw, { path: raw.options.outputPath }));
+      }
+    },
+  } as ConversionRuntime);
+  const inspected = await jobs.createWorkspaceImport(item.id, "inspect");
+  await jobs.whenIdle();
+  expect(inspected.status).toBe("succeeded");
+  expect((await imports.read(item.id)).inspection?.columns).toEqual(["x", "y"]);
+  expect((await library.list()).sources).toEqual([]);
+  const prepared = await jobs.createWorkspaceImport(item.id, "prepare", {
+    kind: "table",
+    geometry: { mode: "xy", xColumn: "x", yColumn: "y", crs: "EPSG:4326" },
+  });
+  await jobs.whenIdle();
+  expect(prepared.status).toBe("succeeded");
+  expect((await library.list()).sources[0].kind).toBe("pmtiles");
+  expect((await library.original(item.id)).filename).toBe("points.csv");
+});

@@ -1,3 +1,7 @@
+import {
+  datasetImportSchema,
+  type DatasetImportOptions,
+} from "@earth-stories/story-schema";
 import type {
   ArtworkRevisionSummary,
   ArtworkRestore,
@@ -129,6 +133,7 @@ export interface RemoteSourceDiscovery {
       dimensions: string[];
       shape: number[];
       dataType?: string;
+      attributes?: Record<string, unknown>;
     }>;
   };
 }
@@ -169,11 +174,14 @@ export function getExamples(): Promise<ExampleCatalog> {
   return request("/api/examples");
 }
 
-export function discoverSource(url: string): Promise<RemoteSourceDiscovery> {
+export function discoverSource(
+  url: string,
+  kind?: "zarr",
+): Promise<RemoteSourceDiscovery> {
   return request("/api/discover", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({ url, ...(kind ? { kind } : {}) }),
   });
 }
 
@@ -623,6 +631,7 @@ export async function listWorkspaceData() {
   return z
     .object({
       sources: projectSourceSchema.array(),
+      imports: datasetImportSchema.array().optional(),
       pendingRasterIds: z.array(z.string()).optional(),
       pendingPreparationIds: z.array(z.string()).optional(),
       invalidEntries: z.object({ id: z.string(), reason: z.string() }).array(),
@@ -715,3 +724,20 @@ export const generationSource = (id: string) =>
   request<StoryProject>(
     `/api/generation/jobs/${encodeURIComponent(id)}/source`,
   );
+
+export async function startWorkspaceImport(
+  id: string,
+  operation: "inspect" | "prepare",
+  options?: DatasetImportOptions,
+): Promise<ConversionJobSnapshot> {
+  return parseConversionJob(
+    await request<unknown>(
+      `/api/data-library/${encodeURIComponent(id)}/import/${operation}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        ...(options ? { body: JSON.stringify(options) } : {}),
+      },
+    ),
+  );
+}

@@ -78,6 +78,7 @@ function isCapability(value: string): value is DesktopToolCapability {
 export class DesktopTools {
   readonly #bundledRequired: boolean;
   #bundled: BundledRaster | null = null;
+  readonly #additionalBundles = new Map<string, BundledRaster>();
   #bundledPrefix: string | null = null;
   readonly #appVersion: string;
   readonly #masterDirectory: string;
@@ -214,6 +215,25 @@ export class DesktopTools {
         lockSha256: digest(lock),
       });
     }
+    for (const capability of ["multidim", "pointcloud"] as const) {
+      const resources = join(this.#masterDirectory, capability);
+      if (
+        await access(join(resources, "bundle.json")).then(
+          () => true,
+          () => false,
+        )
+      ) {
+        if (!this.#additionalBundles.has(capability))
+          this.#additionalBundles.set(
+            capability,
+            new BundledRaster({
+              resources,
+              tools: this.#toolsDirectory,
+              lockSha256: digest(lock),
+            }),
+          );
+      }
+    }
     const treeDirectory = join(
       this.#toolsDirectory,
       `${this.#appVersion}-${digest(lock)}`,
@@ -221,6 +241,39 @@ export class DesktopTools {
     const manifestDirectory = await this.#resolveManifest(treeDirectory);
     const config: DesktopToolRuntimeConfiguration = {
       bundledWorker: async (capability, signal, run) => {
+        if (capability === "multidim" || capability === "pointcloud") {
+          const resources = join(this.#masterDirectory, capability);
+          const present = await access(join(resources, "bundle.json")).then(
+            () => true,
+            () => false,
+          );
+          if (!present) {
+            if (this.#bundledRequired)
+              throw Error(
+                `The application is missing its included ${capability} tools. Reinstall the complete application.`,
+              );
+            return null;
+          }
+          let bundle = this.#additionalBundles.get(capability);
+          if (!bundle) {
+            bundle = new BundledRaster({
+              resources,
+              tools: this.#toolsDirectory,
+              lockSha256: digest(lock),
+            });
+            this.#additionalBundles.set(capability, bundle);
+          }
+          const prefix = await bundle.prepare(signal, (executable, args, env) =>
+            run({ executable, args, env, signal, cwd: this.#toolsDirectory }),
+          );
+          return {
+            python: join(
+              prefix,
+              process.platform === "win32" ? "python.exe" : "bin/python",
+            ),
+            env: rasterEnvironment(prefix),
+          };
+        }
         if (capability !== "raster" || !this.#bundled) return null;
         this.#bundledPrefix = await this.#bundled.prepare(
           signal,
@@ -312,6 +365,15 @@ export class DesktopTools {
         apparentBytes: await directoryBytes(destination),
       });
     }
+    for (const capability of this.#additionalBundles.keys()) {
+      const destination = join(this.#masterDirectory, capability);
+      installed.push({
+        capability: capability as DesktopToolCapability,
+        bundled: true,
+        destination,
+        apparentBytes: await directoryBytes(destination),
+      });
+    }
     const prefix = `${this.#appVersion}-`;
     const trees = await readdir(this.#toolsDirectory, {
       withFileTypes: true,
@@ -341,7 +403,11 @@ export class DesktopTools {
           ctimeMs: metadata.ctimeMs,
           apparentBytes,
         });
-        if (entry.name === "raster" && this.#bundled) continue;
+        if (
+          (entry.name === "raster" && this.#bundled) ||
+          this.#additionalBundles.has(entry.name)
+        )
+          continue;
         installed.push({
           capability: entry.name,
           apparentBytes,
@@ -367,6 +433,18 @@ export class DesktopTools {
           this.#bundledPrefix = await this.#bundled.prepare();
           return;
         }
+        const bundled = this.#additionalBundles.get(capability);
+        if (bundled) {
+          await bundled.prepare();
+          return;
+        }
+        if (
+          this.#bundledRequired &&
+          ["multidim", "pointcloud"].includes(capability)
+        )
+          throw new Error(
+            `The application is missing its included ${capability} tools. Reinstall the complete application.`,
+          );
         if (await runtime.capabilityReady(capability)) return;
         if ((this.#activeCapabilities.get(capability) ?? 0) > 0)
           throw new Error(
@@ -402,8 +480,11 @@ export class DesktopTools {
   }
 
   async removeCapability(capability: DesktopToolCapability): Promise<void> {
-    if (capability === "raster" && this.#bundled)
-      throw new Error("Raster tools are included with the application.");
+    if (
+      (capability === "raster" && this.#bundled) ||
+      this.#additionalBundles.has(capability)
+    )
+      throw new Error(`${capability} tools are included with the application.`);
     if (!isCapability(capability))
       throw new TypeError("Unknown tool capability.");
     await this.#withCapabilityLock(capability, async () => {

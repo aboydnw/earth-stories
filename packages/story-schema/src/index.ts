@@ -40,3 +40,4 @@ export * from "./manualStorytelling.js";
 export * from "./mapCapabilities.js";
 
 export { categoricalPresentation } from "./categoricalPreparation.js";
+export * from "./datasetImport.js";

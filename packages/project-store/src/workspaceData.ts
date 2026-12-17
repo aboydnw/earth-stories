@@ -1,3 +1,4 @@
+import { WorkspaceImports } from "./workspaceImports.js";
 import { acquireWriteLock } from "./writeLock.js";
 import { constants } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -98,7 +99,7 @@ export async function resolveProjectAsset(
     if (
       parts.length !== 3 ||
       !ID.test(parts[1]) ||
-      !/^(data\.(geojson|json|tif|tiff|pmtiles|parquet|zip)|prepared\.(tif|pmtiles))$/.test(
+      !/^(data\.(geojson|json|tif|tiff|pmtiles|parquet|zip)|prepared\.(tif|pmtiles|laz|json|csv))$/.test(
         parts[2],
       )
     )
@@ -139,8 +140,11 @@ export class WorkspaceDataStore {
   }> {
     const directory = await this.directory();
     const entries = await readdir(directory, { withFileTypes: true });
+    const pendingImports = new Set(
+      (await new WorkspaceImports(this.root).list()).map((item) => item.id),
+    );
     const ids = entries
-      .filter((e) => ID.test(e.name))
+      .filter((e) => ID.test(e.name) && !pendingImports.has(e.name))
       .map((e) => e.name)
       .sort();
     const results = await Promise.allSettled(ids.map((id) => this.read(id)));
@@ -229,7 +233,8 @@ export class WorkspaceDataStore {
     chunks: AsyncIterable<Uint8Array>,
     maxBytes: number,
   ): Promise<ProjectSource> {
-    const extension = extname(filename).toLowerCase();
+    const suffix = extname(filename).toLowerCase();
+    const extension = suffix === ".geoparquet" ? ".parquet" : suffix;
     if (
       ![
         ".geojson",
@@ -300,6 +305,8 @@ export class WorkspaceDataStore {
     id: string,
     visited = new Set<string>(),
   ): Promise<{ path: string; filename: string }> {
+    if (await new WorkspaceImports(this.root).exists(id))
+      return new WorkspaceImports(this.root).original(id);
     if (visited.has(id)) throw new Error("Invalid original dataset chain");
     visited.add(id);
     const source = await this.read(id);

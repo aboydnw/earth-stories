@@ -4,11 +4,12 @@ Earth Stories includes Electron and its Chromium runtime. The packaged Electron
 distribution carries its own `LICENSE` and `LICENSES.chromium.html` files; those
 files remain the authoritative notice payload for that runtime.
 
-Pixi and conda environments are downloaded only after the author approves a
-capability installation. They are not redistributed in the installer. Their
-license and redistribution review remains tracked in
-`docs/adr/0002-desktop-shell.md` and must be completed before producing an
-offline-tools installer.
+The installer includes locked raster (GDAL/rasterio/rio-cogeo), scientific
+(xarray/NetCDF/HDF5) and point-cloud (PDAL) environments as platform-specific
+archives. Package inventories and extracted upstream license notices accompany
+each archive under `conversion/{raster,multidim,pointcloud}`. Optional development
+capabilities can still use consented Pixi provisioning. Redistribution review and
+target-platform release gates remain tracked in the desktop release guide.
 
 Plus Jakarta Sans and DM Mono are the bundled typefaces, sourced from
 `@fontsource-variable/plus-jakarta-sans` and `@fontsource/dm-mono`. Their web
@@ -33,5 +34,5 @@ itself.
 ## CNG Sandbox import interactions
 
 The dataset picker and staged progress interaction are adapted from CNG Sandbox
-commit fd4845c (FileUploader and ProgressTracker). Copyright (c) 2025 Anthony
+commit fd4845c (FileUploader, ProgressTracker, ColumnPicker and VariablePicker interaction semantics). Copyright (c) 2025 Anthony
 Boyd. MIT license; the full notice is shipped as CNG_SANDBOX_LICENSE.

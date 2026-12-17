@@ -1,3 +1,5 @@
+import { WorkspaceImports } from "@earth-stories/project-store";
+import { rawDatasetFormat } from "@earth-stories/story-schema";
 import { z } from "zod";
 import {
   artworkRevisionIdSchema,
@@ -378,10 +380,19 @@ export function createLocalServer(
       if (url.pathname === "/api/discover" && request.method === "POST") {
         const body = (await readJson(request, config.limits.maxBodyBytes)) as {
           url?: unknown;
+          kind?: unknown;
         };
         if (typeof body.url !== "string")
           throw new Error("Enter a public data URL to inspect");
-        json(response, 200, await discoverRemoteSource(body.url));
+        json(
+          response,
+          200,
+          await discoverRemoteSource(
+            body.url,
+            undefined,
+            body.kind === "zarr" ? "zarr" : undefined,
+          ),
+        );
         return;
       }
 
@@ -446,6 +457,7 @@ export function createLocalServer(
       }
 
       const library = new WorkspaceDataStore(store.root);
+      const imports = new WorkspaceImports(store.root);
       if (url.pathname === "/api/data-library" && request.method === "GET") {
         const entries = await library.list();
         const pendingRasterIds = await library.pendingPreparationIds(
@@ -453,6 +465,7 @@ export function createLocalServer(
         );
         json(response, 200, {
           ...entries,
+          imports: await imports.list(),
           ...(pendingRasterIds.length
             ? {
                 pendingPreparationIds: pendingRasterIds,
@@ -470,6 +483,24 @@ export function createLocalServer(
       }
       if (url.pathname === "/api/data-library" && request.method === "POST") {
         const filename = url.searchParams.get("filename");
+        if (
+          filename &&
+          rawDatasetFormat(
+            filename,
+            Number(
+              request.headers["content-length"] ?? Number.MAX_SAFE_INTEGER,
+            ),
+          )
+        ) {
+          const item = await imports.importFile(
+            filename,
+            request,
+            config.limits.maxAssetBytes,
+          );
+          await conversionJobs.createWorkspaceImport(item.id, "inspect");
+          json(response, 201, item);
+          return;
+        }
         const source = filename
           ? await library.importFile(
               filename,
@@ -486,6 +517,29 @@ export function createLocalServer(
           await conversionJobs.createWorkspacePreparation(source.id);
         json(response, 201, source);
         return;
+      }
+      const importAction = url.pathname.match(
+        /^\/api\/data-library\/([^/]+)\/import(?:\/(inspect|prepare))?$/,
+      );
+      if (importAction) {
+        const id = decodeURIComponent(importAction[1]);
+        if (request.method === "GET" && !importAction[2]) {
+          json(response, 200, await imports.read(id));
+          return;
+        }
+        if (request.method === "POST" && importAction[2]) {
+          const operation = importAction[2] as "inspect" | "prepare";
+          const body =
+            operation === "prepare"
+              ? await readJson(request, config.limits.maxBodyBytes)
+              : undefined;
+          json(
+            response,
+            202,
+            await conversionJobs.createWorkspaceImport(id, operation, body),
+          );
+          return;
+        }
       }
       const libraryPreparation = url.pathname.match(
         /^\/api\/data-library\/([^/]+)\/prepare$/,
@@ -535,7 +589,9 @@ export function createLocalServer(
           });
           return;
         }
-        await library.remove(id, () => store.workspaceDataUsage(id));
+        if ((await imports.list()).some((item) => item.id === id))
+          await imports.removePending(id, () => store.workspaceDataUsage(id));
+        else await library.remove(id, () => store.workspaceDataUsage(id));
         json(response, 200, { deleted: id });
         return;
       }
@@ -554,6 +610,16 @@ export function createLocalServer(
         /^\/api\/data-library\/([^/]+)\/stories\/([^/]+)$/,
       );
       if (libraryAttach && request.method === "POST") {
+        if (
+          (await imports.list()).some(
+            (item) => item.id === decodeURIComponent(libraryAttach[1]),
+          )
+        ) {
+          json(response, 409, {
+            error: "Prepare this dataset before adding it to a story.",
+          });
+          return;
+        }
         const source = await library.read(decodeURIComponent(libraryAttach[1]));
         if (
           (await library.pendingPreparationIds([source])).includes(source.id)
@@ -596,6 +662,16 @@ export function createLocalServer(
         originalFilename = original.filename;
       }
       if (libraryContent && request.method === "GET") {
+        if (
+          (await imports.list()).some(
+            (item) => item.id === decodeURIComponent(libraryContent[1]),
+          )
+        ) {
+          json(response, 409, {
+            error: "Prepare this dataset before opening its map.",
+          });
+          return;
+        }
         const source = await library.read(
           decodeURIComponent(libraryContent[1]),
         );

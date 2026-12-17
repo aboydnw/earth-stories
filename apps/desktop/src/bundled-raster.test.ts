@@ -140,3 +140,28 @@ it.each(["stale", "fresh", "live"])(
     else await expect(bundle.prepare()).rejects.toThrow(/another app window/);
   },
 );
+it("validates point-cloud bundles using their own runtime instead of raster imports", async () => {
+  const resources = await fixture();
+  const file = join(resources, "bundle.json");
+  const manifest = JSON.parse(await readFile(file, "utf8"));
+  manifest.capability = "pointcloud";
+  await writeFile(file, JSON.stringify(manifest));
+  const commands: string[][] = [];
+  await new BundledRaster({
+    resources,
+    tools: join(root, "tools"),
+    run: async (executable, args) => {
+      commands.push(args);
+      if (executable.endsWith(unpackName)) {
+        const output = args[args.indexOf("--output-directory") + 1];
+        await mkdir(join(output, "env/bin"), { recursive: true });
+        await writeFile(join(output, "env", pythonName), "python");
+      }
+    },
+  }).prepare();
+  expect(
+    commands.some(
+      (args) => args[0] === "-c" && args[1].includes("import pdal"),
+    ),
+  ).toBe(true);
+});
