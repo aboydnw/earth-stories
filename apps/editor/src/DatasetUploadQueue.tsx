@@ -30,6 +30,8 @@ export function DatasetUploadQueue({
   onImported,
   onPrepared,
   buttonLabel,
+  actionPlacement = "inline",
+  onComplete,
 }: {
   onImported?: (result: Imported) => void;
   onPrepared: (
@@ -37,14 +39,16 @@ export function DatasetUploadQueue({
     batchIndex: number,
   ) => void | Promise<void>;
   buttonLabel?: string;
+  actionPlacement?: "inline" | "footer";
+  onComplete?: () => void;
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
   const [details, setDetails] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   const mounted = useRef(true);
-  const callbacks = useRef({ onImported, onPrepared });
-  callbacks.current = { onImported, onPrepared };
+  const callbacks = useRef({ onImported, onPrepared, onComplete });
+  callbacks.current = { onImported, onPrepared, onComplete };
   const completing = useRef(new Set<string>());
   useEffect(() => {
     mounted.current = true;
@@ -124,6 +128,19 @@ export function DatasetUploadQueue({
     })();
   }, [rows]);
 
+  const completedCount = useRef(0);
+  useEffect(() => {
+    if (
+      files.length ||
+      !rows.length ||
+      rows.some((row) => row.status !== "ready")
+    )
+      return;
+    if (completedCount.current === rows.length) return;
+    completedCount.current = rows.length;
+    callbacks.current.onComplete?.();
+  }, [rows, files.length]);
+
   function addFiles() {
     setRows((current) => [
       ...current,
@@ -136,17 +153,20 @@ export function DatasetUploadQueue({
     ]);
     setFiles([]);
   }
+  const addButton = (
+    <ActionButton
+      type="button"
+      variant="solid"
+      disabled={!files.length}
+      onClick={addFiles}
+    >
+      {buttonLabel ?? (files.length > 1 ? "Add datasets" : "Add dataset")}
+    </ActionButton>
+  );
   return (
     <div className="dataset-upload-queue">
       <DatasetFilePicker files={files} onChange={setFiles} />
-      <ActionButton
-        type="button"
-        variant="solid"
-        disabled={!files.length}
-        onClick={addFiles}
-      >
-        {buttonLabel ?? (files.length > 1 ? "Add datasets" : "Add dataset")}
-      </ActionButton>
+      {actionPlacement === "inline" ? addButton : null}
       {rows.length ? (
         <p role="status">
           {rows.filter((row) => row.status === "ready").length} of {rows.length}{" "}
@@ -232,6 +252,7 @@ export function DatasetUploadQueue({
             details === row.id ? (
               <WorkspaceImport
                 item={row.result}
+                completeAutomatically={!!onComplete}
                 onClose={() => setDetails(null)}
                 onUpdated={(result) => {
                   update(row.id, { result });
@@ -245,6 +266,7 @@ export function DatasetUploadQueue({
             row.status === "preparing" ? (
               <WorkspaceRasterPreparation
                 source={row.result}
+                completeAutomatically={!!onComplete}
                 openRequest={details === row.id ? 1 : 0}
                 onOpenChange={(open) => {
                   if (!open)
@@ -267,6 +289,9 @@ export function DatasetUploadQueue({
           </li>
         ))}
       </ul>
+      {actionPlacement === "footer" ? (
+        <div className="workspace-data-form__submit">{addButton}</div>
+      ) : null}
     </div>
   );
 }

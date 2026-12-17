@@ -21,12 +21,14 @@ export function WorkspaceRasterPreparation({
   onPrepared,
   onOpenChange,
   onStatus,
+  completeAutomatically = false,
 }: {
   source: ProjectSource;
   openRequest: number;
   onPrepared(source: ProjectSource): void;
   onOpenChange?: (open: boolean) => void;
   onStatus?: (status: string) => void;
+  completeAutomatically?: boolean;
 }) {
   const vector = source.kind === "pmtiles";
   const target = vector ? "PMTiles" : "COG";
@@ -159,8 +161,9 @@ export function WorkspaceRasterPreparation({
   }, [job, error, pending]);
 
   useEffect(() => {
-    if (completedSource && !open) onPreparedRef.current(completedSource);
-  }, [completedSource, open]);
+    if (completedSource && (!open || completeAutomatically))
+      onPreparedRef.current(completedSource);
+  }, [completedSource, open, completeAutomatically]);
 
   const requested = useRef(-1);
   useEffect(() => {

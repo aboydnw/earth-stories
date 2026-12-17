@@ -21,13 +21,20 @@ export function WorkspaceImport({
   onClose,
   onPrepared,
   onUpdated,
+  completeAutomatically = false,
 }: {
   item: DatasetImport;
   onClose(): void;
   onPrepared(source: ProjectSource): void;
   onUpdated(item: DatasetImport): void;
+  completeAutomatically?: boolean;
 }) {
   const [completed, setCompleted] = useState<ProjectSource | null>(null);
+  const onPreparedRef = useRef(onPrepared);
+  onPreparedRef.current = onPrepared;
+  useEffect(() => {
+    if (completeAutomatically && completed) onPreparedRef.current(completed);
+  }, [completeAutomatically, completed]);
   const [current, setCurrent] = useState(item);
   const [job, setJob] = useState<ConversionJobSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);

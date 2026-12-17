@@ -32,9 +32,10 @@ it("copies files serially, continues after a failure and retries only that file"
     .mockResolvedValueOnce({ id: "c", kind: "local-geojson" })
     .mockResolvedValueOnce({ id: "b", kind: "local-geojson" });
   const ready = vi.fn();
+  const complete = vi.fn();
   render(
     <EarthStoriesProvider>
-      <DatasetUploadQueue onPrepared={ready} />
+      <DatasetUploadQueue onPrepared={ready} onComplete={complete} />
     </EarthStoriesProvider>,
   );
   fireEvent.change(screen.getByLabelText(/Local datasets/), {
@@ -52,8 +53,10 @@ it("copies files serially, continues after a failure and retries only that file"
   expect(screen.getByRole("alert").textContent).toContain(
     "Disk temporarily unavailable",
   );
+  expect(complete).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Retry b.geojson" }));
   await waitFor(() => expect(ready).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
   expect(upload.mock.calls.map(([file]) => file.name)).toEqual([
     "a.geojson",
     "b.geojson",
@@ -140,4 +143,35 @@ it("retries attachment without uploading an already prepared file again", async 
   await screen.findByText(/1 of 1 datasets ready/);
   expect(upload).toHaveBeenCalledTimes(1);
   expect(ready).toHaveBeenCalledTimes(2);
+});
+
+it("does not dismiss newly selected files when the current batch finishes", async () => {
+  let release!: (value: unknown) => void;
+  upload
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    )
+    .mockResolvedValueOnce({ id: "second", kind: "local-geojson" });
+  const complete = vi.fn();
+  render(
+    <EarthStoriesProvider>
+      <DatasetUploadQueue onPrepared={vi.fn()} onComplete={complete} />
+    </EarthStoriesProvider>,
+  );
+  const select = (name: string) =>
+    fireEvent.change(screen.getByLabelText(/Local datasets/), {
+      target: { files: [new File(["{}"], name)] },
+    });
+  select("first.geojson");
+  fireEvent.click(screen.getByRole("button", { name: "Add dataset" }));
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+  select("second.geojson");
+  release({ id: "first", kind: "local-geojson" });
+  await screen.findByText(/1 of 1 datasets ready/);
+  expect(complete).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Add dataset" }));
+  await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
 });

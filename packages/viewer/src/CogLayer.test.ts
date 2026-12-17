@@ -66,3 +66,61 @@ it.each(["band-separate", "pixel-interleaved"])(
     expect(errors[0]).toMatch(/band 3.*1 band/);
   },
 );
+
+it("does not report a cancelled TIFF read wrapped by the HTTP source as a map failure", async () => {
+  const { SourceHttp } = await import("@chunkd/source-http");
+  const { buildCogLayers } = await import("./CogLayer.js");
+  const { publicationAsset } = await import("./testFixtures.js");
+  const errors: string[] = [];
+  const [layer] = buildCogLayers(publicationAsset(), "/raster.tif", (error) =>
+    errors.push(error),
+  );
+  const getTileData = (
+    layer as unknown as {
+      props: {
+        getTileData: (image: unknown, options: unknown) => Promise<unknown>;
+      };
+    }
+  ).props.getTileData;
+  const source = new SourceHttp("https://example.invalid/raster.tif");
+  const controller = new AbortController();
+  controller.abort();
+  await expect(
+    getTileData(
+      {
+        fetchTile: (_x: number, _y: number, options: { signal: AbortSignal }) =>
+          source.fetch(0, 100, options),
+      },
+      { x: 0, y: 0, signal: controller.signal },
+    ),
+  ).rejects.toThrow("Failed to fetch");
+  expect(errors).toEqual([]);
+});
+
+it.each([null, [0, 100] as [number, number]])(
+  "ignores wrapped cancellations but reports real tile failures (rescale %s)",
+  async (rescale) => {
+    const { buildCogLayers } = await import("./CogLayer.js");
+    const { publicationAsset } = await import("./testFixtures.js");
+    const errors: string[] = [];
+    const [layer] = buildCogLayers(
+      publicationAsset(),
+      "/raster.tif",
+      (error) => errors.push(error),
+      rescale,
+    );
+    const onTileError = (
+      layer as unknown as { props: { onTileError: (error: Error) => void } }
+    ).props.onTileError;
+    onTileError(
+      new Error("Failed to fetch", {
+        cause: new DOMException("Aborted", "AbortError"),
+      }),
+    );
+    expect(errors).toEqual([]);
+    onTileError(
+      new Error("Failed to fetch", { cause: new Error("Connection refused") }),
+    );
+    expect(errors).toEqual(["Failed to fetch"]);
+  },
+);

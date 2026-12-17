@@ -265,7 +265,11 @@ retry or cancel conversion, or respond to a tool disclosure. The service runs on
 conversion worker at a time across uploads and retries to bound memory and CPU
 use. A job awaiting tool approval holds that slot until approved or cancelled.
 
-The batch panel stays open to show all results. Closing it stops remaining copies;
+In the Data library, **Add data** sits below the upload queue. The panel closes
+automatically after every file has been prepared and added successfully, unless
+more files are selected but not yet submitted. Failed or cancelled files and
+imports needing configuration keep it open for attention or retry. The header X
+remains available for dismissal. Closing it stops remaining copies;
 already copied originals and started preparation jobs stay in the library.
 Reopening the upload panel starts a new selection. Use the library's configuration
 and preparation actions to continue previously copied files. Multiple shapefile

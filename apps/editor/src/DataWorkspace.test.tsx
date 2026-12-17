@@ -119,6 +119,8 @@ it("uploads without a story and edits dataset details with cancel and recoverabl
   await userEvent.upload(within(dialog).getByLabelText(/Local dataset/), file);
   const submit = within(dialog).getByRole("button", { name: "Add data" });
   expect(submit).toHaveProperty("disabled", false);
+  expect(submit.closest(".workspace-data-form__submit")).toBeTruthy();
+  expect(within(dialog).queryByRole("button", { name: "Close" })).toBeNull();
   await userEvent.click(submit);
   expect(
     await screen.findByText(/was added to the shared workspace library/),
@@ -129,7 +131,7 @@ it("uploads without a story and edits dataset details with cancel and recoverabl
     expect.any(AbortSignal),
   );
   expect(updateWorkspaceData).not.toHaveBeenCalled();
-  await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   view.rerender(<Harness projects={[summary]} />);
   await userEvent.click(
     await screen.findByRole("button", {
@@ -332,12 +334,7 @@ it.each(["tif", "zip"])(
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Add data" }),
     );
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Open map" }),
-    );
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Close" }),
-    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await userEvent.click(
       await screen.findByRole("button", {
         name: new RegExp("survey\\." + extension + ","),
@@ -524,8 +521,8 @@ it("adds all files in a batch to the library without requiring a story", async (
   await userEvent.click(
     within(dialog).getByRole("button", { name: "Add data" }),
   );
-  await within(dialog).findByText(/2 of 2 datasets ready/);
-  await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(
     await screen.findByRole("button", { name: /first.geojson, local-geojson/ }),
   ).toBeTruthy();

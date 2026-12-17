@@ -10,6 +10,17 @@ import type { GeoTIFF } from "@developmentseed/geotiff";
 import { resolveCogLayerProjection } from "./cogProjection.js";
 import { colormapStops, type ColormapName } from "@earth-stories/story-schema";
 
+/** HTTP range readers wrap AbortError in a SourceError with a cause. */
+function isCancelledRead(cause: unknown): boolean {
+  const visited = new Set<object>();
+  while (cause && typeof cause === "object" && !visited.has(cause)) {
+    visited.add(cause);
+    if ("name" in cause && cause.name === "AbortError") return true;
+    cause = "cause" in cause ? cause.cause : undefined;
+  }
+  return false;
+}
+
 function shaderColor(hex: string) {
   return [1, 3, 5].map(
     (offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255,
@@ -82,6 +93,14 @@ export function buildCogLayers(
   swipeRange: SwipeRange = [0, 1],
 ): Layer[] {
   const { presentation } = asset;
+  const reportTileError = (cause: unknown) => {
+    if (!isCancelledRead(cause))
+      onError(
+        cause instanceof Error
+          ? cause.message
+          : "The COG tile could not be read.",
+      );
+  };
   const resolveAssetEpsg = (epsg: number) =>
     resolveCogLayerProjection(
       epsg,
@@ -101,7 +120,7 @@ export function buildCogLayers(
         geotiff: source,
         epsgResolver: resolveAssetEpsg,
         onViewportLoad: onViewportReady,
-        onTileError: (error: Error) => onError(error.message),
+        onTileError: reportTileError,
         extensions: [swipeExtension],
         ...{ swipeRange },
         opacity: presentation.opacity,
@@ -121,6 +140,7 @@ export function buildCogLayers(
         boundless: false,
         signal: options.signal ?? new AbortController().signal,
       });
+      options.signal?.throwIfAborted();
       const { width, height } = tile.array;
       validateRasterBand(presentation.rasterBand, tile.array.count);
       const bandIndex = presentation.rasterBand - 1;
@@ -186,12 +206,8 @@ export function buildCogLayers(
         height,
       };
     } catch (cause) {
-      if (!(cause instanceof Error && cause.name === "AbortError"))
-        onError(
-          cause instanceof Error
-            ? cause.message
-            : "The COG tile could not be read.",
-        );
+      // Deck cancels obsolete tiles during fitting, zooming, and navigation.
+      if (!options.signal?.aborted) reportTileError(cause);
       throw cause;
     }
   };
@@ -218,7 +234,7 @@ export function buildCogLayers(
       geotiff: source,
       epsgResolver: resolveAssetEpsg,
       onViewportLoad: onViewportReady,
-      onTileError: (error: Error) => onError(error.message),
+      onTileError: reportTileError,
       extensions: [swipeExtension],
       ...{ swipeRange },
       opacity: presentation.opacity,

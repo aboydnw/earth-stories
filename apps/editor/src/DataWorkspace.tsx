@@ -742,6 +742,8 @@ export function DataWorkspace({
               addOpen ? (
                 <DatasetUploadQueue
                   buttonLabel="Add data"
+                  actionPlacement="footer"
+                  onComplete={() => setAddOpen(false)}
                   onImported={(result) => {
                     if (result.kind === "dataset-import") {
                       setRawImports((items) => [
@@ -856,15 +858,6 @@ export function DataWorkspace({
               />
             ) : null}
             <div className="workspace-data-form__submit">
-              <ActionButton
-                variant="ghost"
-                type="button"
-                onClick={() => {
-                  setAddOpen(false);
-                }}
-              >
-                Close
-              </ActionButton>
               {addMode === "connect" ? (
                 <ActionButton
                   variant="solid"
