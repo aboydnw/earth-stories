@@ -2127,11 +2127,16 @@ export function App() {
           onLiveCameraChange={(chapterId, nextCamera) => {
             if (chapterId === selectedChapter?.id) {
               setCurrentCanvasCamera(nextCamera);
-              if (selectedChapter.type === "map") setSaveState("changed");
+              if (
+                selectedChapter.type === "map" ||
+                selectedChapter.type === "scrolly"
+              )
+                setSaveState("changed");
             }
           }}
           onCameraCommit={(nextCamera) => {
             if (!selectedChapter || !("camera" in selectedChapter)) return;
+            setCurrentCanvasCamera(nextCamera);
             if (
               selectedChapter.type === "map" ||
               selectedChapter.type === "scrolly"
@@ -2600,10 +2605,27 @@ export function App() {
                         chapters={project.chapters}
                         selectedId={selectedChapter.id}
                         camera={currentCanvasCamera ?? selectedChapter.camera}
-                        onChange={(chapters) =>
-                          changeProject((current) => ({ ...current, chapters }))
-                        }
+                        onChange={(chapters) => {
+                          cameraFlush.current?.();
+                          changeProject((current) => {
+                            const latest = current.chapters.find(
+                              (c) => c.id === selectedChapter.id,
+                            );
+                            return {
+                              ...current,
+                              // Preserve the flushed camera when adding or reordering stops.
+                              chapters: chapters.map((chapter) =>
+                                chapter.id === selectedChapter.id &&
+                                chapter.type === "scrolly" &&
+                                latest?.type === "scrolly"
+                                  ? { ...chapter, camera: latest.camera }
+                                  : chapter,
+                              ),
+                            };
+                          });
+                        }}
                         onSelect={(id) => {
+                          cameraFlush.current?.();
                           setActiveChapter(id);
                           setFlyoverPreviewCamera(null);
                         }}

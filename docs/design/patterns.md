@@ -489,6 +489,12 @@ Explicit tour IDs preserve boundaries between adjacent tours. Legacy stories
 without IDs retain contiguous-stop grouping until an operation assigns stable
 boundaries; no authored content or camera is discarded.
 
+Moving the editing map updates the selected stop after the same short pause as
+an ordinary map chapter. Undo and Reset to saved view use the shared map controls.
+Switching stops or editing the stop list first commits any pending camera move.
+**Add stop** starts a new stop at the current view; no separate recapture action
+is required.
+
 Source settings omit empty connection sections and use summaries appropriate to
 the source type. Filters explain the field/value match. Category styling uses a
 category property, named values, color inputs, and explicit add/remove controls,

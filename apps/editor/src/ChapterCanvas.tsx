@@ -112,8 +112,7 @@ export function ChapterCanvas({
             onCameraChange={
               mapBound
                 ? (camera) => {
-                    if (selectedChapter.type === "map")
-                      cameraDraft.onUserCameraChange(camera);
+                    cameraDraft.onUserCameraChange(camera);
                     onLiveCameraChange?.(selectedChapter.id, camera);
                   }
                 : onLiveCameraChange

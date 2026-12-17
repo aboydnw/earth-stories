@@ -157,8 +157,9 @@ export function MapChapterEditor({
         summary={`Zoom ${chapter.camera.zoom.toFixed(1)} · Pitch ${Math.round(chapter.camera.pitch)}°`}
       >
         <p>
-          Drag or zoom an ordinary map to set its starting view. For tours, use
-          Recapture selected stop, or enter coordinates below.
+          Drag or zoom the map to update its starting view automatically. In a
+          tour, this updates the selected stop. You can also enter coordinates
+          below.
         </p>
         <div className="chapter-coordinate-grid">
           <CameraNumber

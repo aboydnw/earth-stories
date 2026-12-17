@@ -27,7 +27,7 @@ export function GuidedStopsEditor({
   return (
     <InspectorSection
       title="Tour stops"
-      description="Move the map, capture a stop, then add its text. Moving the map does not change a saved stop."
+      description="Moving the map automatically updates the selected stop. Add a stop to continue the tour from the current view."
     >
       <ol className="guided-stops">
         {stops.map((stop, index) => (
@@ -85,25 +85,7 @@ export function GuidedStopsEditor({
           onSelect(id);
         }}
       >
-        Capture new stop
-      </ActionButton>
-      <ActionButton
-        size="sm"
-        variant="ghost"
-        type="button"
-        disabled={!camera}
-        onClick={() => {
-          if (camera)
-            onChange(
-              chapters.map((c) =>
-                c.id === selectedId && c.type === "scrolly"
-                  ? { ...c, camera: structuredClone(camera) }
-                  : c,
-              ),
-            );
-        }}
-      >
-        Recapture selected stop
+        Add stop
       </ActionButton>
     </InspectorSection>
   );
