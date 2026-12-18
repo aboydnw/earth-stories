@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { storyProjectSchema } from "@earth-stories/story-schema";
 import { compileProject } from "@earth-stories/publisher";
+import { compileFocusedChapter } from "@earth-stories/publisher/focused-preview";
 import {
   exampleCatalog,
   exampleConnections,
@@ -209,4 +210,31 @@ describe("example catalog", () => {
       originalUrl: "https://www.youtube.com/watch?v=4E6yQLoGO2o",
     });
   });
+});
+
+it("compiles the lake playback and both swipe maps for focused preview", () => {
+  const project = storyProjectSchema.parse(findExampleStory("great-salt-lake"));
+  for (const [chapterId, assetIds, comparison] of [
+    ["playback", ["nlcd-1986", "nlcd-2022", "nlcd-2025"], undefined],
+    ["extremes", ["nlcd-1986", "nlcd-2022"], ["year-1986", "year-2022"]],
+    ["recent", ["nlcd-2022", "nlcd-2025"], ["year-2022", "year-2025"]],
+  ] as const) {
+    const result = compileFocusedChapter(project, chapterId);
+    if (result.status !== "ready") throw new Error(result.message);
+    expect(result.manifest.schema).toBe("earth-stories/publication/v6");
+    const chapter = result.manifest.chapters.find(({ id }) => id === chapterId);
+    if (chapter?.type !== "map") throw new Error("Expected a map chapter");
+    expect(
+      chapter.rasterTimeline?.frames.map(({ assetId }) => assetId),
+    ).toEqual(assetIds);
+    expect(
+      chapter.rasterTimeline?.comparison
+        ? [
+            chapter.rasterTimeline.comparison.leftFrameId,
+            chapter.rasterTimeline.comparison.rightFrameId,
+          ]
+        : undefined,
+    ).toEqual(comparison);
+    expect(result.manifest.assets.map(({ id }) => id)).toEqual(assetIds);
+  }
 });
