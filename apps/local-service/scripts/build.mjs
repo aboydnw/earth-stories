@@ -36,6 +36,13 @@ const result = await build({
   },
 });
 
+// The bundled loader resolves examples next to service.js, not in the source tree.
+const builtExampleAssets = resolve(packageDirectory, "dist/example-assets");
+await rm(builtExampleAssets, { recursive: true, force: true });
+await cp(resolve(packageDirectory, "src/example-assets"), builtExampleAssets, {
+  recursive: true,
+});
+
 async function bundledPackage(input) {
   let directory = dirname(resolve(input));
   while (directory !== dirname(directory)) {

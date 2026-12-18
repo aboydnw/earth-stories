@@ -13,6 +13,8 @@ const verifyScript = join(packageDirectory, "scripts/verify-resources.mjs");
 const fixtureFiles: Record<string, string> = {
   "apps/local-service/dist/node_modules/@napi-rs/canvas/package.json":
     '{"name":"@napi-rs/canvas"}\n',
+  "apps/local-service/dist/example-assets/example-edge-of-ice/kronebreen-monthly.csv":
+    "month,area\n2015-01,10\n",
   "apps/local-service/dist/service.js": "export const service = true;\n",
   "apps/local-service/dist/service.js.LICENSE.txt":
     "Bundled service licenses\n",
@@ -36,6 +38,7 @@ const fixtureFiles: Record<string, string> = {
 };
 
 const expectedFiles = [
+  "service/example-assets/example-edge-of-ice/kronebreen-monthly.csv",
   "service/node_modules/@napi-rs/canvas/package.json",
   "credits/EARTH_STORIES_LICENSE",
   "credits/CNG_SANDBOX_LICENSE",
@@ -92,6 +95,15 @@ describe("packaged desktop resources", () => {
     ]);
 
     expect(await listFiles(output)).toEqual(expectedFiles);
+    expect(
+      await readFile(
+        join(
+          output,
+          "service/example-assets/example-edge-of-ice/kronebreen-monthly.csv",
+        ),
+        "utf8",
+      ),
+    ).toBe("month,area\n2015-01,10\n");
     const manifest = JSON.parse(
       await readFile(join(output, "resource-manifest.json"), "utf8"),
     ) as { files: Array<{ path: string; sha256: string }> };
