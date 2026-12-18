@@ -228,3 +228,38 @@ local CSS cascade, and reader/product ownership when changing assignments.
 - Inspect composed desktop and narrow screens, including open dialogs, long labels,
   empty/filled fields, disabled actions, and expanded sections. The
   `Components/Forms/FormRhythm` fixture records the shared field/action pattern.
+
+### Dataset list actions
+
+`DataSourceRow` reserves a fixed actions column beside its name, format, storage,
+and usage cells. Name and View open the dataset; usage is a separate disclosure.
+Use `OverflowMenu` for secondary actions, including Edit details, Download
+original, and Delete dataset or Remove connection. The menu uses Chakra's menu
+keyboard behavior (arrows, Escape, focus return) and the shared icon trigger.
+Never nest interactive controls inside the name target. Keep menus visible at
+rest and column widths identical regardless of available actions. At narrow
+widths, metadata stacks while View and the menu stay beside the name.
+
+Original download is a download link, never a viewer action. Shared library
+removal opens `ConfirmDialog`; known story references instead show a usage panel
+with story links. Service-side reference checks remain authoritative even when
+some stories could not load. Story-owned sources offer Manage in story, and
+catalog examples are read-only. The `DatasetActions` Storybook fixture covers
+long names, used and unused data, local downloads, and remote connections.
+
+Upload cancellation uses `ConfirmDialog` with a specific destructive action
+(**Cancel upload and remove files**) and `cancelLabel="Keep uploading"` for the
+safe alternative. The latter dismisses the confirmation without cancelling the
+batch. During cleanup both actions are disabled; a cleanup failure offers retry,
+with **Back** returning to the stopped batch. The `CancelUpload` Storybook fixture
+covers this label distinction. Existing confirmations retain **Cancel** by default.
+
+Story rows use the shared `WorkspaceRow`: title, description and a single chapter
+count with the last-updated date, followed by **Open** and a fixed-width overflow
+menu. The menu holds **Rename**, **Show project folder** when available, and
+**Remove story…**, separated as a destructive action. Removal still requires
+confirmation and moves the story to local trash. Unreadable stories disable
+opening/renaming while retaining repair and removal actions. Bundled examples
+use **Use example** to create an editable copy; existing example copies open
+normally. The `WorkspaceRows` Storybook fixture covers these states and narrow
+layouts retain metadata while moving actions below the details.

@@ -2,6 +2,9 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, Stack, Text } from "@chakra-ui/react";
 import {
+  DataSourceRow,
+  OverflowMenu,
+  ActionButton,
   ItemCard,
   ItemActions,
   ReorderActions,
@@ -145,6 +148,92 @@ export const OrderedCards: Story = {
           </ItemCard>
         ))}
       </div>
+    );
+  },
+};
+
+export const DatasetActions: Story = {
+  render: () => (
+    <div className="data-list" style={{ maxWidth: 1000 }}>
+      <div className="data-list__header">
+        <span>Name</span>
+        <span>Type</span>
+        <span>Source</span>
+        <span>Used in</span>
+        <span>Actions</span>
+      </div>
+      {[
+        "Land cover with a long dataset filename.tif",
+        "Elevation",
+        "Remote boundaries",
+      ].map((label, index) => (
+        <DataSourceRow
+          key={label}
+          label={label}
+          kind={index === 2 ? "pmtiles" : "cog"}
+          usage={
+            <ActionButton type="button" variant="ghost">
+              {index} {index === 1 ? "story" : "stories"}
+            </ActionButton>
+          }
+          delivery={index === 2 ? "Web connection" : "Shared local file"}
+          onOpen={() => {}}
+          actions={
+            <OverflowMenu
+              label={`Actions for ${label}`}
+              actions={[
+                { label: "Edit details", onSelect: () => {} },
+                ...(index === 2
+                  ? [
+                      {
+                        label: "Open source",
+                        href: "https://example.com/data.pmtiles",
+                        external: true,
+                      },
+                    ]
+                  : [
+                      {
+                        label: "Download original",
+                        href: "/example-original.tif",
+                        download: true,
+                      },
+                    ]),
+                {
+                  label: index === 2 ? "Remove connection…" : "Delete dataset…",
+                  danger: true,
+                  onSelect: () => {},
+                },
+              ]}
+            />
+          }
+        />
+      ))}
+    </div>
+  ),
+};
+
+export const CancelUpload: Story = {
+  render: function Render() {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <ActionButton
+          type="button"
+          variant="surface"
+          onClick={() => setOpen(true)}
+        >
+          Cancel upload
+        </ActionButton>
+        <ConfirmDialog
+          open={open}
+          title="Cancel upload and remove files?"
+          description="This stops upload and preparation and removes every dataset in this new batch, including files that are already ready. Original files on your computer and existing datasets are not removed."
+          confirmLabel="Cancel upload and remove files"
+          cancelLabel="Keep uploading"
+          onConfirm={() => setOpen(false)}
+          onOpenChange={setOpen}
+        />
+      </>
     );
   },
 };

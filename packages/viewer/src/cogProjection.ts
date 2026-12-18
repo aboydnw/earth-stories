@@ -84,5 +84,12 @@ export async function resolveCogLayerProjection(
   const projection = new proj4.Proj(
     definition,
   ) as unknown as ProjectionDefinition;
+  // Geographic proj4 strings commonly omit units. Like parseWkt, normalize
+  // longlat to degrees so the raster tiler can calculate meters per unit offline.
+  if (
+    projection.projName === "longlat" &&
+    (!projection.units || projection.units === "unknown")
+  )
+    projection.units = "degree";
   return Object.assign(projection, { title: `EPSG:${epsg}` });
 }

@@ -221,6 +221,8 @@ describe("ConversionJobs", () => {
 
     const retried = jobs.retry(created.id);
     expect(retried?.id).toBe(created.id);
+    expect(retried?.status).toBe("queued");
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(retried?.events).toHaveLength(1);
     expect(retried?.events[0]).toMatchObject({
       type: "provisioning-disclosure",
@@ -337,3 +339,48 @@ describe("ConversionJobs", () => {
     expect(jobs.get(created.id)?.events).toEqual([]);
   });
 });
+
+it.each(["success", "failure"])(
+  "serializes conversions and skips cancelled jobs after %s",
+  async (outcome) => {
+    const root = await mkdtemp(join(tmpdir(), "earth-stories-serial-jobs-"));
+    const store = new ProjectStore(root);
+    await store.initialize();
+    const project = await store.create({ title: "Batch" });
+    const assets = join(store.projectPath(project.id), "assets");
+    await mkdir(assets, { recursive: true });
+    await writeFile(join(assets, "places.geojson"), "{}");
+    let release!: () => void;
+    const started: string[] = [];
+    const runtime = {
+      execute: async (request: { requestId: string }) => {
+        started.push(request.requestId);
+        if (started.length === 1) {
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          if (outcome === "failure") throw new Error("First conversion failed");
+        }
+      },
+    } as unknown as ConversionRuntime;
+    const jobs = new ConversionJobs(store, runtime);
+    const input = {
+      operation: "prepare",
+      capability: "vector",
+      assetPath: "assets/places.geojson",
+      options: { target: "pmtiles" },
+    };
+    const first = await jobs.create(project.id, input);
+    const cancelled = await jobs.create(project.id, input);
+    const last = await jobs.create(project.id, input);
+    expect(started).toEqual([first.id]);
+    expect(last.status).toBe("queued");
+    expect(jobs.cancel(cancelled.id)).toBe(true);
+    release();
+    await jobs.whenIdle();
+    expect(first.status).toBe(outcome === "failure" ? "failed" : "succeeded");
+    expect(started).toEqual([first.id, last.id]);
+    expect(cancelled.status).toBe("cancelled");
+    expect(last.status).toBe("succeeded");
+  },
+);

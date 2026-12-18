@@ -133,6 +133,11 @@ export interface RuntimeCommand {
 export type RuntimeCommandRunner = (command: RuntimeCommand) => Promise<void>;
 
 export class ConversionRuntime {
+  readonly #bundledWorker?: (
+    capability: ConversionCapability,
+    signal: AbortSignal | undefined,
+    run: RuntimeCommandRunner,
+  ) => Promise<{ python: string; env: Record<string, string> } | null>;
   readonly #pixi: string;
   readonly #manifestDirectory: string;
   readonly #resolveManifestDirectory: () => string | Promise<string>;
@@ -155,6 +160,11 @@ export class ConversionRuntime {
   readonly #approvals = new Map<string, () => void>();
 
   constructor(options: {
+    bundledWorker?: (
+      capability: ConversionCapability,
+      signal: AbortSignal | undefined,
+      run: RuntimeCommandRunner,
+    ) => Promise<{ python: string; env: Record<string, string> } | null>;
     pixi: string;
     manifestDirectory: string;
     resolveManifestDirectory?: () => string | Promise<string>;
@@ -173,6 +183,7 @@ export class ConversionRuntime {
     ) => Promise<() => void | Promise<void>>;
     lockedVersions?: LockedCapabilityVersions;
   }) {
+    this.#bundledWorker = options.bundledWorker;
     this.#pixi = options.pixi;
     this.#manifestDirectory = options.manifestDirectory;
     this.#resolveManifestDirectory =
@@ -352,35 +363,45 @@ export class ConversionRuntime {
   ): Promise<void> {
     const request: ConversionJobRequest =
       conversionJobRequestSchema.parse(input);
-    const acquisition = this.#acquireCapability(request.capability);
+    // ZIP-to-PMTiles needs only GDAL, already present in the raster toolchain.
+    // Keep the worker request's vector capability; select its execution environment.
+    const environment =
+      request.capability === "vector" &&
+      request.operation === "prepare" &&
+      request.options.target === "pmtiles" &&
+      request.input.path.toLowerCase().endsWith(".zip")
+        ? "raster"
+        : request.capability;
+    const acquisition = this.#acquireCapability(environment);
     const releaseCapability =
       acquisition instanceof Promise ? await acquisition : acquisition;
     let executionFailure: unknown;
     try {
-      await this.provision(
-        request.capability,
-        request.requestId,
-        onEvent,
-        signal,
-      );
+      const bundled = this.#bundledWorker
+        ? await this.#bundledWorker(environment, signal, this.#run)
+        : null;
+      if (!bundled)
+        await this.provision(environment, request.requestId, onEvent, signal);
       await this.#verifyManifest();
       const manifestDirectory = await this.#resolveManifestDirectory();
       let buffered = "";
       let parseFailure: unknown;
       await this.#run({
-        executable: this.#pixi,
+        executable: bundled?.python ?? this.#pixi,
         cwd: manifestDirectory,
-        env: this.#environment,
-        args: [
-          "run",
-          "--manifest-path",
-          join(manifestDirectory, "pixi.toml"),
-          "--locked",
-          "-e",
-          request.capability,
-          "python",
-          join(this.#workerDirectory, "worker.py"),
-        ],
+        env: bundled?.env ?? this.#environment,
+        args: bundled
+          ? [join(this.#workerDirectory, "worker.py")]
+          : [
+              "run",
+              "--manifest-path",
+              join(manifestDirectory, "pixi.toml"),
+              "--locked",
+              "-e",
+              environment,
+              "python",
+              join(this.#workerDirectory, "worker.py"),
+            ],
         input: `${JSON.stringify(request)}\n`,
         signal,
         onStdout: (chunk) => {

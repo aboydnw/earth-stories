@@ -455,3 +455,50 @@ it("preserves normalized v5 bytes before adopting manual reader fields", async (
   ).toBe(original);
   expect((await store.read(created.id)).publication.theme).toBe("article");
 });
+
+it("preserves original bytes before adopting scientific evidence", async () => {
+  const store = await createStore();
+  const created = await store.create({ title: "Scientific migration" });
+  const path = join(store.projectPath(created.id), "story.json");
+  const original = await readFile(path, "utf8");
+  const updated = {
+    ...created,
+    sources: [
+      {
+        id: "raster",
+        kind: "cog" as const,
+        label: "Example",
+        locator: "data/example.tif",
+        attribution: null,
+        sizeBytes: null,
+        delivery: "included" as const,
+        provenance: {
+          publisher: null,
+          sourceUrl: null,
+          licenseName: null,
+          licenseUrl: null,
+          dataUpdatedAt: null,
+          accessedAt: null,
+          staleAfterDays: null,
+          temporalCoverage: null,
+          spatialCoverage: null,
+          transformations: [],
+          scientificEvidence: { trainingCount: 0 },
+        },
+      },
+    ],
+  };
+  await store.save(created.id, updated);
+  expect(JSON.parse(await readFile(path, "utf8")).schema).toBe(
+    "earth-stories/project/v7",
+  );
+  expect(
+    await readFile(
+      join(store.projectPath(created.id), ".earth-stories/pre-v7-story.json"),
+      "utf8",
+    ),
+  ).toBe(original);
+  expect(
+    (await store.read(created.id)).sources[0]!.provenance.scientificEvidence,
+  ).toEqual({ trainingCount: 0 });
+});

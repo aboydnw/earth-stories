@@ -1,3 +1,4 @@
+import { VisualizationProvenance } from "./VisualizationProvenance.js";
 import { ChapterVisualContent } from "./ChapterVisualAccent.js";
 import type { PublicationVisualAccent as VisualAccent } from "@earth-stories/story-schema";
 import { IllustratedChapter } from "./IllustratedChapter.js";
@@ -195,6 +196,7 @@ export function PublicationChapterRenderer({
               chapter={chapter}
               asset={asset}
               overlayAssets={overlayAssets}
+              timelineAssets={[...assets.values()]}
               basemapStyle={basemapStyle}
               runtimePolicy={runtimePolicy}
               interactive={focused ? interactiveMap : true}
@@ -305,6 +307,18 @@ export function PublicationChapterRenderer({
         chapter.caption && (
           <p className="story-visual-caption">{chapter.caption}</p>
         )}
+      {mapChapter && !snapshotMode ? (
+        <VisualizationProvenance
+          scientificOnly={!chapter.rasterTimeline}
+          assets={[
+            ...new Set([
+              chapter.assetId,
+              ...chapter.overlayAssetIds,
+              ...(chapter.rasterTimeline?.frames.map((f) => f.assetId) ?? []),
+            ]),
+          ].flatMap((id) => (assets.has(id) ? [assets.get(id)!] : []))}
+        />
+      ) : null}
     </section>
   );
 }

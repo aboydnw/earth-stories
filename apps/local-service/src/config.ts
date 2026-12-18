@@ -1,3 +1,4 @@
+import type { RuntimeCommandRunner } from "./conversion-runtime.js";
 import { constants } from "node:fs";
 import { access, mkdir, stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
@@ -28,6 +29,11 @@ export interface LocalServiceConfig {
   viewerDirectory: string;
   editorDirectory: string | null;
   conversion: {
+    bundledWorker?: (
+      capability: ConversionCapability,
+      signal: AbortSignal | undefined,
+      run: RuntimeCommandRunner,
+    ) => Promise<{ python: string; env: Record<string, string> } | null>;
     pixiExecutable: string;
     manifestDirectory: string;
     resolveManifestDirectory?: () => Promise<string>;

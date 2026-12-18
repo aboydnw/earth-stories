@@ -8,6 +8,7 @@ type Disclosure = Extract<
 
 export function ProvisioningDialog(props: {
   disclosure: Disclosure;
+  returnHint?: string;
   onAcknowledge(): void;
   onCancel(): void;
 }) {
@@ -15,30 +16,34 @@ export function ProvisioningDialog(props: {
   return (
     <>
       <p>
-        Earth Stories will download pinned tools when you continue. They are not
-        available offline until this installation finishes.
+        This data capability needs a one-time download. It will be available
+        offline after setup.
       </p>
       <p>
-        Closing this panel leaves preparation awaiting your approval. Use Add
-        layer or Choose data in the chapter to review it later.
+        About {Math.ceil(disclosure.estimatedBytes / 1_000_000)} MB of disk
+        space. Your data stays on this computer.
       </p>
-      <dl>
-        <dt>Estimated apparent installed size</dt>
-        <dd>
-          {Math.ceil(disclosure.estimatedBytes / 1_000_000)} MB apparent file
-          size
-        </dd>
-        <dt>Location</dt>
-        <dd>{disclosure.destination}</dd>
-        <dt>Versions</dt>
-        <dd>{disclosure.versions.join(", ")}</dd>
-        <dt>Tool credits</dt>
-        <dd>
-          {disclosure.credits
-            .map((credit) => `${credit.name} (${credit.license})`)
-            .join(", ")}
-        </dd>
-      </dl>
+      <details>
+        <summary>Tool details</summary>
+        <p>{props.returnHint ?? "You can return to this preparation later."}</p>
+        <dl>
+          <dt>Installed size estimate</dt>
+          <dd>
+            {Math.ceil(disclosure.estimatedBytes / 1_000_000)} MB apparent file
+            size; actual disk use and download size may differ.
+          </dd>
+          <dt>Location</dt>
+          <dd>{disclosure.destination}</dd>
+          <dt>Versions</dt>
+          <dd>{disclosure.versions.join(", ")}</dd>
+          <dt>Credits</dt>
+          <dd>
+            {disclosure.credits
+              .map((credit) => `${credit.name} (${credit.license})`)
+              .join(", ")}
+          </dd>
+        </dl>
+      </details>
       <ActionButton variant="ghost" type="button" onClick={props.onCancel}>
         Cancel preparation
       </ActionButton>

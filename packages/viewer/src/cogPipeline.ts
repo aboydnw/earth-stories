@@ -3,6 +3,19 @@ import type { GeoTIFF, Overview } from "@developmentseed/geotiff";
 
 const MAX_RESCALE_SAMPLE_TILES = 4;
 
+/** Never substitute a different scientific band when a frame cannot supply it. */
+export function validateRasterBand(
+  rasterBand: number,
+  bandCount: number,
+): void {
+  if (!Number.isInteger(bandCount) || bandCount < 1)
+    throw new Error("The raster band count could not be determined.");
+  if (!Number.isInteger(rasterBand) || rasterBand < 1 || rasterBand > bandCount)
+    throw new Error(
+      `Requested band ${rasterBand} is unavailable: this raster has ${bandCount} band${bandCount === 1 ? "" : "s"}.`,
+    );
+}
+
 export function selectSampleTiles(
   columns: number,
   rows: number,

@@ -262,3 +262,207 @@ it.each([
     expect(await library.read(source.id)).toEqual(source);
   },
 );
+
+it("prepares one dataset without changing its ID or original download, and persists readiness", async () => {
+  root = await mkdtemp(join(tmpdir(), "workspace-raster-"));
+  const library = new WorkspaceDataStore(root);
+  const source = await library.importFile(
+    "survey.tif",
+    (async function* () {
+      yield Buffer.from("original bytes");
+    })(),
+    1024,
+  );
+  expect(await library.pendingRasterIds()).toEqual([source.id]);
+  const prepared = await library.prepareRasterCopy(
+    source.id,
+    async (input, output) => {
+      expect(await readFile(input, "utf8")).toBe("original bytes");
+      await writeFile(output, "prepared bytes");
+      return { transformation: "Optimized" };
+    },
+    new AbortController().signal,
+  );
+  expect(prepared.id).toBe(source.id);
+  expect(prepared.label).toBe("survey.tif");
+  expect((await library.list()).sources).toEqual([prepared]);
+  expect(await library.pendingRasterIds()).toEqual([]);
+  const original = await new WorkspaceDataStore(root).original(source.id);
+  expect(original.filename).toBe("survey.tif");
+  expect(await readFile(original.path, "utf8")).toBe("original bytes");
+  expect(
+    await readFile(
+      await resolveProjectAsset(
+        join(root, "preview"),
+        "locator" in prepared ? prepared.locator : prepared.path,
+      ),
+      "utf8",
+    ),
+  ).toBe("prepared bytes");
+});
+
+it("deletes unused datasets and refuses deletion while a saved story refers to them", async () => {
+  root = await mkdtemp(join(tmpdir(), "workspace-delete-"));
+  const store = new ProjectStore(root);
+  const library = new WorkspaceDataStore(root);
+  const source = await library.importFile(
+    "places.json",
+    (async function* () {
+      yield Buffer.from("{}");
+    })(),
+    1024,
+  );
+  const story = await store.create({ title: "Uses places" });
+  await store.addSource(story.id, source);
+  await expect(
+    library.remove(source.id, () => store.workspaceDataUsage(source.id)),
+  ).rejects.toThrow(/Uses places/);
+  expect(await library.read(source.id)).toEqual(source);
+  const current = await store.read(story.id);
+  await store.save(story.id, { ...current, sources: [] });
+  await library.remove(source.id, () => store.workspaceDataUsage(source.id));
+  expect((await library.list()).sources).toEqual([]);
+  await expect(store.addSource(story.id, source)).rejects.toThrow();
+});
+
+it("serializes connected-dataset attachment against deletion and rejects stale attachment", async () => {
+  root = await mkdtemp(join(tmpdir(), "workspace-delete-race-"));
+  const store = new ProjectStore(root);
+  const library = new WorkspaceDataStore(root);
+  const source = await library.connect({
+    id: "remote",
+    label: "Remote COG",
+    kind: "cog",
+    locator: "https://example.org/a.tif",
+    delivery: "connected",
+  });
+  const story = await store.create({ title: "Connection" });
+  let entered!: () => void;
+  let proceed!: () => void;
+  const insideCheck = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const hold = new Promise<void>((resolve) => {
+    proceed = resolve;
+  });
+  const deleting = library.remove(source.id, async () => {
+    entered();
+    await hold;
+    return [];
+  });
+  await insideCheck;
+  await expect(store.addSource(story.id, source, source.id)).rejects.toThrow(
+    /being updated/,
+  );
+  // An independent draft without library references remains saveable.
+  await expect(store.save(story.id, story)).resolves.toMatchObject({
+    sources: [],
+  });
+  proceed();
+  await deleting;
+  await expect(store.addSource(story.id, source, source.id)).rejects.toThrow();
+  expect((await store.read(story.id)).sources).toEqual([]);
+});
+
+it("uses the captured source record to decide readiness during promotion", async () => {
+  root = await mkdtemp(join(tmpdir(), "workspace-ready-race-"));
+  const library = new WorkspaceDataStore(root);
+  const source = await library.importFile(
+    "raster.tif",
+    (async function* () {
+      yield Buffer.from("raw");
+    })(),
+    1024,
+  );
+  const prepared = await library.prepareRasterCopy(
+    source.id,
+    async (_input, output) => {
+      await writeFile(output, "ready");
+      return { transformation: "prepared" };
+    },
+    new AbortController().signal,
+  );
+  expect(await library.pendingRasterIds([source])).toEqual([source.id]);
+  expect(await library.pendingRasterIds([prepared])).toEqual([]);
+});
+
+it("keeps an original TIFF usable after opting out, restart, and a failed retry", async () => {
+  root = await mkdtemp(join(tmpdir(), "workspace-fallback-"));
+  const library = new WorkspaceDataStore(root);
+  const source = await library.importFile(
+    "survey.tif",
+    (async function* () {
+      yield Buffer.from("pixels");
+    })(),
+    1024,
+  );
+  await library.useOriginalRaster(source.id);
+  expect(await new WorkspaceDataStore(root).pendingRasterIds()).toEqual([]);
+  await expect(
+    library.prepareRasterCopy(
+      source.id,
+      async () => {
+        throw Error("bad raster");
+      },
+      new AbortController().signal,
+    ),
+  ).rejects.toThrow("bad raster");
+  expect(await library.pendingRasterIds()).toEqual([]);
+  expect(await readFile((await library.original(source.id)).path, "utf8")).toBe(
+    "pixels",
+  );
+  expect(
+    await readFile(
+      join(root, ".data-library", source.id, "original.json"),
+      "utf8",
+    ),
+  ).toContain(source.id);
+});
+it("does not block a legacy TIFF when preparation fails", async () => {
+  root = await mkdtemp(join(tmpdir(), "workspace-legacy-"));
+  const library = new WorkspaceDataStore(root);
+  const source = await library.importFile(
+    "survey.tif",
+    (async function* () {
+      yield Buffer.from("pixels");
+    })(),
+    1024,
+  );
+  await rm(join(root, ".data-library", source.id, "original.json"));
+  await expect(
+    library.prepareRasterCopy(
+      source.id,
+      async () => {
+        throw Error("bad raster");
+      },
+      new AbortController().signal,
+    ),
+  ).rejects.toThrow("bad raster");
+  expect(await library.pendingRasterIds()).toEqual([]);
+});
+it("saves unrelated stories during a library operation and waits briefly for shared references", async () => {
+  root = await mkdtemp(join(tmpdir(), "workspace-lock-wait-"));
+  const store = new ProjectStore(root);
+  const one = await store.create({ title: "One" });
+  const two = await store.create({ title: "Two" });
+  const library = new WorkspaceDataStore(root);
+  const source = await library.importFile(
+    "survey.tif",
+    (async function* () {
+      yield Buffer.from("pixels");
+    })(),
+    1024,
+  );
+  const { acquireLibraryReferenceLock } = await import("./workspaceData.js");
+  const release = await acquireLibraryReferenceLock(root);
+  try {
+    await Promise.all([store.save(one.id, one), store.save(two.id, two)]);
+    const adding = store.addSource(one.id, source, source.id);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await release();
+    expect((await adding).sources).toHaveLength(1);
+  } catch (cause) {
+    await release();
+    throw cause;
+  }
+});

@@ -1,3 +1,4 @@
+import { StoryDatasetImport } from "./StoryDatasetImport";
 import { RawDataAssets, type MultidimChoice } from "./RawDataAssets";
 import {
   awaitsFirstSource,
@@ -241,7 +242,11 @@ export function App() {
     listWorkspaceData()
       .then((result) => {
         if (!active) return;
-        setWorkspaceSources(result.sources);
+        setWorkspaceSources(
+          result.sources.filter(
+            (source) => !result.pendingRasterIds?.includes(source.id),
+          ),
+        );
         if (result.invalidEntries.length)
           setLibraryError(
             `${result.invalidEntries.length} library entries could not be opened.`,
@@ -466,6 +471,17 @@ export function App() {
     next = {
       ...next,
       chapters: next.chapters.map((chapter) => {
+        if (
+          (chapter.type === "map" || chapter.type === "scrolly") &&
+          chapter.rasterTimeline
+        ) {
+          const timeline = chapter.rasterTimeline;
+          if (
+            timeline.frames.find((f) => f.id === timeline.initialFrameId)
+              ?.sourceId !== chapter.sourceId
+          )
+            chapter = { ...chapter, rasterTimeline: undefined };
+        }
         if (!chapter.layerOverrides) return chapter;
         const ids = mapLayerIds(chapter);
         return {
@@ -2123,11 +2139,16 @@ export function App() {
           onLiveCameraChange={(chapterId, nextCamera) => {
             if (chapterId === selectedChapter?.id) {
               setCurrentCanvasCamera(nextCamera);
-              if (selectedChapter.type === "map") setSaveState("changed");
+              if (
+                selectedChapter.type === "map" ||
+                selectedChapter.type === "scrolly"
+              )
+                setSaveState("changed");
             }
           }}
           onCameraCommit={(nextCamera) => {
             if (!selectedChapter || !("camera" in selectedChapter)) return;
+            setCurrentCanvasCamera(nextCamera);
             if (
               selectedChapter.type === "map" ||
               selectedChapter.type === "scrolly"
@@ -2298,6 +2319,10 @@ export function App() {
                 chapterTitles={project.chapters.flatMap((chapter) =>
                   ("sourceId" in chapter &&
                     chapter.sourceId === selectedSourceDetails.id) ||
+                  ("rasterTimeline" in chapter &&
+                    chapter.rasterTimeline?.frames.some(
+                      (f) => f.sourceId === selectedSourceDetails.id,
+                    )) ||
                   ("overlaySourceIds" in chapter &&
                     chapter.overlaySourceIds?.includes(
                       selectedSourceDetails.id,
@@ -2596,10 +2621,27 @@ export function App() {
                         chapters={project.chapters}
                         selectedId={selectedChapter.id}
                         camera={currentCanvasCamera ?? selectedChapter.camera}
-                        onChange={(chapters) =>
-                          changeProject((current) => ({ ...current, chapters }))
-                        }
+                        onChange={(chapters) => {
+                          cameraFlush.current?.();
+                          changeProject((current) => {
+                            const latest = current.chapters.find(
+                              (c) => c.id === selectedChapter.id,
+                            );
+                            return {
+                              ...current,
+                              // Preserve the flushed camera when adding or reordering stops.
+                              chapters: chapters.map((chapter) =>
+                                chapter.id === selectedChapter.id &&
+                                chapter.type === "scrolly" &&
+                                latest?.type === "scrolly"
+                                  ? { ...chapter, camera: latest.camera }
+                                  : chapter,
+                              ),
+                            };
+                          });
+                        }}
                         onSelect={(id) => {
+                          cameraFlush.current?.();
                           setActiveChapter(id);
                           setFlyoverPreviewCamera(null);
                         }}
@@ -2851,36 +2893,73 @@ export function App() {
               <section id="story-data-import">
                 <h3>Upload from computer</h3>
                 <p>
-                  Choose a file to use in this chapter and keep in your data
-                  library.
+                  Choose files to use in this chapter and keep in your data
+                  library. For maps and guided tours, additional ready files
+                  become overlays.
                 </p>
-                <label className="file-import">
-                  <FileArrowUp size={18} /> Choose a file
-                  <input
-                    type="file"
-                    accept={
-                      chartDataTarget
-                        ? chartFileAccept(chartDataTarget)
-                        : ".tif,.tiff,.zip,.nc,.netcdf,.h5,.hdf5,.las,.laz,.gpx,.geojson,.json,.pmtiles,.parquet,.csv,.png,.jpg,.jpeg,.webp,.gif"
-                    }
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) void handleFile(file);
-                      event.target.value = "";
+                {dataTargetChapter?.type === "map" ||
+                dataTargetChapter?.type === "scrolly" ? (
+                  <StoryDatasetImport
+                    key={`${project.id}:${dataTarget?.chapterId}:${dataTarget?.mode}`}
+                    onPrepared={(source, additional) => {
+                      if (
+                        !dataTarget ||
+                        !acceptsChapterSource(dataTargetChapter, source)
+                      )
+                        throw new Error(
+                          "Choose a source compatible with this chapter.",
+                        );
+                      const target = additional
+                        ? { ...dataTarget, mode: "overlay" as const }
+                        : dataTarget;
+                      changeProject((current) => ({
+                        ...current,
+                        sources: current.sources.some(
+                          (item) => item.id === source.id,
+                        )
+                          ? current.sources
+                          : [...current.sources, source],
+                        chapters: assignChapterSource(
+                          current.chapters,
+                          source,
+                          target,
+                        ),
+                      }));
+                      if (target.mode === "primary")
+                        requestInitialFit(target.chapterId, source.id);
                     }}
                   />
-                </label>
-                <small>
-                  {chartDataTarget ? (
-                    "Choose data matching the chart source selected in the sidebar."
-                  ) : (
-                    <>
-                      GeoTIFF, zipped Shapefile, NetCDF, HDF5, LAS/LAZ, GPX,
-                      GeoJSON, PMTiles, GeoParquet, CSV, images, or
-                      browser-ready <code>*.trips.json</code>.
-                    </>
-                  )}
-                </small>
+                ) : (
+                  <>
+                    <label className="file-import">
+                      <FileArrowUp size={18} /> Choose a file
+                      <input
+                        type="file"
+                        accept={
+                          chartDataTarget
+                            ? chartFileAccept(chartDataTarget)
+                            : ".tif,.tiff,.zip,.nc,.netcdf,.h5,.hdf5,.las,.laz,.gpx,.geojson,.json,.pmtiles,.parquet,.csv,.png,.jpg,.jpeg,.webp,.gif"
+                        }
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) void handleFile(file);
+                          event.target.value = "";
+                        }}
+                      />
+                    </label>
+                    <small>
+                      {chartDataTarget ? (
+                        "Choose data matching the chart source selected in the sidebar."
+                      ) : (
+                        <>
+                          GeoTIFF, zipped Shapefile, NetCDF, HDF5, LAS/LAZ, GPX,
+                          GeoJSON, PMTiles, GeoParquet, CSV, images, or
+                          browser-ready <code>*.trips.json</code>.
+                        </>
+                      )}
+                    </small>
+                  </>
+                )}
               </section>
               {!chartDataTarget || chartDataTarget.series.kind !== "table" ? (
                 <section>

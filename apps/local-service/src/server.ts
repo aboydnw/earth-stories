@@ -1,3 +1,6 @@
+import { UploadBatches } from "./upload-batches.js";
+import { WorkspaceImports } from "@earth-stories/project-store";
+import { rawDatasetFormat } from "@earth-stories/story-schema";
 import { z } from "zod";
 import {
   artworkRevisionIdSchema,
@@ -298,6 +301,24 @@ export function createLocalServer(
   );
   const conversionJobs = jobs.conversion;
   const pagesJobs = jobs.pages;
+  const uploadBatches = new UploadBatches(async (id) => {
+    await conversionJobs.discardWorkspaceSource(id);
+    const imports = new WorkspaceImports(store.root);
+    const library = new WorkspaceDataStore(store.root);
+    try {
+      if (await imports.isPending(id))
+        await imports.removePending(id, () => store.workspaceDataUsage(id));
+      else await library.remove(id, () => store.workspaceDataUsage(id));
+    } catch (cause) {
+      if (!(
+        cause &&
+        typeof cause === "object" &&
+        "code" in cause &&
+        cause.code === "ENOENT"
+      ))
+        throw cause;
+    }
+  });
   const immutableEditorPaths = config.editorDirectory
     ? loadImmutableEditorPaths(config.editorDirectory)
     : Promise.resolve(new Set<string>());
@@ -378,10 +399,19 @@ export function createLocalServer(
       if (url.pathname === "/api/discover" && request.method === "POST") {
         const body = (await readJson(request, config.limits.maxBodyBytes)) as {
           url?: unknown;
+          kind?: unknown;
         };
         if (typeof body.url !== "string")
           throw new Error("Enter a public data URL to inspect");
-        json(response, 200, await discoverRemoteSource(body.url));
+        json(
+          response,
+          200,
+          await discoverRemoteSource(
+            body.url,
+            undefined,
+            body.kind === "zarr" ? "zarr" : undefined,
+          ),
+        );
         return;
       }
 
@@ -446,27 +476,174 @@ export function createLocalServer(
       }
 
       const library = new WorkspaceDataStore(store.root);
+      const imports = new WorkspaceImports(store.root);
       if (url.pathname === "/api/data-library" && request.method === "GET") {
-        json(response, 200, await library.list());
+        const entries = await library.list();
+        const pendingRasterIds = await library.pendingPreparationIds(
+          entries.sources,
+        );
+        json(response, 200, {
+          ...entries,
+          imports: await imports.list(),
+          ...(pendingRasterIds.length
+            ? {
+                pendingPreparationIds: pendingRasterIds,
+                pendingRasterIds: entries.sources
+                  .filter(
+                    (source) =>
+                      source.kind === "cog" &&
+                      pendingRasterIds.includes(source.id),
+                  )
+                  .map((source) => source.id),
+              }
+            : {}),
+        });
+        return;
+      }
+      if (
+        url.pathname === "/api/data-upload-batches" &&
+        request.method === "POST"
+      ) {
+        json(response, 201, { id: uploadBatches.create() });
+        return;
+      }
+      const uploadBatchAction = url.pathname.match(
+        /^\/api\/data-upload-batches\/([^/]+)\/(cancel|finish)$/,
+      );
+      if (uploadBatchAction && request.method === "POST") {
+        const id = decodeURIComponent(uploadBatchAction[1]);
+        if (uploadBatchAction[2] === "cancel")
+          json(response, 200, { removed: await uploadBatches.cancel(id) });
+        else {
+          uploadBatches.finish(id);
+          json(response, 200, { completed: true });
+        }
         return;
       }
       if (url.pathname === "/api/data-library" && request.method === "POST") {
-        const filename = url.searchParams.get("filename");
-        const source = filename
-          ? await library.importFile(
+        const upload = async (record: (id: string) => void) => {
+          const filename = url.searchParams.get("filename");
+          if (
+            filename &&
+            rawDatasetFormat(
+              filename,
+              Number(
+                request.headers["content-length"] ?? Number.MAX_SAFE_INTEGER,
+              ),
+            )
+          ) {
+            const item = await imports.importFile(
               filename,
               request,
               config.limits.maxAssetBytes,
-            )
-          : await library.connect(
-              await readJson(request, config.limits.maxBodyBytes),
             );
-        json(response, 201, source);
+            record(item.id);
+            await conversionJobs.createWorkspaceImport(item.id, "inspect");
+            return item;
+          }
+          const source = filename
+            ? await library.importFile(
+                filename,
+                request,
+                config.limits.maxAssetBytes,
+              )
+            : await library.connect(
+                await readJson(request, config.limits.maxBodyBytes),
+              );
+          if (filename) record(source.id);
+          if (
+            filename &&
+            (source.kind === "cog" || filename.toLowerCase().endsWith(".zip"))
+          )
+            await conversionJobs.createWorkspacePreparation(source.id);
+          return source;
+        };
+        const batchId = url.searchParams.get("batchId");
+        if (batchId && !url.searchParams.get("filename"))
+          throw Error("Upload sessions only accept local files.");
+        const result = batchId
+          ? await uploadBatches.upload(batchId, () => request.destroy(), upload)
+          : await upload(() => {});
+        json(response, 201, result);
+        return;
+      }
+      const importAction = url.pathname.match(
+        /^\/api\/data-library\/([^/]+)\/import(?:\/(inspect|prepare))?$/,
+      );
+      if (importAction) {
+        const id = decodeURIComponent(importAction[1]);
+        if (request.method === "GET" && !importAction[2]) {
+          json(response, 200, await imports.read(id));
+          return;
+        }
+        if (request.method === "POST" && importAction[2]) {
+          const operation = importAction[2] as "inspect" | "prepare";
+          const body =
+            operation === "prepare"
+              ? await readJson(request, config.limits.maxBodyBytes)
+              : undefined;
+          json(
+            response,
+            202,
+            await conversionJobs.createWorkspaceImport(id, operation, body),
+          );
+          return;
+        }
+      }
+      const libraryPreparation = url.pathname.match(
+        /^\/api\/data-library\/([^/]+)\/prepare$/,
+      );
+      if (libraryPreparation && request.method === "POST") {
+        json(
+          response,
+          202,
+          await conversionJobs.createWorkspacePreparation(
+            decodeURIComponent(libraryPreparation[1]),
+          ),
+        );
+        return;
+      }
+      const libraryUseOriginal = url.pathname.match(
+        /^\/api\/data-library\/([^/]+)\/use-original$/,
+      );
+      if (libraryUseOriginal && request.method === "POST") {
+        const id = decodeURIComponent(libraryUseOriginal[1]);
+        const job = conversionJobs.workspaceJob(id);
+        if (
+          job &&
+          ["queued", "running", "awaiting-approval"].includes(job.status)
+        ) {
+          json(response, 409, {
+            error:
+              "Cancel preparation and wait for it to stop before using the original.",
+          });
+          return;
+        }
+        json(response, 200, await library.useOriginalRaster(id));
         return;
       }
       const libraryDetails = url.pathname.match(
         /^\/api\/data-library\/([^/]+)$/,
       );
+      if (libraryDetails && request.method === "DELETE") {
+        const id = decodeURIComponent(libraryDetails[1]);
+        const job = conversionJobs.workspaceJob(id);
+        if (
+          job &&
+          ["queued", "running", "awaiting-approval"].includes(job.status)
+        ) {
+          json(response, 409, {
+            error:
+              "Cancel preparation and wait for it to stop before deleting this dataset.",
+          });
+          return;
+        }
+        if (await imports.isPending(id))
+          await imports.removePending(id, () => store.workspaceDataUsage(id));
+        else await library.remove(id, () => store.workspaceDataUsage(id));
+        json(response, 200, { deleted: id });
+        return;
+      }
       if (libraryDetails && request.method === "PUT") {
         json(
           response,
@@ -482,7 +659,22 @@ export function createLocalServer(
         /^\/api\/data-library\/([^/]+)\/stories\/([^/]+)$/,
       );
       if (libraryAttach && request.method === "POST") {
+        if (await imports.isPending(decodeURIComponent(libraryAttach[1]))) {
+          json(response, 409, {
+            error: "Prepare this dataset before adding it to a story.",
+          });
+          return;
+        }
         const source = await library.read(decodeURIComponent(libraryAttach[1]));
+        if (
+          (await library.pendingPreparationIds([source])).includes(source.id)
+        ) {
+          json(response, 409, {
+            error:
+              "This dataset is still being prepared. Wait until it is ready before adding it to a story.",
+          });
+          return;
+        }
         if (workspaceDataLocator(source).startsWith("workspace-data/"))
           await resolveProjectAsset(
             join(store.root, "library-preview"),
@@ -491,7 +683,11 @@ export function createLocalServer(
         json(
           response,
           200,
-          await store.addSource(decodeURIComponent(libraryAttach[2]), source),
+          await store.addSource(
+            decodeURIComponent(libraryAttach[2]),
+            source,
+            source.id,
+          ),
         );
         return;
       }
@@ -499,10 +695,36 @@ export function createLocalServer(
         /^\/api\/data-library\/([^/]+)\/content$/,
       );
       let libraryAssetPath: string | null = null;
+      let originalFilename: string | null = null;
+      const libraryOriginal = url.pathname.match(
+        /^\/api\/data-library\/([^/]+)\/original$/,
+      );
+      if (libraryOriginal && request.method === "GET") {
+        const original = await library.original(
+          decodeURIComponent(libraryOriginal[1]),
+        );
+        libraryAssetPath = original.path;
+        originalFilename = original.filename;
+      }
       if (libraryContent && request.method === "GET") {
+        if (await imports.isPending(decodeURIComponent(libraryContent[1]))) {
+          json(response, 409, {
+            error: "Prepare this dataset before opening its map.",
+          });
+          return;
+        }
         const source = await library.read(
           decodeURIComponent(libraryContent[1]),
         );
+        if (
+          (await library.pendingPreparationIds([source])).includes(source.id)
+        ) {
+          json(response, 409, {
+            error:
+              "This dataset is still being prepared. The original is available as a download.",
+          });
+          return;
+        }
         const locator = workspaceDataLocator(source);
         if (source.delivery === "connected") {
           await proxyRemoteSource(locator, request, response);
@@ -863,6 +1085,11 @@ export function createLocalServer(
               }
             : {}),
           "accept-ranges": "bytes",
+          ...(originalFilename
+            ? {
+                "content-disposition": `attachment; filename="original${extname(assetPath)}"; filename*=UTF-8''${encodeURIComponent(originalFilename).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16))}`,
+              }
+            : {}),
           "cache-control": "no-cache",
         });
         const stream = createReadStream(

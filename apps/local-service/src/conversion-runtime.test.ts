@@ -561,3 +561,103 @@ describe("ConversionRuntime", () => {
     expect(events).toEqual([]);
   });
 });
+
+it("executes a bundled raster worker without provisioning or starting Pixi", async () => {
+  const events: ConversionJobEvent[] = [];
+  const commands: RuntimeCommand[] = [];
+  const runtime = new ConversionRuntime({
+    pixi: "/missing/pixi",
+    manifestDirectory: "/resources",
+    workerDirectory: "/resources/worker",
+    pixiHome: null,
+    bundledWorker: async () => ({
+      python: "/bundled/bin/python",
+      env: { CONDA_PREFIX: "/bundled", PATH: "/bundled/bin" },
+    }),
+    run: async (command) => {
+      commands.push(command);
+    },
+  });
+  await runtime.execute({ ...request, capability: "raster" }, (event) =>
+    events.push(event),
+  );
+  expect(events.some((event) => event.type === "provisioning-disclosure")).toBe(
+    false,
+  );
+  expect(commands).toHaveLength(1);
+  expect(commands[0]).toMatchObject({
+    executable: "/bundled/bin/python",
+    args: ["/resources/worker/worker.py"],
+    env: { CONDA_PREFIX: "/bundled" },
+  });
+});
+it("passes cancellation and the tracked command runner to bundled preparation", async () => {
+  const controller = new AbortController();
+  const commands: RuntimeCommand[] = [];
+  const runtime = new ConversionRuntime({
+    pixi: "/missing/pixi",
+    manifestDirectory: "/resources",
+    workerDirectory: "/resources/worker",
+    pixiHome: null,
+    bundledWorker: async (_capability, signal, run) => {
+      expect(signal).toBe(controller.signal);
+      await run({
+        executable: "/bundle/unpack",
+        args: [],
+        cwd: "/resources",
+        signal,
+      });
+      controller.abort();
+      signal?.throwIfAborted();
+      return null;
+    },
+    run: async (command) => {
+      commands.push(command);
+    },
+  });
+  await expect(
+    runtime.execute(
+      { ...request, capability: "raster" },
+      () => {},
+      controller.signal,
+    ),
+  ).rejects.toThrow();
+  expect(commands.map((command) => command.executable)).toEqual([
+    "/bundle/unpack",
+  ]);
+});
+
+it("runs zipped-shapefile PMTiles conversion in the bundled raster GDAL environment", async () => {
+  const capabilities: string[] = [];
+  const commands: RuntimeCommand[] = [];
+  const runtime = new ConversionRuntime({
+    pixi: "/missing/pixi",
+    manifestDirectory: "/manifest",
+    workerDirectory: "/worker",
+    pixiHome: null,
+    bundledWorker: async (capability) => {
+      capabilities.push(capability);
+      return { python: "/bundled/python", env: {} };
+    },
+    run: async (command) => {
+      commands.push(command);
+    },
+  });
+  await runtime.execute(
+    {
+      ...request,
+      operation: "prepare",
+      input: {
+        ...request.input,
+        path: "/tmp/shape.zip",
+        filename: "shape.zip",
+      },
+      options: { target: "pmtiles" },
+    },
+    () => {},
+  );
+  expect(capabilities).toEqual(["raster"]);
+  expect(commands).toHaveLength(1);
+  expect(commands[0].executable).toBe("/bundled/python");
+  expect(JSON.parse(commands[0].input!).capability).toBe("vector");
+});

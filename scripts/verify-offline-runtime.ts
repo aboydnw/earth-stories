@@ -240,6 +240,61 @@ async function preparePublication(directory: string) {
       hostingRequirements: ["static-http", "byte-ranges"],
     })}\n`,
   );
+  await cp(
+    "fixtures/scientific-raster",
+    join(directory, "assets/scientific-raster"),
+    { recursive: true },
+  );
+  const manifest = JSON.parse(
+    await readFile(join(directory, "publication.json"), "utf8"),
+  );
+  manifest.schema = "earth-stories/publication/v6";
+  manifest.projectionDefinitions.push({
+    epsg: 4326,
+    definition: "+proj=longlat +datum=WGS84 +no_defs +type=crs",
+  });
+  for (const id of ["first", "last"])
+    manifest.assets.push({
+      ...manifest.assets.find((a: { id: string }) => a.id === "projected-dem"),
+      id: `scientific-${id}`,
+      label: `Synthetic ${id}`,
+      href: `assets/scientific-raster/${id}.tif`,
+      cog: null,
+      presentation: {
+        ...presentation,
+        rescale: null,
+        rasterMode: "categorical",
+        categoryColors: {
+          "0": "#008000",
+          "1": "#ff8000",
+          "4": "#ffffff",
+          "10000": "#0000ff",
+        },
+        categoryLabels: { "1": "Candidate" },
+      },
+    });
+  manifest.chapters.push({
+    id: "scientific",
+    type: "map",
+    title: "Synthetic annual comparison",
+    narrative: "",
+    camera: { center: [0, 0], zoom: 3, bearing: 0, pitch: 0 },
+    assetId: "scientific-first",
+    overlayAssetIds: [],
+    transition: "instant",
+    rasterTimeline: {
+      frames: [
+        { id: "a", assetId: "scientific-first", label: "2019" },
+        { id: "b", assetId: "scientific-last", label: "2025" },
+      ],
+      initialFrameId: "a",
+      comparison: { leftFrameId: "a", rightFrameId: "b", position: 0.5 },
+    },
+  });
+  await writeFile(
+    join(directory, "publication.json"),
+    JSON.stringify(manifest),
+  );
 }
 
 async function verifyInBrowser(origin: string, profileDirectory: string) {
@@ -338,6 +393,7 @@ async function verifyInBrowser(origin: string, profileDirectory: string) {
     const deadline = Date.now() + TIMEOUT_MS;
     const browserStateExpression = `(() => ({
       chapterCount: document.querySelectorAll('[data-chapter-id]').length,
+      scientific: [...document.querySelectorAll('[data-chapter-id="scientific"] .story-map')].map(node=>({caption:node.dataset.rasterCaption,html:node.innerText})),
       ready: [...document.querySelectorAll('[data-map-ready]')].map((node) => node.getAttribute('data-map-ready')),
       errors: [...document.querySelectorAll('[role="alert"]')].map((node) => ({ text: node.textContent, detail: node.getAttribute('data-error-detail') })),
       webgl: Boolean(document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl')),
@@ -352,14 +408,14 @@ async function verifyInBrowser(origin: string, profileDirectory: string) {
       });
       const readiness = state.result.value?.ready ?? [];
       if (
-        readiness.length === 2 &&
+        readiness.length === 3 &&
         readiness.every((value: string) => value === "true")
       )
         break;
       await cdp.send("Runtime.evaluate", {
         expression: `document.querySelectorAll('[data-chapter-id]')[${chapterIndex}]?.scrollIntoView({ block: 'center' })`,
       });
-      chapterIndex = (chapterIndex + 1) % 3;
+      chapterIndex = (chapterIndex + 1) % 4;
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     await cdp.send("Runtime.evaluate", {
@@ -372,9 +428,44 @@ async function verifyInBrowser(origin: string, profileDirectory: string) {
       expression: browserStateExpression,
       returnByValue: true,
     });
+    await cdp.send("Runtime.evaluate", {
+      expression: `(() => {const control=document.querySelector('[aria-label="Raster display"]');control.value='timeline';control.dispatchEvent(new Event('change',{bubbles:true}));})()`,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await cdp.send("Runtime.evaluate", {
+      expression: `document.querySelector('[data-chapter-id="scientific"] [aria-label="Next timestep"]')?.click()`,
+    });
+    let annualReady = false;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const check = await cdp.send("Runtime.evaluate", {
+        expression: `document.querySelector('[data-chapter-id="scientific"] .story-map')?.dataset.rasterCaption==='2025' && document.querySelector('[data-chapter-id="scientific"] .story-map')?.dataset.mapReady==='true'`,
+        returnByValue: true,
+      });
+      if (check.result.value) {
+        annualReady = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (!annualReady)
+      throw new Error(
+        "Offline timeline did not display its noninitial year: " +
+          JSON.stringify({
+            runtimeErrors,
+            requestedPaths: [...requestedPaths],
+          }) +
+          JSON.stringify(
+            (
+              await cdp.send("Runtime.evaluate", {
+                expression: browserStateExpression,
+                returnByValue: true,
+              })
+            ).result.value,
+          ),
+      );
     cdp.socket.close();
     if (
-      state?.result.value?.ready?.length !== 2 ||
+      state?.result.value?.ready?.length !== 3 ||
       !state.result.value.ready.every((value: string) => value === "true")
     )
       throw new Error(
@@ -398,6 +489,8 @@ async function verifyInBrowser(origin: string, profileDirectory: string) {
         `Outside-origin requests were denied: ${attemptedOutsideOrigin.join(", ")}`,
       );
     const required = [
+      "/assets/scientific-raster/first.tif",
+      "/assets/scientific-raster/last.tif",
       "/assets/points.parquet",
       "/assets/projected-dem.cog.tif",
       "/assets/survey-sites.geojson",

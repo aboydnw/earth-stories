@@ -1,3 +1,4 @@
+import { mapReferencedSourceIds } from "@earth-stories/story-schema";
 import type {
   ProjectChapter,
   ProjectChapterV3,
@@ -24,8 +25,5 @@ export function referencedSourceIds(
     ];
   }
   if (chapter.type === "prose" || chapter.type === "video") return [];
-  return [
-    ...(chapter.sourceId ? [chapter.sourceId] : []),
-    ...("overlaySourceIds" in chapter ? (chapter.overlaySourceIds ?? []) : []),
-  ];
+  return mapReferencedSourceIds(chapter);
 }

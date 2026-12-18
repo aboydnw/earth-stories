@@ -72,8 +72,8 @@ policy. Local sources use the reserved `workspace-data/<uuid>/data.<extension>`
 namespace in v3 path/locator strings. The service resolves only this explicit
 namespace into the managed library, enforcing canonical containment. All other
 local paths remain contained by the story directory. Two stories share the same
-file; removing a story does not remove the shared dataset. Dataset deletion and
-replacement are not exposed.
+file; removing a story does not remove the shared dataset. Unused datasets can
+be deleted from the workspace after a reference check.
 
 Editable stories with these references depend on their workspace library. Copy
 or back up that library alongside the projects when moving the workspace. This
@@ -82,6 +82,19 @@ materializes it into ordinary included assets. Built publications remain
 independent of the workspace. Missing library files block the build without
 replacing the previous successful publication. Existing project-local assets
 and historical project versions retain their behavior.
+
+TIFF uploads automatically prepare a validated map copy using the local
+conversion runtime. Preparation preserves the dataset ID, attribution, authored
+presentation and original file, and atomically updates the library record to
+use `prepared.tif`. Existing story references remain intact. Suitable COGs are
+copied without re-encoding; other TIFFs receive tiled storage and overviews.
+Prepared files publish through the ordinary included-asset path. The manual
+preparation action remains available for older uploads.
+
+`POST /api/data-library/:id/prepare` starts this job for uploaded workspace TIFFs.
+It accepts no caller-supplied filesystem paths or output options. Job polling,
+installation approval, cancellation and retry use `/api/conversion-jobs/:id`.
+Concurrent requests for the same source reattach to its active job.
 
 The loopback API adds `GET/POST /api/data-library`,
 `GET /api/data-library/:id/content` (including byte ranges), and
@@ -236,3 +249,20 @@ validate public HTTP(S) connections. A per-entry exclusive lock, atomic replacem
 and private pre-save backup protect the record. Data bytes remain immutable. Library
 metadata changes apply to future selections; sources already attached to a story
 retain their own metadata. Image and CSV assets remain story-local.
+
+### Workspace dataset lifecycle
+
+Workspace TIFF uploads automatically start raster preparation. One dataset ID
+represents the original upload and its prepared map: `original.json` records the
+upload identity, `data.*` retains the uploaded bytes, and `prepared.tif` is the
+validated map representation. Existing story source paths remain valid.
+`GET /api/data-library/:id/original` serves an attachment, not an alternate viewer.
+Pending raster IDs in the library response identify imports that cannot yet be
+previewed or attached to a story.
+
+`DELETE /api/data-library/:id` removes an unused dataset after a usage check.
+Preparation/save locks and a workspace reference lock protect the operation.
+Saved and archived stories, and legacy derived datasets, prevent deletion while
+they reference the dataset. The UI requires destructive confirmation and reports
+blocking story names. Original uploads outside the managed workspace are never
+deleted. Connections remove their local record, not the remote data.

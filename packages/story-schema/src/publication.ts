@@ -1,3 +1,5 @@
+import { publishedRasterTimelineSchema } from "./rasterTimeline.js";
+import { usesScientificMaps } from "./scientificMaps.js";
 import { mapLayerIds } from "./manualStorytelling.js";
 import { usesManualStorytelling } from "./manualStorytelling.js";
 import { publicationPresentationSchema } from "./publicationComposition.js";
@@ -88,6 +90,8 @@ export const publicationAssetSchema = z.object({
     legendVisible: z.boolean(),
     symbolProperty: z.string().nullable(),
     categoryColors: z.record(z.string(), z.string().regex(/^#[0-9a-f]{6}$/i)),
+    categoryLabels: z.record(z.string(), z.string().max(200)).optional(),
+    rasterMode: z.enum(["auto", "continuous", "categorical"]).optional(),
     filterProperty: z.string().nullable(),
     filterValue: z.string().nullable(),
   }),
@@ -153,6 +157,7 @@ export const legacyPublicationChapterSchema = z.discriminatedUnion("type", [
     overlayAssetIds: z.array(z.string().min(1)),
     transition: z.enum(["fly-to", "instant"]),
     temporalPosition: z.number().min(0).max(1).optional(),
+    rasterTimeline: publishedRasterTimelineSchema.optional(),
   }),
   publicationChapterBaseSchema.extend({
     type: z.literal("scrolly"),
@@ -164,6 +169,7 @@ export const legacyPublicationChapterSchema = z.discriminatedUnion("type", [
     transition: z.enum(["fly-to", "instant"]),
     overlayPosition: z.enum(["left", "right", "below"]),
     temporalPosition: z.number().min(0).max(1).optional(),
+    rasterTimeline: publishedRasterTimelineSchema.optional(),
   }),
   publicationChapterBaseSchema.extend({
     type: z.literal("image"),
@@ -488,6 +494,7 @@ export const publicationManifestV4Schema = z
       "earth-stories/publication/v3",
       "earth-stories/publication/v4",
       "earth-stories/publication/v5",
+      "earth-stories/publication/v6",
     ]),
     publication: publicationManifestV3Schema.shape.publication.extend({
       theme: z.enum(["cng", "editorial", "atlas", "article"]),
@@ -496,8 +503,20 @@ export const publicationManifestV4Schema = z
   })
   .superRefine((manifest, ctx) => {
     if (
+      usesScientificMaps(manifest) &&
+      manifest.schema !== "earth-stories/publication/v6"
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["schema"],
+        message: "Scientific map fields require publication v6",
+      });
+    if (
       usesManualStorytelling(manifest) &&
-      manifest.schema !== "earth-stories/publication/v5"
+      ![
+        "earth-stories/publication/v5",
+        "earth-stories/publication/v6",
+      ].includes(manifest.schema)
     )
       ctx.addIssue({
         code: "custom",
@@ -505,6 +524,34 @@ export const publicationManifestV4Schema = z
         message: "Manual storytelling fields require publication v5",
       });
     manifest.chapters.forEach((chapter, index) => {
+      if (
+        (chapter.type === "map" || chapter.type === "scrolly") &&
+        chapter.rasterTimeline
+      ) {
+        const t = chapter.rasterTimeline;
+        if (
+          t.frames.find((f) => f.id === t.initialFrameId)?.assetId !==
+          chapter.assetId
+        )
+          ctx.addIssue({
+            code: "custom",
+            path: ["chapters", index, "rasterTimeline"],
+            message: "Initial raster must match the primary asset",
+          });
+        for (const frame of t.frames)
+          if (
+            manifest.assets.find((a) => a.id === frame.assetId)?.kind !==
+              "cog" ||
+            chapter.overlayAssetIds.includes(frame.assetId)
+          )
+            ctx.addIssue({
+              code: "custom",
+              path: ["chapters", index, "rasterTimeline"],
+              message:
+                "Timeline frames must reference COG assets and cannot also be overlays",
+            });
+      }
+
       const ids = new Set(mapLayerIds(chapter));
       for (const id of Object.keys(chapter.layerOverrides ?? {}))
         if (

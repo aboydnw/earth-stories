@@ -396,3 +396,9 @@ credential files. The diagnostic baseline endpoint is explicit; ordinary generat
 never falls back to the legacy planner. Mock comparisons verify orchestration and
 preservation, not artistic improvement. Randomized A/B images and an unfilled human
 rubric are saved alongside costs, timings, failures and contract versions.
+
+Workspace **Data** imports now include CSV/TSV, GeoPackage, KML/KMZ, FlatGeobuf,
+GPX, NetCDF/HDF5 and LAS/LAZ, alongside TIFF, zipped shapefiles and prepared map
+formats. Originals remain downloadable; display copies are validated before use.
+Zarr uses the connection workflow. See [data preparation](docs/data-preparation.md)
+for configuration, limits and platform validation boundaries.

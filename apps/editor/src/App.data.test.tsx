@@ -33,6 +33,7 @@ const api = vi.hoisted(() => ({
   saveProject: vi.fn(),
   getExamples: vi.fn(),
   importAsset: vi.fn(),
+  uploadWorkspaceData: vi.fn(),
   listWorkspaceData: vi.fn(),
 }));
 vi.mock("./api", async (original) => ({
@@ -75,6 +76,16 @@ beforeEach(async () => {
     filename: file.name,
     path: `assets/${file.name}`,
     sizeBytes: 30,
+  }));
+  api.uploadWorkspaceData.mockImplementation(async (file) => ({
+    id: "workspace-upload",
+    kind: "local-geojson",
+    label: file.name,
+    path: `workspace-data/workspace-upload/${file.name}`,
+    delivery: "included",
+    attribution: null,
+    sizeBytes: file.size,
+    provenance: createDefaultSourceProvenance(),
   }));
   localStorage.clear();
   window.history.replaceState(null, "", `/stories/${project.id}`);
@@ -125,59 +136,69 @@ it("creates a map immediately, then fills that chapter from an example", async (
     sourceId: after.sources[0].id,
   });
 });
-it("uploads an overlay to the selected map and shows one library entry per file", async () => {
-  project.sources = [
-    {
-      id: "base",
-      kind: "local-geojson",
-      label: "Base map",
-      path: "assets/base.geojson",
-      delivery: "included",
-      attribution: null,
-      sizeBytes: 30,
-      provenance: createDefaultSourceProvenance(),
-    },
-  ];
-  project.chapters = [
-    {
-      id: "map",
-      type: "map",
-      title: "My map",
-      narrative: "Keep this",
+it.each(["map", "scrolly"] as const)(
+  "uploads an overlay to the selected %s through the shared library",
+  async (type) => {
+    project.sources = [
+      {
+        id: "base",
+        kind: "local-geojson",
+        label: "Base map",
+        path: "assets/base.geojson",
+        delivery: "included",
+        attribution: null,
+        sizeBytes: 30,
+        provenance: createDefaultSourceProvenance(),
+      },
+    ];
+    project.chapters = [
+      {
+        id: "map",
+        title: "My map",
+        type,
+        narrative: "Keep this",
+        sourceId: "base",
+        overlaySourceIds: [],
+        camera: { center: [0, 0], zoom: 2, bearing: 0, pitch: 0 },
+      },
+    ];
+    await openEditor();
+    fireEvent.click(await screen.findByRole("button", { name: "Add layer" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText(/Local dataset/), {
+      target: {
+        files: [
+          new File(["{}"], "roads.geojson", { type: "application/json" }),
+        ],
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add dataset" }));
+    await screen.findByText(/1 of 1 datasets ready/);
+    fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.uploadWorkspaceData).toHaveBeenCalled();
+    expect(api.importAsset).not.toHaveBeenCalled();
+    const saved = await save();
+    expect(saved.chapters).toHaveLength(1);
+    expect(saved.chapters[0]).toMatchObject({
       sourceId: "base",
-      overlaySourceIds: [],
-      camera: { center: [0, 0], zoom: 2, bearing: 0, pitch: 0 },
-    },
-  ];
-  await openEditor();
-  fireEvent.click(await screen.findByRole("button", { name: "Add layer" }));
-  expect(await screen.findByRole("dialog")).toBeTruthy();
-  fireEvent.change(await screen.findByLabelText(/Choose a file/), {
-    target: {
-      files: [new File(["{}"], "roads.geojson", { type: "application/json" })],
-    },
-  });
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  const saved = await save();
-  expect(saved.chapters).toHaveLength(1);
-  expect(saved.chapters[0]).toMatchObject({
-    sourceId: "base",
-    overlaySourceIds: [saved.sources[1].id],
-    narrative: "Keep this",
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
-  await screen.findByRole("dialog");
-  expect(screen.getByLabelText("Search data")).toBeTruthy();
-  const library = screen
-    .getByRole("heading", { name: "Data library" })
-    .closest("section")!;
-  expect(within(library).getAllByText("roads.geojson")).toHaveLength(1);
-  fireEvent.change(screen.getByLabelText("Search data"), {
-    target: { value: "States" },
-  });
-  expect(within(library).queryByText("roads.geojson")).toBeNull();
-  expect(within(library).getByText("States and provinces")).toBeTruthy();
-});
+      overlaySourceIds: [saved.sources[1].id],
+      narrative: "Keep this",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+    await screen.findByRole("dialog");
+    expect(screen.getByLabelText("Search data")).toBeTruthy();
+    const library = screen
+      .getByRole("heading", { name: "Data library" })
+      .closest("section")!;
+    expect(within(library).getAllByText("roads.geojson")).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText("Search data"), {
+      target: { value: "States" },
+    });
+    expect(within(library).queryByText("roads.geojson")).toBeNull();
+    expect(within(library).getByText("States and provinces")).toBeTruthy();
+  },
+);
 
 it("uses shared workspace data in the pending chapter without overwriting draft text", async () => {
   const source = {
@@ -364,5 +385,52 @@ it.each([
     });
     await screen.findByText(/Choose a compatible chart file/);
     expect(api.importAsset).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["map", "scrolly"] as const)(
+  "attaches a batch to one %s with one primary and additional overlays",
+  async (type) => {
+    project.chapters = [
+      {
+        id: "map",
+        type,
+        title: "Batch map",
+        narrative: "",
+        sourceId: "missing-map",
+        overlaySourceIds: [],
+        camera: { center: [0, 0], zoom: 2, bearing: 0, pitch: 0 },
+      },
+    ];
+    api.uploadWorkspaceData.mockImplementation(async (file: File) => ({
+      id: file.name,
+      kind: "local-geojson",
+      label: file.name,
+      path: "workspace-data/" + file.name + "/data.geojson",
+      delivery: "included",
+      attribution: null,
+      sizeBytes: file.size,
+      provenance: createDefaultSourceProvenance(),
+    }));
+    await openEditor();
+    fireEvent.click(screen.getByRole("button", { name: "Add layer" }));
+    fireEvent.change(await screen.findByLabelText(/Local datasets/), {
+      target: {
+        files: [
+          new File(["{}"], "first.geojson"),
+          new File(["{}"], "second.geojson"),
+        ],
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add datasets" }));
+    await screen.findByText(/2 of 2 datasets ready/);
+    fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
+    const saved = await save();
+    expect(saved.sources).toHaveLength(2);
+    expect(saved.chapters).toHaveLength(1);
+    expect(saved.chapters[0]).toMatchObject({
+      sourceId: "first.geojson",
+      overlaySourceIds: ["second.geojson"],
+    });
   },
 );

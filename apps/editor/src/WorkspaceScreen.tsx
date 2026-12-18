@@ -1,16 +1,10 @@
 import type { FormEvent, ReactNode } from "react";
-import {
-  FolderOpen,
-  MapTrifold,
-  PencilSimple,
-  Plus,
-  Trash,
-} from "@phosphor-icons/react";
+import { MapTrifold, Plus } from "@phosphor-icons/react";
 import {
   ActionButton,
   ConfirmDialog,
   FormField,
-  IconButton,
+  OverflowMenu,
   StatePanel,
   TextInput,
   WorkspaceRow,
@@ -176,13 +170,33 @@ export function WorkspaceScreen({
                 {projects.map((item) => (
                   <WorkspaceRow
                     key={item.id}
-                    number={String(item.chapterCount).padStart(2, "0")}
                     title={item.title}
                     description={
                       item.invalidReason ??
                       (item.description || "No description yet")
                     }
-                    meta={`${item.chapterCount} ${item.chapterCount === 1 ? "chapter" : "chapters"}`}
+                    meta={
+                      <>
+                        {item.chapterCount}{" "}
+                        {item.chapterCount === 1 ? "chapter" : "chapters"}
+                        {Number.isFinite(Date.parse(item.updated)) ? (
+                          <>
+                            {" "}
+                            · Updated{" "}
+                            <time dateTime={item.updated}>
+                              {new Date(item.updated).toLocaleDateString(
+                                undefined,
+                                {
+                                  year: "numeric",
+                                  month: "short",
+                                  day: "numeric",
+                                },
+                              )}
+                            </time>
+                          </>
+                        ) : null}
+                      </>
+                    }
                     badge={
                       item.isExample ? (
                         <mark className="project-list__tag">Example</mark>
@@ -191,39 +205,29 @@ export function WorkspaceScreen({
                     disabled={Boolean(item.invalidReason)}
                     onOpen={() => onOpen(item.id)}
                     actions={
-                      <>
-                        {onShowProjectFolder ? (
-                          <IconButton
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            label={`Show project folder for ${item.title}`}
-                            onClick={() => onShowProjectFolder(item.id)}
-                          >
-                            <FolderOpen size={16} />
-                          </IconButton>
-                        ) : null}
-                        <IconButton
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={Boolean(item.invalidReason)}
-                          label={`Rename ${item.title}`}
-                          onClick={() => onRename(item)}
-                        >
-                          <PencilSimple size={16} />
-                        </IconButton>
-                        <IconButton
-                          type="button"
-                          tone="danger"
-                          size="sm"
-                          variant="ghost"
-                          label={`Remove ${item.title}`}
-                          onClick={() => onRequestDelete(item)}
-                        >
-                          <Trash size={16} />
-                        </IconButton>
-                      </>
+                      <OverflowMenu
+                        label={`More options for ${item.title}`}
+                        actions={[
+                          {
+                            label: "Rename",
+                            disabled: Boolean(item.invalidReason),
+                            onSelect: () => onRename(item),
+                          },
+                          ...(onShowProjectFolder
+                            ? [
+                                {
+                                  label: "Show project folder",
+                                  onSelect: () => onShowProjectFolder(item.id),
+                                },
+                              ]
+                            : []),
+                          {
+                            label: "Remove story…",
+                            danger: true,
+                            onSelect: () => onRequestDelete(item),
+                          },
+                        ]}
+                      />
                     }
                   />
                 ))}
@@ -237,7 +241,6 @@ export function WorkspaceScreen({
                   .map((story) => (
                     <WorkspaceRow
                       key={`example-${story.id}`}
-                      number={String(story.chapterCount).padStart(2, "0")}
                       title={story.title}
                       description={story.description}
                       meta={`${story.formats.join(" + ")} · ${
@@ -246,6 +249,7 @@ export function WorkspaceScreen({
                           : "Network required"
                       }`}
                       badge={<mark className="project-list__tag">Example</mark>}
+                      openLabel="Use example"
                       onOpen={() => onOpenExample(story.id)}
                     />
                   ))}

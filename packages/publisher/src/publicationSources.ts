@@ -18,6 +18,8 @@ export function publicationSources(
   };
   for (const chapter of project.chapters) {
     if ("sourceId" in chapter && chapter.sourceId) used.add(chapter.sourceId);
+    if ("rasterTimeline" in chapter)
+      chapter.rasterTimeline?.frames.forEach((f) => used.add(f.sourceId));
     if ("overlaySourceIds" in chapter)
       chapter.overlaySourceIds?.forEach((id) => used.add(id));
     if (chapter.type === "illustrated") {

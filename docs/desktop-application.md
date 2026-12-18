@@ -51,48 +51,42 @@ Stored credentials use the operating system protection
 available through Electron when supported. Diagnostics are bounded and contain
 allowlisted codes and coarse state, not story content, paths, URLs, or tokens.
 
-## First-use downloads
+## Included raster tools and optional downloads
 
-The installer contains the editor, viewer, local service, conversion worker,
-and pinned environment definitions. It does not contain every geospatial tool.
-When an author approves a conversion capability for the first time, Earth
-Stories downloads Pixi if needed and provisions the pinned environment. Later
-jobs reuse the tools and package cache.
+Desktop packaging includes the locked raster environment (GDAL, Rasterio,
+rio-cogeo and Python) plus a pinned, checksum-verified `pixi-unpack` binary.
+First TIFF use prepares these bundled bytes into a versioned application-data
+folder without downloading tools or asking the author to install packages.
+Subsequent imports reuse that environment. Original files remain in the workspace.
+A damaged or mismatched bundle fails with an error rather than falling back to
+an unexpected network installation.
 
-The interface discloses these approximate apparent installed footprints before
-provisioning:
+Other capabilities remain optional downloads: core inspection (about 322 MB),
+vector preparation (430 MB), multidimensional preparation (410 MB), and
+point-cloud preparation (310 MB). These are approximate apparent installed sizes,
+not network-transfer promises. Raster tools occupy about 669 MB installed; the
+Linux x64 archive measured about 131 MiB compressed. Actual platform sizes vary.
+Workspace Settings distinguish **Included with app**, **Installed**, and
+**Needs download**. Optional tools can be prepared before disconnecting.
 
-| Capability                   | Approximate disk footprint |
-| ---------------------------- | -------------------------: |
-| Core data inspection         |                     322 MB |
-| Vector preparation           |                     430 MB |
-| Raster preparation           |                     669 MB |
-| Multidimensional preparation |                     410 MB |
-| Point-cloud preparation      |                     310 MB |
+Packaging now creates a platform-specific raster bundle before staging resources.
+The macOS commands build one architecture per run, using native arm64 Node on
+Apple Silicon or native x64 Node on Intel. The signing workflow uses a separate
+runner for each. A conflicting `EARTH_STORIES_RASTER_PLATFORM` override is
+rejected by the macOS commands. The before-pack hook also rejects a mismatch
+between the staged bundle and the Electron target. The archive, unpacker,
+notices and digest manifest are included in resource verification.
 
-These are disk-footprint estimates, not download-size promises. Network
-transfer, temporary space, shared cache use, and the final installed size vary
-by platform and package availability. Tool redistribution clearance is still a
-release gate, so the pilot currently provisions tools from their package
-sources rather than claiming they are bundled.
+Bundling increases installer size and adds native-code redistribution and
+signing work. The previous 250 MiB installer target needs reassessment against
+the final platform artifact. Linux packaging and offline conversion checks do
+not establish macOS notarization or Windows support. Native binary signing,
+licensing/SBOM review, clean-machine installation and offline conversion remain
+release gates. No public-release claim follows from this packaging change.
 
-Workspace settings list every pinned capability and distinguish **Installed**
-from **Needs download**. Select missing capabilities and choose **Prepare this
-computer for offline work** to provision them before disconnecting. This
-prepares conversion tools only; it does not mirror connected story data,
-basemaps, videos, or remote examples.
-
-Connected data sources, remote basemaps, GitHub publishing, and first-time tool
-provisioning require network access. Editing already-local content and building
-an offline publication can work without those services. The editor smoke suite
-covers an already-local project with browser networking unavailable, but a
-brand-new computer and arbitrary connected authoring inputs are not an offline
-promise.
-
-Prefer a local filesystem for the workspace. Cloud-synchronized folders,
-network shares, removable drives, and filesystems with unusual locking or
-rename behavior have not been qualified. If evaluating one, keep a separate
-backup and avoid editing the same project on multiple computers at once.
+Connected sources, remote basemaps, GitHub publishing and optional tool downloads
+still need network access. Bundled TIFF conversion itself does not. Prefer a
+local filesystem for the workspace and keep ordinary project backups.
 
 ## Install and evaluate
 

@@ -7,6 +7,7 @@ export function ConfirmDialog({
   description,
   error,
   confirmLabel = "Remove",
+  cancelLabel = "Cancel",
   loading = false,
   onConfirm,
   onOpenChange,
@@ -16,6 +17,7 @@ export function ConfirmDialog({
   description: string;
   error?: string | null;
   confirmLabel?: string;
+  cancelLabel?: string;
   loading?: boolean;
   onConfirm: () => void;
   onOpenChange: (open: boolean) => void;
@@ -52,13 +54,14 @@ export function ConfirmDialog({
                 </Text>
               ) : null}
             </Dialog.Body>
-            <Dialog.Footer gap={2}>
+            <Dialog.Footer gap={2} flexWrap="wrap">
               <Dialog.ActionTrigger asChild>
-                <Button variant="surface" disabled={loading}>
-                  Cancel
+                <Button type="button" variant="surface" disabled={loading}>
+                  {cancelLabel}
                 </Button>
               </Dialog.ActionTrigger>
               <Button
+                type="button"
                 variant="solid"
                 tone="danger"
                 loading={loading}

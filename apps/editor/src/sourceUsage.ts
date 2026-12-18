@@ -20,7 +20,9 @@ export function sourceChapterIds(
         (c) =>
           (c.type === "illustrated" && uses(c.sceneId)) ||
           ("sourceId" in c && c.sourceId === sourceId) ||
-          ("overlaySourceIds" in c && c.overlaySourceIds?.includes(sourceId)),
+          ("overlaySourceIds" in c && c.overlaySourceIds?.includes(sourceId)) ||
+          ("rasterTimeline" in c &&
+            c.rasterTimeline?.frames.some((f) => f.sourceId === sourceId)),
       )
       .map((c) => c.id),
   );

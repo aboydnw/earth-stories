@@ -1,3 +1,9 @@
+import {
+  acquireLibraryReferenceLock,
+  resolveProjectAsset,
+  workspaceDataLocator,
+  WorkspaceDataStore,
+} from "./workspaceData.js";
 import { acquireWriteLock } from "./writeLock.js";
 import { toComposedProject } from "@earth-stories/story-schema";
 import {
@@ -291,6 +297,59 @@ export class ProjectStore {
     return parseStoryProject(JSON.parse(contents) as unknown);
   }
 
+  async workspaceDataUsage(datasetId: string): Promise<string[]> {
+    const projects = await this.list();
+    const used: string[] = [];
+    const references = (project: StoryProject) =>
+      project.sources.some(
+        (source) =>
+          source.id === datasetId ||
+          workspaceDataLocator(source).startsWith(
+            `workspace-data/${datasetId}/`,
+          ),
+      );
+    for (const summary of projects) {
+      if (summary.invalidReason)
+        throw new Error(
+          `Cannot check dataset usage until story "${summary.title}" can be opened.`,
+        );
+      const project = await this.read(summary.id);
+      if (references(project)) used.push(project.metadata.title);
+    }
+    // Archived projects are recoverable and still own their references.
+    const trash = join(this.root, ".trash");
+    const archived = await readdir(trash, { withFileTypes: true }).catch(
+      (cause: NodeJS.ErrnoException) => {
+        if (cause.code === "ENOENT") return [];
+        throw cause;
+      },
+    );
+    for (const entry of archived) {
+      if (!entry.isDirectory()) continue;
+      const file = join(trash, entry.name, STORY_FILENAME);
+      let project: StoryProject;
+      try {
+        project = parseStoryProject(JSON.parse(await readFile(file, "utf8")));
+      } catch {
+        throw new Error("Cannot check dataset usage in an archived story.");
+      }
+      if (references(project))
+        used.push(`${project.metadata.title} (archived)`);
+    }
+    const library = await new WorkspaceDataStore(this.root).list();
+    for (const source of library.sources) {
+      if (
+        source.id !== datasetId &&
+        (source.provenance.parentSourceId === datasetId ||
+          workspaceDataLocator(source).startsWith(
+            `workspace-data/${datasetId}/`,
+          ))
+      )
+        used.push(`${source.label} (derived dataset)`);
+    }
+    return [...new Set(used)];
+  }
+
   async save(id: string, value: unknown): Promise<StoryProject> {
     const project = storyProjectSchema.parse(value);
     if (project.id !== id) throw new Error("Project ID cannot be changed");
@@ -312,20 +371,29 @@ export class ProjectStore {
     });
   }
 
-  async addSource(id: string, source: ProjectSource): Promise<StoryProject> {
-    return this.writeAtomicWithCheck(id, true, async () => {
-      const current = await this.read(id);
-      if (current.sources.some((item) => item.id === source.id))
-        return { unchanged: current };
-      return storyProjectSchema.parse({
-        ...current,
-        sources: [...current.sources, source],
-        metadata: {
-          ...current.metadata,
-          updated: nextUpdated(current.metadata.updated),
-        },
-      });
-    });
+  async addSource(
+    id: string,
+    source: ProjectSource,
+    libraryDatasetId?: string,
+  ): Promise<StoryProject> {
+    return this.writeAtomicWithCheck(
+      id,
+      true,
+      async () => {
+        const current = await this.read(id);
+        if (current.sources.some((item) => item.id === source.id))
+          return { unchanged: current };
+        return storyProjectSchema.parse({
+          ...current,
+          sources: [...current.sources, source],
+          metadata: {
+            ...current.metadata,
+            updated: nextUpdated(current.metadata.updated),
+          },
+        });
+      },
+      { libraryDatasetId },
+    );
   }
 
   async applyEnhancement(
@@ -629,6 +697,7 @@ export class ProjectStore {
     createBackup: boolean,
     projectFactory: () => Promise<StoryProject | { unchanged: StoryProject }>,
     hooks: {
+      libraryDatasetId?: string;
       beforeWrite?: () => Promise<void>;
       afterWrite?: (project: StoryProject) => Promise<void>;
     } = {},
@@ -641,6 +710,7 @@ export class ProjectStore {
       `${STORY_FILENAME}.${randomUUID()}.tmp`,
     );
     const lock = await this.acquireWriteLock(lockPath);
+    let releaseReferences: (() => Promise<void>) | undefined;
 
     try {
       const result = await projectFactory();
@@ -649,6 +719,22 @@ export class ProjectStore {
         return result.unchanged;
       }
       const project = result;
+      const shared = project.sources.filter((source) =>
+        workspaceDataLocator(source).startsWith("workspace-data/"),
+      );
+      // Connected library sources are also saved through ordinary editor drafts.
+      // Serialize shared reference commits with deletion, including first use.
+      if (shared.length || hooks.libraryDatasetId) {
+        releaseReferences = await acquireLibraryReferenceLock(this.root);
+        if (hooks.libraryDatasetId)
+          await new WorkspaceDataStore(this.root).read(hooks.libraryDatasetId);
+        for (const source of shared) {
+          const locator = workspaceDataLocator(source);
+          const datasetId = locator.split("/")[1];
+          await new WorkspaceDataStore(this.root).read(datasetId);
+          await resolveProjectAsset(projectDirectory, locator);
+        }
+      }
       await hooks.beforeWrite?.();
       if (createBackup) {
         const privateDirectory = join(projectDirectory, ".earth-stories");
@@ -662,9 +748,11 @@ export class ProjectStore {
         if (JSON.parse(previous).schema !== nextSchema) {
           const preserved = join(
             privateDirectory,
-            nextSchema === "earth-stories/project/v6"
-              ? "pre-v6-story.json"
-              : "pre-v5-story.json",
+            nextSchema === "earth-stories/project/v7"
+              ? "pre-v7-story.json"
+              : nextSchema === "earth-stories/project/v6"
+                ? "pre-v6-story.json"
+                : "pre-v5-story.json",
           );
           const existing = await lstat(preserved).catch(
             (error: NodeJS.ErrnoException) => {
@@ -727,6 +815,7 @@ export class ProjectStore {
       await hooks.afterWrite?.(project);
       return project;
     } finally {
+      await releaseReferences?.();
       await lock.close();
       await unlink(lockPath).catch(() => undefined);
       await unlink(temporaryPath).catch(() => undefined);
