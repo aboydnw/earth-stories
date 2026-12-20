@@ -57,6 +57,10 @@ export class ConversionJobs {
   readonly #stat: (path: string) => Promise<Stats>;
   readonly #discardingSources = new Set<string>();
   readonly #settledWaiters = new Map<string, Set<() => void>>();
+  readonly #approvalWaits = new Map<
+    string,
+    (approval: Promise<void>) => Promise<void>
+  >();
   #accepting = true;
   #executionTail: Promise<void> = Promise.resolve();
 
@@ -308,6 +312,7 @@ export class ConversionJobs {
           snapshot.updatedAt = new Date().toISOString();
         },
         signal,
+        this.#approvalWaits.get(snapshot.id),
       );
       signal.throwIfAborted();
       if (!result) throw Error("The worker returned no verified result.");
@@ -416,6 +421,7 @@ export class ConversionJobs {
                 : "running";
           },
           signal,
+          this.#approvalWaits.get(snapshot.id),
         );
         signal.throwIfAborted();
         if (!completed || completed.output.path !== output)
@@ -537,23 +543,45 @@ export class ConversionJobs {
     request: Record<string, unknown>,
     controller: AbortController,
   ): Promise<void> {
-    // Bound worker execution across uploads, retries and clients.
-    const previous = this.#executionTail;
-    let release!: () => void;
-    this.#executionTail = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let stopWaiting!: () => void;
-    const aborted = new Promise<void>((resolve) => {
-      stopWaiting = resolve;
-    });
-    controller.signal.addEventListener("abort", stopWaiting, { once: true });
-    if (controller.signal.aborted) stopWaiting();
-    try {
-      await Promise.race([previous, aborted]);
+    // Only active execution owns the slot; human approval never blocks the queue.
+    let releaseSlot: (() => void) | undefined;
+    const acquireSlot = async () => {
+      const previous = this.#executionTail;
+      let release!: () => void;
+      this.#executionTail = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let stopWaiting!: () => void;
+      const aborted = new Promise<void>((resolve) => {
+        stopWaiting = resolve;
+      });
+      controller.signal.addEventListener("abort", stopWaiting, { once: true });
+      if (controller.signal.aborted) stopWaiting();
+      try {
+        await Promise.race([previous, aborted]);
+        controller.signal.throwIfAborted();
+        releaseSlot = release;
+        snapshot.status = "running";
+        snapshot.updatedAt = new Date().toISOString();
+      } catch (cause) {
+        // Cancel a queued reservation without letting its successors overtake.
+        void previous.then(release);
+        throw cause;
+      } finally {
+        controller.signal.removeEventListener("abort", stopWaiting);
+      }
+    };
+    this.#approvalWaits.set(snapshot.id, async (approval) => {
+      releaseSlot?.();
+      releaseSlot = undefined;
+      await approval;
       controller.signal.throwIfAborted();
-      snapshot.status = "running";
+      snapshot.status = "queued";
       snapshot.updatedAt = new Date().toISOString();
+      await acquireSlot();
+    });
+    try {
+      await acquireSlot();
       const workspaceSource = this.#workspaceSources.get(snapshot.id);
       if (workspaceSource && request.workspaceImport) {
         await this.#runWorkspaceImport(
@@ -600,6 +628,7 @@ export class ConversionJobs {
               event.status === "cancelled" ? "cancelled" : "failed";
         },
         controller.signal,
+        this.#approvalWaits.get(snapshot.id),
       );
       if (controller.signal.aborted) snapshot.status = "cancelled";
       else if (snapshot.status === "running") snapshot.status = "succeeded";
@@ -623,10 +652,8 @@ export class ConversionJobs {
     } finally {
       snapshot.updatedAt = new Date().toISOString();
       this.#controllers.delete(snapshot.id);
-      controller.signal.removeEventListener("abort", stopWaiting);
-      // A cancelled queued job settles immediately without letting later jobs
-      // overtake the worker that is still running before it.
-      void previous.then(release);
+      releaseSlot?.();
+      this.#approvalWaits.delete(snapshot.id);
       for (const settled of this.#settledWaiters.get(snapshot.id) ?? [])
         settled();
       this.#settledWaiters.delete(snapshot.id);

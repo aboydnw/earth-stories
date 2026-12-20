@@ -263,7 +263,9 @@ shapefiles prepare automatically; CSV, container and scientific formats keep the
 per-file configuration steps. Open a file's preparation details to review errors,
 retry or cancel conversion, or respond to a tool disclosure. The service runs one
 conversion worker at a time across uploads and retries to bound memory and CPU
-use. A job awaiting tool approval holds that slot until approved or cancelled.
+use. A job awaiting tool approval releases its slot so other conversions can
+continue. Once approved, it rejoins the queue behind work already running;
+installation and worker execution remain serialized.
 
 In the Data library, **Add data** submits one batch. File selection, source-type
 switching and the Add data button then disappear. The same panel shows upload,
@@ -277,8 +279,11 @@ files selected on the author's computer and existing library datasets are never
 removed. Service-owned batch tracking covers files committed before their upload
 response reaches the browser. Cleanup errors keep the panel available for retry;
 story-reference deletion checks remain authoritative. Reopening Add data starts
-fresh. Batch tracking lasts for the service session; after a service restart,
-review retained files in Data rather than assuming cancellation succeeded.
+fresh. Batch tracking lasts for the service session. Idle open sessions with no
+active uploads expire after an hour; copy start and completion refresh the idle
+time. Expiry only drops tracking, never library files. Active copies and failed
+cleanup sessions stay tracked. After expiry or a service restart, review retained
+files in Data rather than assuming cancellation succeeded.
 
 Multiple shapefile
 components still need to be packaged as one ZIP; a batch does not combine files,

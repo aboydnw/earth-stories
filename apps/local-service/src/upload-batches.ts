@@ -17,7 +17,8 @@ export class UploadBatches {
   create(): string {
     for (const [id, batch] of this.#batches) {
       if (
-        ["cancelled", "completed"].includes(batch.state) &&
+        (["cancelled", "completed"].includes(batch.state) ||
+          (batch.state === "open" && batch.uploads.size === 0)) &&
         Date.now() - batch.touched > 3_600_000
       )
         this.#batches.delete(id);
@@ -41,7 +42,7 @@ export class UploadBatches {
     const batch = this.#batches.get(id);
     if (!batch)
       throw Error(
-        "Upload session not found. The local service may have restarted; review these files in Data.",
+        "Upload session not found. The session may have expired or the local service restarted; review these files in Data.",
       );
     return batch;
   }
@@ -54,6 +55,7 @@ export class UploadBatches {
     const batch = this.#get(id);
     if (batch.state !== "open")
       throw Error("This upload session is cancelled or completed.");
+    batch.touched = Date.now();
     // Register before work can yield, so cancellation cannot miss an upload.
     const operation = Promise.resolve().then(() =>
       work((sourceId) => batch.sources.add(sourceId)),
@@ -63,6 +65,7 @@ export class UploadBatches {
       return await operation;
     } finally {
       batch.uploads.delete(operation);
+      batch.touched = Date.now();
     }
   }
 
@@ -80,6 +83,7 @@ export class UploadBatches {
     if (batch.state === "completed")
       throw Error("This upload session is already completed.");
     if (batch.cancellation) return batch.cancellation;
+    batch.touched = Date.now();
     batch.state = "cancelling";
     batch.cancellation = (async () => {
       for (const stop of batch.uploads.values()) stop();

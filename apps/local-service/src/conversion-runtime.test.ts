@@ -77,6 +77,66 @@ describe("ConversionRuntime", () => {
       if (originalArch) Object.defineProperty(process, "arch", originalArch);
     }
   });
+  it("waits for queue reacquisition after approval and reuses an intervening installation", async () => {
+    const commands: RuntimeCommand[] = [];
+    const runtime = new ConversionRuntime({
+      pixi: "/tools/pixi",
+      pixiHome: null,
+      manifestDirectory: "/writable/manifest",
+      workerDirectory: "/read-only/worker",
+      verifyManifest: async () => undefined,
+      lockedVersions,
+      bootstrap: async () => undefined,
+      run: async (command) => {
+        commands.push(command);
+        if (command.args[0] === "run") {
+          const parsed = JSON.parse(command.input!);
+          command.onStdout?.(
+            JSON.stringify({
+              protocol: request.protocol,
+              requestId: parsed.requestId,
+              type: "result",
+              status: "succeeded",
+              output: {},
+              tools: [],
+              warnings: [],
+            }) + "\n",
+          );
+        }
+      },
+    });
+    let resume!: () => void;
+    let approved!: () => void;
+    const approvalObserved = new Promise<void>((resolve) => {
+      approved = resolve;
+    });
+    const first = runtime.execute(
+      request,
+      () => undefined,
+      undefined,
+      async (approval) => {
+        await approval;
+        approved();
+        await new Promise<void>((resolve) => {
+          resume = resolve;
+        });
+      },
+    );
+    expect(runtime.acknowledgeProvisioning(request.requestId)).toBe(true);
+    await approvalObserved;
+    expect(commands).toHaveLength(0);
+    const second = runtime.execute(
+      { ...request, requestId: "request-2" },
+      () => undefined,
+    );
+    expect(runtime.acknowledgeProvisioning("request-2")).toBe(true);
+    await second;
+    resume();
+    await first;
+    expect(commands.filter((c) => c.args[0] === "install")).toHaveLength(1);
+    expect(commands.filter((c) => c.args[0] === "run")).toHaveLength(2);
+  });
+
   it("discloses and provisions a capability only once", async () => {
     const commands: RuntimeCommand[] = [];
     const events: ConversionJobEvent[] = [];

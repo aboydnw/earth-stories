@@ -264,6 +264,7 @@ export class ConversionRuntime {
     requestId: string,
     onEvent: (event: ConversionJobEvent) => void,
     signal?: AbortSignal,
+    waitForApproval?: (approval: Promise<void>) => Promise<void>,
   ): Promise<void> {
     if (this.#capabilityReady) {
       if (await this.#capabilityReady(capability)) {
@@ -305,7 +306,14 @@ export class ConversionRuntime {
         },
       ],
     });
-    await this.#waitForApproval(requestId, signal);
+    const approval = this.#waitForApproval(requestId, signal);
+    if (waitForApproval) await waitForApproval(approval);
+    else await approval;
+    // Another approved job may have installed this environment while we waited.
+    if (this.#ready.has(capability)) {
+      signal?.throwIfAborted();
+      return;
+    }
     const total = disclosure.estimatedBytes;
     onEvent({
       protocol: CONVERSION_PROTOCOL_VERSION,
@@ -360,6 +368,7 @@ export class ConversionRuntime {
     input: unknown,
     onEvent: (event: ConversionJobEvent) => void,
     signal?: AbortSignal,
+    waitForApproval?: (approval: Promise<void>) => Promise<void>,
   ): Promise<void> {
     const request: ConversionJobRequest =
       conversionJobRequestSchema.parse(input);
@@ -381,7 +390,13 @@ export class ConversionRuntime {
         ? await this.#bundledWorker(environment, signal, this.#run)
         : null;
       if (!bundled)
-        await this.provision(environment, request.requestId, onEvent, signal);
+        await this.provision(
+          environment,
+          request.requestId,
+          onEvent,
+          signal,
+          waitForApproval,
+        );
       await this.#verifyManifest();
       const manifestDirectory = await this.#resolveManifestDirectory();
       let buffered = "";
