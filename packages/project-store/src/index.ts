@@ -8,3 +8,4 @@ export {
   createArtworkRevision,
   prepareArtworkRestore,
 } from "./artwork-revisions.js";
+export * from "./workspaceImports.js";

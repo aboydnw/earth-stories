@@ -278,8 +278,7 @@ not a claim that every remote-service or platform-specific state was rendered.
 | {Move stop ${index + 1} up}       | Tertiary                       | [37](../../apps/editor/src/GuidedStopsEditor.tsx#L37) |
 | {Move stop ${index + 1} down}     | Tertiary                       | [47](../../apps/editor/src/GuidedStopsEditor.tsx#L47) |
 | {Remove stop ${index + 1}}        | Quiet destructive              | [57](../../apps/editor/src/GuidedStopsEditor.tsx#L57) |
-| Capture new stop                  | Secondary                      | [76](../../apps/editor/src/GuidedStopsEditor.tsx#L76) |
-| Recapture selected stop           | Secondary                      | [90](../../apps/editor/src/GuidedStopsEditor.tsx#L90) |
+| Add stop                          | Secondary                      | [76](../../apps/editor/src/GuidedStopsEditor.tsx#L76) |
 
 ### apps/editor/src/IllustrationLayerControls.tsx
 

@@ -489,6 +489,20 @@ Explicit tour IDs preserve boundaries between adjacent tours. Legacy stories
 without IDs retain contiguous-stop grouping until an operation assigns stable
 boundaries; no authored content or camera is discarded.
 
+Moving the editing map updates the selected stop after the same short pause as
+an ordinary map chapter. Undo and Reset to saved view use the shared map controls.
+Switching stops or editing the stop list first commits any pending camera move.
+**Add stop** starts a new stop at the current view; no separate recapture action
+is required.
+
+In the interactive reader, changing datasets prepares the incoming map in
+parallel with the outgoing map's flight. Both cameras must reach the requested
+view and the incoming data must be ready before a 400 ms crossfade begins. The
+outgoing map remains mounted through the fade. New stop navigation cancels the
+old handoff; instant transitions and reduced motion skip the fade. Preview and
+publication use this same renderer. The local-only Guided tour transitions
+Storybook fixture covers same-dataset flights and a dataset change.
+
 Source settings omit empty connection sections and use summaries appropriate to
 the source type. Filters explain the field/value match. Category styling uses a
 category property, named values, color inputs, and explicit add/remove controls,
@@ -514,3 +528,18 @@ Library detail edits set defaults for future selections; existing stories retain
 copied metadata and overrides. Example catalog entries are read-only. A source owned
 by a story saves back to that story. Preview opacity/ramp controls remain temporary;
 persistent defaults are edited in the dialog.
+
+### Scientific raster authoring
+
+Class value, human-readable label and authored color are distinct. Preserve
+inactive category definitions when switching to continuous rendering. Explain
+unmatched values and NoData without inventing class meaning.
+
+Annual raster frames use explicit labels and a common display scale. The author
+chooses the initial frame or an initial swipe pair and divider. Reader controls
+change the viewing session; they do not rewrite the authored starting state.
+Retain the displayed frame during buffering, distinguish loading from the visible
+year, stop playback on failure, and provide retry. Honor reduced motion. Swipe
+uses an accessible range input and one shared map camera; common overlays appear
+once above both sides. Scientific methods and limitations remain optional,
+collapsed provenance content labelled as author supplied.

@@ -15,6 +15,7 @@ export function useMapCamera({
   enabled,
   navigationKey,
   motion = null,
+  onSettled,
 }: {
   map: MapLibreMap | null;
   camera: Camera;
@@ -22,7 +23,10 @@ export function useMapCamera({
   enabled: boolean;
   navigationKey?: string;
   motion?: AtlasMotionState | null;
+  onSettled?: () => void;
 }) {
+  const settledRef = useRef(onSettled);
+  settledRef.current = onSettled;
   const applied = useRef<string | null>(null);
   const previousNavigationKey = useRef(navigationKey);
   const programmatic = useRef(false);
@@ -121,13 +125,22 @@ export function useMapCamera({
         map.getPitch(),
       ].join(",");
     }
-    if (applied.current === signature && !changedChapter) return;
+    if (applied.current === signature && !changedChapter) {
+      settledRef.current?.();
+      return;
+    }
     applied.current = signature;
     const command = cameraCommand(camera, transition, prefersReducedMotion());
     map.stop();
-    return runProgrammaticMove(map, programmatic, () => {
-      map[command.method](command.options);
-    });
+    const settled = settledRef.current;
+    return runProgrammaticMove(
+      map,
+      programmatic,
+      () => {
+        map[command.method](command.options);
+      },
+      settled,
+    );
   }, [
     atlas,
     camera.center[0],

@@ -17,31 +17,20 @@ const chapters: ProjectChapter[] = ["one", "two"].map((id) => ({
   camera,
 }));
 
-it("recaptures only the selected stop without mutating saved stop objects", async () => {
-  const onChange = vi.fn();
-  const nextCamera: Camera = { ...camera, center: [30, 20], zoom: 7 };
+it("offers Add stop without a manual recapture action", () => {
   render(
     <EarthStoriesProvider>
       <GuidedStopsEditor
         chapters={chapters}
         selectedId="two"
-        camera={nextCamera}
-        onChange={onChange}
+        camera={camera}
+        onChange={vi.fn()}
         onSelect={vi.fn()}
       />
     </EarthStoriesProvider>,
   );
-  await userEvent.click(
-    screen.getByRole("button", { name: "Recapture selected stop" }),
-  );
-  const next = onChange.mock.lastCall![0];
-  expect(next[0]).toEqual(chapters[0]);
-  expect(next[1]).toMatchObject({
-    id: "two",
-    narrative: "Text two",
-    camera: nextCamera,
-  });
-  expect(chapters[1]).toMatchObject({ camera });
+  expect(screen.getByRole("button", { name: "Add stop" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /recapture/i })).toBeNull();
 });
 
 it("selects the remaining neighbor when removing the active stop", async () => {
@@ -78,9 +67,7 @@ it("captures the live view into a new selected stop and preserves the original",
       />
     </EarthStoriesProvider>,
   );
-  await userEvent.click(
-    screen.getByRole("button", { name: "Capture new stop" }),
-  );
+  await userEvent.click(screen.getByRole("button", { name: "Add stop" }));
   const next = onChange.mock.lastCall![0] as ProjectChapter[];
   expect(next).toHaveLength(3);
   expect(next[0]).toEqual(chapters[0]);
@@ -108,8 +95,7 @@ it("keeps the final stop and disables capture until a camera is available", () =
     </EarthStoriesProvider>,
   );
   for (const name of [
-    "Capture new stop",
-    "Recapture selected stop",
+    "Add stop",
     "Remove stop 1",
     "Move stop 1 up",
     "Move stop 1 down",

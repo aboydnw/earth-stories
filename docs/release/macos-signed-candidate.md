@@ -1,12 +1,12 @@
 # Prepare a signed macOS candidate
 
-Earth Stories already has an Electron desktop application and arm64/x64 DMG and
-ZIP packaging. The configured `mac.executableName` produces `earth-stories.app` in
-`build/artifacts/mac-arm64/` and `build/artifacts/mac/`. This procedure advances
-those existing targets to a verifiable
-Developer ID candidate. It does not authorize distribution or satisfy the legal,
-clean-machine, conversion, upgrade, rollback, and ownership gates in
-[release readiness](desktop-release-readiness.md).
+Earth Stories builds one architecture per macOS packaging run, using the
+architecture of Node on the build Mac. Use native arm64 Node on Apple Silicon
+or native x64 Node on Intel. A run stages only the matching raster tools and
+builds DMG and ZIP candidates for that architecture. The unpacked app is
+`build/artifacts/mac-arm64/earth-stories.app` (arm64) or
+`build/artifacts/mac/earth-stories.app` (x64). This procedure does not authorize
+distribution or satisfy the gates in [release readiness](desktop-release-readiness.md).
 
 ## Account and signing inputs
 
@@ -37,7 +37,8 @@ preflight rather than bypassing it.
 
 ## Local preflight and packaging
 
-Use Node 22+ and the repository-pinned Yarn 4.13.0. On a Mac with Xcode installed
+Use Node 24 and the repository-pinned Yarn 4.13.0. Run
+`node -p process.arch` if you need to confirm which architecture will be built. On a Mac with Xcode installed
 but Command Line Tools selected, set `DEVELOPER_DIR` for this shell or command;
 there is no need to change the system-wide selection:
 
@@ -67,39 +68,42 @@ yarn workspace @earth-stories/desktop package:mac:signed
 
 This runs the preflight before building, requires electron-builder code signing
 with `forceCodeSigning`, and uses its configured Apple environment variables for
-notarization. It then checks **both unpacked application bundles**:
+notarization. It then checks **the unpacked application bundle for that architecture**:
 
 - `codesign --verify --deep --strict` must succeed.
 - The displayed signature must identify `org.earthstories.desktop`, the expected
   Apple team, a Developer ID Application authority, and hardened runtime.
-- `lipo -archs` must match the arm64 or x64 target.
+- `lipo -archs` must match the selected target, arm64 or x86_64.
 - Gatekeeper execution assessment and `xcrun stapler validate` must succeed.
 
 Any missing input or failed check exits nonzero. Both signed and unsigned
 macOS packaging commands invalidate the previous trust report before starting,
 including when preflight or the build subsequently fails. A successful check writes
-`apps/desktop/build/artifacts/evidence/macos-trust-evidence.v1.json`, recording each
-bundle's CodeDirectory hash and the exact scope. The report remains
+`apps/desktop/build/artifacts/evidence/macos-trust-evidence.v1.json`, recording the
+checked bundle's architecture, CodeDirectory hash, and verification scope. The report remains
 `releaseReady: false`. Re-run the check without packaging with:
 
 ```bash
 yarn workspace @earth-stories/desktop release:mac:verify
 ```
 
-That check needs macOS and the expected `APPLE_TEAM_ID`, but not the certificate
+Run that check with Node of the same architecture as the build. It needs macOS and the expected `APPLE_TEAM_ID`, but not the certificate
 or Apple password. It removes its previous evidence file before validating inputs or inspecting
 the candidate, so a failing check does not retain a previous passing report.
 
-The existing Desktop artifacts workflow uses the same signed command. Missing
-repository secrets now block the macOS job instead of silently producing an
-unsigned substitute. It still does not publish a GitHub release. The explicit
+The Desktop artifacts workflow uses the same signed command in separate Apple
+Silicon and Intel jobs. Each job checks its own resources and uploads a
+separate artifact named `earth-stories-macOS-<arch>-<ref>`. A missing signing
+secret blocks the job rather than producing an unsigned substitute. It does not
+publish a GitHub release, but its artifacts are downloadable by signed-in users
+with repository read access. Use a local build for a personal-only candidate. The explicit
 `package:mac` command remains available for **unsigned internal engineering
 builds**, with certificate discovery disabled; it does not run or pass these
 trust checks.
 
 ## Validate the exact distribution files
 
-The automated report covers unpacked `.app` bundles, not the contents of the
+The automated report covers an unpacked `.app` bundle, not the contents of the
 DMG or ZIP, nor a browser download. Do not treat it as installer verification.
 Preserve and hash the exact candidate files. On each target architecture:
 

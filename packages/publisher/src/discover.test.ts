@@ -88,7 +88,7 @@ describe("remote source discovery", () => {
               headers: { "access-control-allow-origin": "*" },
             }),
     );
-    expect(result.details.variables).toEqual([
+    expect(result.details.variables).toMatchObject([
       {
         name: "temperature",
         dimensions: ["time", "lat", "lon"],
@@ -97,4 +97,39 @@ describe("remote source discovery", () => {
       },
     ]);
   });
+});
+it("discovers a direct Zarr v3 array when the store root itself returns 404", async () => {
+  const requests: string[] = [];
+  const result = await discoverRemoteSource(
+    "https://data.example/cube.zarr/temperature",
+    async (url) => {
+      requests.push(url);
+      return url.endsWith("zarr.json")
+        ? Response.json(
+            {
+              zarr_format: 3,
+              node_type: "array",
+              shape: [3, 10, 20],
+              dimension_names: ["time", "y", "x"],
+              data_type: "float32",
+              attributes: {
+                "spatial:dimensions": ["y", "x"],
+                "spatial:transform": [0, 1, 0, 10, 0, -1],
+                "spatial:shape": [10, 20],
+                "proj:code": "EPSG:4326",
+              },
+            },
+            { headers: { "access-control-allow-origin": "*" } },
+          )
+        : new Response(null, { status: 404 });
+    },
+  );
+  expect(result.reachable).toBe(true);
+  expect(result.details.variables?.[0]).toMatchObject({
+    name: "/",
+    shape: [3, 10, 20],
+    dimensions: ["time", "y", "x"],
+  });
+  expect(requests.length).toBeLessThanOrEqual(4);
+  expect(requests.every((url) => !url.includes("/c/"))).toBe(true);
 });

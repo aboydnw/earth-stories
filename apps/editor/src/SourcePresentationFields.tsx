@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { CategoryFields } from "./CategoryFields";
 import {
   COLORMAP_NAMES,
   colormapGradient,
@@ -40,38 +40,9 @@ export function SourcePresentationFields({
   onChange: (next: ProjectSource) => void;
 }) {
   const value = { ...DEFAULT_PRESENTATION, ...source.presentation };
-  const update = (partial: Partial<typeof value>) =>
-    onChange({ ...source, presentation: { ...value, ...partial } });
-  const [categories, setCategories] = useState(() =>
-    Object.entries(value.categoryColors).map(([name, color]) => ({
-      name,
-      color,
-    })),
-  );
-  const [categoryError, setCategoryError] = useState<string | null>(null);
-  useEffect(() => {
-    setCategories(
-      Object.entries(value.categoryColors).map(([name, color]) => ({
-        name,
-        color,
-      })),
-    );
-    setCategoryError(null);
-  }, [source.id]);
-  const changeCategories = (next: typeof categories) => {
-    setCategories(next);
-    const named = next.filter((row) => row.name.trim());
-    if (new Set(named.map((row) => row.name.trim())).size !== named.length) {
-      setCategoryError("Each category must have a different value.");
-      return;
-    }
-    setCategoryError(null);
-    update({
-      categoryColors: Object.fromEntries(
-        named.map((row) => [row.name.trim(), row.color]),
-      ),
-    });
-  };
+  const update = (
+    partial: Partial<import("@earth-stories/story-schema").SourcePresentation>,
+  ) => onChange({ ...source, presentation: { ...value, ...partial } });
   return (
     <>
       <CollapsibleSection
@@ -204,66 +175,12 @@ export function SourcePresentationFields({
               }
             />
           </FormField>
-          <fieldset className="category-colors">
-            <legend>Category colors</legend>
-            <p>
-              Match each data value to a color. Other values use the fill color.
-            </p>
-            {categories.map((row, index) => (
-              <div className="category-colors__row" key={index}>
-                <FormField label={`Category value ${index + 1}`}>
-                  <TextInput
-                    value={row.name}
-                    onChange={(event) =>
-                      changeCategories(
-                        categories.map((item, i) =>
-                          i === index
-                            ? { ...item, name: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                </FormField>
-                <FormField label={`Category color ${index + 1}`}>
-                  <TextInput
-                    type="color"
-                    value={row.color}
-                    onChange={(event) =>
-                      changeCategories(
-                        categories.map((item, i) =>
-                          i === index
-                            ? { ...item, color: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                </FormField>
-                <ActionButton
-                  type="button"
-                  variant="ghost"
-                  tone="danger"
-                  aria-label={`Remove category ${index + 1}`}
-                  onClick={() =>
-                    changeCategories(categories.filter((_, i) => i !== index))
-                  }
-                >
-                  Remove
-                </ActionButton>
-              </div>
-            ))}
-            {categoryError ? <p role="alert">{categoryError}</p> : null}
-            <ActionButton
-              type="button"
-              variant="surface"
-              onClick={() =>
-                setCategories([...categories, { name: "", color: value.color }])
-              }
-            >
-              Add category
-            </ActionButton>
-          </fieldset>
+          <CategoryFields
+            key={source.id}
+            value={value}
+            raster={source.kind === "cog"}
+            onChange={update}
+          />
         </div>
       </CollapsibleSection>
     </>

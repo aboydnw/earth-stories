@@ -17,6 +17,7 @@ export interface DesktopBridge {
     Array<{
       capability: string;
       apparentBytes: number;
+      bundled?: boolean;
       destination: string;
     }>
   >;
@@ -24,6 +25,7 @@ export interface DesktopBridge {
     Array<{
       capability: string;
       apparentBytes: number;
+      bundled?: boolean;
       destination: string;
     }>
   >;

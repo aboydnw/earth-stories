@@ -28,3 +28,37 @@ Support Apple Silicon and Intel macOS, Linux x64, and Windows x64. Commit and va
 ## Consequences
 
 Authors receive reproducible, local conversion without a monolithic install on all supported desktop operating systems. Avoiding tippecanoe keeps the Windows toolchain equivalent to macOS and Linux. Multiple environments and GDAL fallback add orchestration and CI work. Pixi's cache makes failed provisioning retryable, but true byte-range continuation is not guaranteed; if required, packaged runtime archives will need a resumable downloader. PMTiles profiles require viewer-based golden tests because neither tool's defaults are acceptable across all datasets.
+
+## Amendment: included desktop raster capability (2026-12-15)
+
+Packaged desktop builds include the locked `raster` environment as a verified,
+platform-specific archive. First use unpacks it locally without downloading
+packages or asking authors to install tools. Other capabilities retain lazy,
+consented provisioning. Development checkouts reuse installed environments after
+a non-mutating readiness probe; an initial missing environment still requires
+setup. The worker protocol and local service remain authoritative. See
+[the desktop ADR](0002-desktop-shell.md) for packaging and release constraints.
+
+## Amendment: reuse included GDAL for zipped shapefiles (2026-12-16)
+
+The workspace ZIP-to-PMTiles path uses only GDAL, so it executes in the existing
+raster environment while keeping a vector worker request. This reuses the
+packaged desktop GDAL and installed development environment without downloading
+DuckDB or PyArrow. Other vector conversions keep the vector environment.
+The ZIP contains one complete shapefile with CRS; conversion uses an explicit
+zoom 0–14 profile and validates PMTiles before atomically promoting the map copy.
+The unchanged ZIP remains a downloadable original, never a viewer fallback.
+
+## Amendment: included scientific and point-cloud tools (2026-12-17)
+
+Packaged desktop resources now include separate locked `raster`, `multidim` and
+`pointcloud` archives. Workspace imports reuse GDAL for CSV/TSV, GeoPackage,
+KML/KMZ, FlatGeobuf, GPX static maps and large GeoJSON; xarray prepares selected
+regular scientific slices and PDAL prepares COPC. All three capabilities unpack
+locally without a per-import package download. Development provisioning remains
+available. The target guard checks every archive's platform before packaging.
+Linux archives measured approximately 131, 159 and 238 MiB compressed respectively;
+this duplication is explicit, pending a separately measured consolidation design.
+Package-specific notices travel with each archive. Target-machine and licensing
+release gates remain authoritative; Linux development proofs do not establish
+macOS/Windows installed-app support.

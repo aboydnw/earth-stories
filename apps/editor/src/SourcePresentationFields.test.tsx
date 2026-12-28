@@ -105,3 +105,47 @@ describe("SourcePresentationFields", () => {
     expect(screen.getByTestId("colormap").textContent).toBe("rdylgn:true");
   });
 });
+
+it("edits raster class labels separately from numeric values and retains them across mode changes", async () => {
+  render(
+    <EarthStoriesProvider>
+      <Example
+        initial={{
+          id: "classes",
+          kind: "cog",
+          label: "Classes",
+          locator: "classes.tif",
+          delivery: "included",
+          sizeBytes: null,
+          attribution: null,
+          provenance: createDefaultSourceProvenance(),
+        }}
+      />
+    </EarthStoriesProvider>,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: /filtering and legend/i }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Add category" }));
+  await userEvent.type(screen.getByLabelText("Category value 1"), "1");
+  await userEvent.type(screen.getByLabelText("Category label 1"), "Candidate");
+  await userEvent.selectOptions(
+    screen.getByLabelText("Raster rendering"),
+    "continuous",
+  );
+  await userEvent.selectOptions(
+    screen.getByLabelText("Raster rendering"),
+    "categorical",
+  );
+  expect(screen.getByLabelText("Category label 1")).toHaveProperty(
+    "value",
+    "Candidate",
+  );
+  expect(screen.getByLabelText("Category value 1")).toHaveProperty(
+    "value",
+    "1",
+  );
+  expect(
+    JSON.parse(screen.getByTestId("category-colors").textContent!),
+  ).toHaveProperty("1");
+});

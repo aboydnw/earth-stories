@@ -46,12 +46,17 @@ describe("production service bundle", () => {
       join(packageDirectory, "dist/service.js.LICENSE.txt"),
       join(root, "service.js.LICENSE.txt"),
     );
+    await cp(
+      join(packageDirectory, "dist/example-assets"),
+      join(root, "example-assets"),
+      { recursive: true },
+    );
     await cp(resolve("pixi.lock"), join(root, "pixi.lock"));
     const harness = join(root, "harness.mjs");
     await writeFile(
       harness,
       `
-import { access, chmod, mkdir, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 const listeningServers = () => process._getActiveHandles().filter((handle) => handle?.constructor?.name === "Server" && handle.listening).length;
 const post = (origin, path, body, headers = {}) => fetch(origin + path, { method: "POST", headers: { origin, "content-type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
@@ -117,6 +122,16 @@ try {
   const createdResponse = await fetch(service.origin + "/api/projects", { method: "POST", headers: { origin: service.origin, "content-type": "application/json" }, body: JSON.stringify({ title: "Relocated child" }) });
   const created = await createdResponse.json();
   const read = await (await fetch(service.origin + "/api/projects/" + created.id)).json();
+  const exampleId = "example-edge-of-ice";
+  const exampleResponse = await post(service.origin, "/api/examples/stories/edge-of-ice", {});
+  const example = await exampleResponse.json();
+  if (exampleResponse.status !== 201 || example.id !== exampleId) {
+    throw new Error("Example did not open: " + JSON.stringify(example));
+  }
+  const csv = "kronebreen-monthly.csv";
+  const bundledCsv = await readFile(join(process.cwd(), "example-assets", exampleId, csv));
+  const copiedCsv = await readFile(join(projectsDirectory, exampleId, "assets", csv));
+  if (!bundledCsv.equals(copiedCsv)) throw new Error("Example data changed during copy");
   const injectedJob = await createConversion(service, "Injected bootstrap");
   result = { before, after, workspaceCreatedOnImport, exported: typeof bundled.FileCredentialStore === "function", health, createStatus: createdResponse.status, title: read.metadata.title, bootstrapCalls, injectedStatus: injectedJob.status };
 } finally { await service.close(); }
@@ -138,6 +153,7 @@ process.stdout.write(JSON.stringify(result) + "\\n");
       "utf8",
     );
     expect((await readdir(root)).sort()).toEqual([
+      "example-assets",
       "harness.mjs",
       "pixi.lock",
       "service.js",

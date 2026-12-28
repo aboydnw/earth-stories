@@ -1,12 +1,14 @@
+import { VisualizationProvenance } from "./VisualizationProvenance.js";
 import { StoryMapHydrationBoundary } from "./StoryMapHydrationBoundary.js";
 import { ChapterVisualContent } from "./ChapterVisualAccent.js";
 import type { PublicationVisualAccent as VisualAccent } from "@earth-stories/story-schema";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import type {
   PublicationAsset,
   PublicationChapter,
 } from "@earth-stories/story-schema";
+import { prefersReducedMotion } from "./mapCamera.js";
 import { MapChapter } from "./MapChapter.js";
 import type { PublicationRuntimePolicy } from "./publicationRuntime.js";
 
@@ -67,7 +69,21 @@ export function ScrollytellingBlock({
   );
   const [activeIndex, setActiveIndex] = useState(0);
   const [committedIndex, setCommittedIndex] = useState(0);
-  const requestedIndex = useRef(0);
+  const transitionToken = useMemo(
+    () => ({ activeIndex, committedIndex }),
+    [activeIndex, committedIndex],
+  );
+  const requestedTransition = useRef(transitionToken);
+  const [readyScene, setReadyScene] = useState<typeof transitionToken | null>(
+    null,
+  );
+  const [settledOutgoing, setSettledOutgoing] = useState<
+    typeof transitionToken | null
+  >(null);
+  const [settledIncoming, setSettledIncoming] = useState<
+    typeof transitionToken | null
+  >(null);
+  const [fading, setFading] = useState<string | null>(null);
   const stepsRef = useRef<HTMLDivElement>(null);
   const activeChapter = chapters[activeIndex] ?? chapters[0];
   const committedChapter = chapters[committedIndex] ?? chapters[0];
@@ -86,10 +102,50 @@ export function ScrollytellingBlock({
     const overlay = assets.get(id);
     return overlay ? [overlay] : [];
   });
+  requestedTransition.current = transitionToken;
   useEffect(() => {
-    requestedIndex.current = activeIndex;
     if (!sameScene && !pendingAsset) setCommittedIndex(activeIndex);
   }, [activeIndex, pendingAsset, sameScene]);
+
+  const transitionKey = `${committedIndex}:${activeIndex}`;
+  useEffect(() => {
+    if (
+      sameScene ||
+      !pendingAsset ||
+      readyScene !== transitionToken ||
+      settledOutgoing !== transitionToken ||
+      settledIncoming !== transitionToken
+    )
+      return;
+    if (
+      snapshotMode ||
+      prefersReducedMotion() ||
+      activeChapter.transition === "instant"
+    ) {
+      setCommittedIndex(activeIndex);
+      return;
+    }
+    setFading(transitionKey);
+    const timer = setTimeout(() => {
+      if (requestedTransition.current === transitionToken)
+        setCommittedIndex(activeIndex);
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      setFading(null);
+    };
+  }, [
+    sameScene,
+    pendingAsset,
+    readyScene,
+    settledOutgoing,
+    settledIncoming,
+    activeChapter,
+    activeIndex,
+    snapshotMode,
+    transitionKey,
+    transitionToken,
+  ]);
 
   useEffect(() => {
     const steps = stepsRef.current?.querySelectorAll<HTMLElement>(
@@ -141,6 +197,7 @@ export function ScrollytellingBlock({
               }
             >
               <MapChapter
+                timelineAssets={[...assets.values()]}
                 chapter={{ ...chapter, transition: "instant" }}
                 asset={assets.get(chapter.assetId) ?? null}
                 overlayAssets={chapter.overlayAssetIds.flatMap((id) =>
@@ -164,6 +221,22 @@ export function ScrollytellingBlock({
               >
                 <h2>{chapter.title}</h2>
                 <ReactMarkdown>{chapter.narrative}</ReactMarkdown>
+                {!snapshotMode ? (
+                  <VisualizationProvenance
+                    scientificOnly={!chapter.rasterTimeline}
+                    assets={[
+                      ...new Set([
+                        chapter.assetId,
+                        ...chapter.overlayAssetIds,
+                        ...(chapter.rasterTimeline?.frames.map(
+                          (f) => f.assetId,
+                        ) ?? []),
+                      ]),
+                    ].flatMap((id) =>
+                      assets.has(id) ? [assets.get(id)!] : [],
+                    )}
+                  />
+                ) : null}
               </ChapterVisualContent>
             </div>
           </section>
@@ -219,31 +292,38 @@ export function ScrollytellingBlock({
                 : []),
             ].map((scene) => (
               <div
-                className={`story-map-scene ${scene.pending ? "is-pending" : "is-committed"}`}
+                className={`story-map-scene ${scene.pending ? `is-pending${fading === transitionKey ? " is-entering" : ""}` : "is-committed"}`}
                 aria-hidden={scene.pending || undefined}
                 key={scene.key}
               >
                 <MapChapter
+                  timelineAssets={[...assets.values()]}
                   chapter={scene.chapter}
                   asset={scene.asset}
                   overlayAssets={scene.overlays}
                   basemapStyle={basemapStyle}
                   runtimePolicy={runtimePolicy}
                   controlled
-                  interactive={!snapshotMode && !scene.pending}
+                  interactive={!snapshotMode && sameScene && !scene.pending}
                   snapshotMode={snapshotMode}
+                  cameraNavigationKey={activeChapter.id}
+                  onCameraSettled={() => {
+                    if (requestedTransition.current !== transitionToken) return;
+                    if (scene.pending) setSettledIncoming(transitionToken);
+                    else setSettledOutgoing(transitionToken);
+                  }}
                   onReady={
                     scene.pending
                       ? () => {
-                          if (requestedIndex.current === scene.index)
-                            setCommittedIndex(scene.index);
+                          if (requestedTransition.current === transitionToken)
+                            setReadyScene(transitionToken);
                         }
                       : undefined
                   }
                 />
               </div>
             ))}
-            {!sameScene ? (
+            {!sameScene && fading !== transitionKey ? (
               <div className="story-map__preparing" role="status">
                 Preparing next chapter
               </div>
@@ -279,6 +359,22 @@ export function ScrollytellingBlock({
                 >
                   <h2>{chapter.title}</h2>
                   <ReactMarkdown>{chapter.narrative}</ReactMarkdown>
+                  {!snapshotMode ? (
+                    <VisualizationProvenance
+                      scientificOnly={!chapter.rasterTimeline}
+                      assets={[
+                        ...new Set([
+                          chapter.assetId,
+                          ...chapter.overlayAssetIds,
+                          ...(chapter.rasterTimeline?.frames.map(
+                            (f) => f.assetId,
+                          ) ?? []),
+                        ]),
+                      ].flatMap((id) =>
+                        assets.has(id) ? [assets.get(id)!] : [],
+                      )}
+                    />
+                  ) : null}
                 </ChapterVisualContent>
               </div>
             </div>

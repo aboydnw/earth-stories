@@ -89,3 +89,26 @@ describe("VisualizationProvenance", () => {
     expect(screen.getByText("Not provided")).toBeTruthy();
   });
 });
+
+it("shows only supplied scientific evidence, preserving zero counts and plain text", () => {
+  const { container } = render(
+    <VisualizationProvenance
+      assets={[
+        {
+          ...asset,
+          provenance: {
+            ...asset.provenance,
+            scientificEvidence: {
+              trainingCount: 0,
+              limitations: "<script>not markup</script>",
+            },
+          },
+        },
+      ]}
+    />,
+  );
+  expect(screen.getByText("Training sample count")).toBeTruthy();
+  expect(screen.getByText("0")).toBeTruthy();
+  expect(screen.queryByText("Validation sample count")).toBeNull();
+  expect(container.querySelector("script")).toBeNull();
+});

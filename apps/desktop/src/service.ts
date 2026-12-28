@@ -168,6 +168,7 @@ export class DesktopService {
       viewerDirectory: this.#paths.viewerDirectory,
       editorDirectory: this.#paths.editorDirectory,
       conversion: {
+        bundledWorker: this.#tools?.bundledWorker,
         pixiExecutable:
           this.#tools?.pixiExecutable ?? this.#paths.pixiExecutable,
         manifestDirectory:

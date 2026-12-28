@@ -19,6 +19,8 @@ describe("categoricalPresentation", () => {
 
     expect(patch).toEqual({
       categoryColors: { "1": "#4e79a7", "7": "#f28e2b" },
+      categoryLabels: { "1": "Water", "7": "Class 7" },
+      rasterMode: "categorical",
       rescale: [1, 7],
       legendTitle: "",
     });

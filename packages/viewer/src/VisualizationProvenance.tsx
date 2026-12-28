@@ -1,3 +1,4 @@
+import { scientificEvidenceEntries } from "@earth-stories/story-schema";
 import type { PublicationAsset } from "@earth-stories/story-schema";
 import {
   activeFilterDescriptions,
@@ -13,14 +14,20 @@ function DateValue({ value }: { value: string }) {
 export function VisualizationProvenance({
   assets,
   now,
+  scientificOnly = false,
 }: {
   assets: PublicationAsset[];
   now?: Date;
+  scientificOnly?: boolean;
 }) {
   const unique = [
     ...new Map(assets.map((asset) => [asset.id, asset])).values(),
   ];
-  if (!unique.length) return null;
+  if (
+    !unique.length ||
+    (scientificOnly && !unique.some((a) => a.provenance?.scientificEvidence))
+  )
+    return null;
   const summaryFreshness = unique.map((asset) => sourceFreshness(asset, now));
   const stale = summaryFreshness.some(({ state }) => state === "stale");
   const current = summaryFreshness.every(({ state }) => state === "current");
@@ -131,6 +138,22 @@ export function VisualizationProvenance({
                   </div>
                 ) : null}
               </dl>
+              {scientificEvidenceEntries(provenance.scientificEvidence).length >
+                0 && (
+                <details className="story-provenance__evidence">
+                  <summary>Scientific evidence · author supplied</summary>
+                  <dl>
+                    {scientificEvidenceEntries(
+                      provenance.scientificEvidence,
+                    ).map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
               {provenance.transformations.length ? (
                 <div>
                   <h4>Transformations</h4>

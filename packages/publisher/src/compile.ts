@@ -1,4 +1,8 @@
-import { usesManualStorytelling } from "@earth-stories/story-schema";
+import { publishRasterTimeline } from "@earth-stories/story-schema";
+import {
+  usesManualStorytelling,
+  usesScientificMaps,
+} from "@earth-stories/story-schema";
 import { publicationSources } from "./publicationSources.js";
 import { compilePresentation } from "./composition.js";
 import { resolveProjectArtwork } from "./artworkResolution.js";
@@ -410,6 +414,7 @@ function compileChapter(chapter: ProjectChapter): PublicationChapter {
         overlayAssetIds: chapter.overlaySourceIds ?? [],
         transition: chapter.transition ?? "fly-to",
         temporalPosition: chapter.temporalPosition,
+        rasterTimeline: publishRasterTimeline(chapter.rasterTimeline),
       };
     case "scrolly":
       return {
@@ -422,6 +427,7 @@ function compileChapter(chapter: ProjectChapter): PublicationChapter {
         transition: chapter.transition ?? "fly-to",
         overlayPosition: chapter.overlayPosition ?? "left",
         temporalPosition: chapter.temporalPosition,
+        rasterTimeline: publishRasterTimeline(chapter.rasterTimeline),
       };
     case "image":
       return {
@@ -559,11 +565,13 @@ export function compileProject(
     throw new Error("The neutral offline basemap has undeclared resources");
 
   return publicationManifestSchema.parse({
-    schema: usesManualStorytelling(authored)
-      ? "earth-stories/publication/v5"
-      : authored.presentation
-        ? "earth-stories/publication/v4"
-        : "earth-stories/publication/v3",
+    schema: usesScientificMaps(authored)
+      ? "earth-stories/publication/v6"
+      : usesManualStorytelling(authored)
+        ? "earth-stories/publication/v5"
+        : authored.presentation
+          ? "earth-stories/publication/v4"
+          : "earth-stories/publication/v3",
     presentation: compilePresentation(authored, compileScene),
     build: {
       id: buildId,

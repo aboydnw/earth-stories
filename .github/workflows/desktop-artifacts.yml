@@ -11,13 +11,20 @@ permissions:
 
 jobs:
   package:
-    name: Package ${{ matrix.platform }}
+    name: Package ${{ matrix.platform }}${{ matrix.arch && format(' ({0})', matrix.arch) || '' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: macOS
             runner: macos-15
+            arch: arm64
+            app-directory: mac-arm64
+            command: package:mac:signed
+          - platform: macOS
+            runner: macos-15-intel
+            arch: x64
+            app-directory: mac
             command: package:mac:signed
           - platform: Windows
             runner: windows-2025
@@ -36,6 +43,11 @@ jobs:
       - run: yarn install --immutable
       - run: yarn typecheck
       - run: yarn test
+      - name: Check macOS runner architecture
+        if: matrix.platform == 'macOS'
+        run: test "$(node -p 'process.arch')" = "$EXPECTED_ARCH"
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
       - name: Package macOS
         if: matrix.platform == 'macOS'
         run: yarn workspace @earth-stories/desktop ${{ matrix.command }}
@@ -54,11 +66,11 @@ jobs:
       - name: Package Linux
         if: matrix.platform == 'Linux'
         run: yarn workspace @earth-stories/desktop ${{ matrix.command }}
-      - name: Verify macOS desktop resources (arm64 and x64)
+      - name: Verify macOS desktop resources
         if: matrix.platform == 'macOS'
-        run: |
-          yarn workspace @earth-stories/desktop verify:resources --resources "build/artifacts/mac-arm64/earth-stories.app/Contents/Resources" --icon build/icon.icns
-          yarn workspace @earth-stories/desktop verify:resources --resources "build/artifacts/mac/earth-stories.app/Contents/Resources" --icon build/icon.icns
+        run: yarn workspace @earth-stories/desktop verify:resources --resources "build/artifacts/$APP_DIRECTORY/earth-stories.app/Contents/Resources" --icon build/icon.icns
+        env:
+          APP_DIRECTORY: ${{ matrix['app-directory'] }}
       - name: Verify Windows desktop resources
         if: matrix.platform == 'Windows'
         run: yarn workspace @earth-stories/desktop verify:resources --resources build/artifacts/win-unpacked/resources --target nsis
@@ -67,7 +79,7 @@ jobs:
         run: yarn workspace @earth-stories/desktop verify:resources --resources build/artifacts/linux-unpacked/resources
       - uses: actions/upload-artifact@v4
         with:
-          name: earth-stories-${{ matrix.platform }}-${{ github.ref_name }}
+          name: earth-stories-${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) || '' }}-${{ github.ref_name }}
           path: apps/desktop/build/artifacts/*
           if-no-files-found: error
           retention-days: 14

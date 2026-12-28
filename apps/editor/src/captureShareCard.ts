@@ -115,7 +115,8 @@ export function mapAttribution(map: ParentNode): string {
   ]
     .map((element) => (element.textContent ?? "").replace(/\s+/g, " ").trim())
     .filter(Boolean);
-  return [...new Set(values)].join(" · ");
+  const caption = (map as HTMLElement).dataset?.rasterCaption;
+  return [...new Set([...(caption ? [caption] : []), ...values])].join(" · ");
 }
 
 /**

@@ -30,6 +30,7 @@ export interface RemoteSourceDiscovery {
       dimensions: string[];
       shape: number[];
       dataType?: string;
+      attributes?: Record<string, unknown>;
     }>;
   };
 }
@@ -129,46 +130,90 @@ async function discoverPmtiles(url: string, fetcher: RemoteFetcher) {
 }
 
 async function discoverZarr(url: URL, fetcher: RemoteFetcher) {
-  const base = url.href.endsWith("/") ? url.href : `${url.href}/`;
-  const consolidated = await withDiscoveryTimeout(
-    fetcher,
-    new URL(".zmetadata", base).href,
-    {},
-    async (response) => {
-      if (!response.ok) return null;
-      const bytes = await readBounded(response, MAX_METADATA_BYTES);
-      return JSON.parse(new TextDecoder().decode(bytes)) as {
-        metadata?: Record<string, unknown>;
-      };
-    },
-  );
-  if (!consolidated) return { variables: [] };
-  const metadata = consolidated.metadata ?? {};
-  const variables = Object.entries(metadata).flatMap(([key, value]) => {
-    if (!key.endsWith("/.zarray") || !value || typeof value !== "object")
-      return [];
-    const name = key.slice(0, -"/.zarray".length);
-    const array = value as { shape?: unknown; dtype?: unknown };
-    const attributes = metadata[`${name}/.zattrs`] as
-      { _ARRAY_DIMENSIONS?: unknown } | undefined;
-    return [
-      {
-        name,
-        dimensions: Array.isArray(attributes?._ARRAY_DIMENSIONS)
-          ? attributes._ARRAY_DIMENSIONS.filter(
-              (item): item is string => typeof item === "string",
-            )
-          : [],
-        shape: Array.isArray(array.shape)
-          ? array.shape.filter(
-              (item): item is number => typeof item === "number",
-            )
-          : [],
-        dataType: typeof array.dtype === "string" ? array.dtype : undefined,
+  const base = new URL(url.href);
+  base.pathname = base.pathname.replace(/\/$/, "") + "/";
+  let cors = false;
+  async function metadata(name: string): Promise<Record<string, any> | null> {
+    const target = new URL(base.href);
+    target.pathname += name;
+    return withDiscoveryTimeout(
+      fetcher,
+      target.href,
+      { headers: { origin: "http://127.0.0.1:5173" } },
+      async (response) => {
+        if (!response.ok) {
+          await response.body?.cancel();
+          return null;
+        }
+        const header = response.headers.get("access-control-allow-origin");
+        cors ||= header === "*" || header?.includes("127.0.0.1") === true;
+        const bytes = await readBounded(response, MAX_METADATA_BYTES);
+        return JSON.parse(new TextDecoder().decode(bytes));
       },
-    ];
-  });
-  return { variables };
+    );
+  }
+  function variable(
+    name: string,
+    array: Record<string, any>,
+    attributes: Record<string, unknown> = {},
+  ) {
+    const dimensions = array.dimension_names ?? attributes._ARRAY_DIMENSIONS;
+    return {
+      name,
+      dimensions: Array.isArray(dimensions)
+        ? dimensions.filter((v): v is string => typeof v === "string")
+        : [],
+      shape: Array.isArray(array.shape)
+        ? array.shape.filter(
+            (v): v is number => Number.isSafeInteger(v) && v >= 0,
+          )
+        : [],
+      dataType:
+        typeof (array.data_type ?? array.dtype) === "string"
+          ? (array.data_type ?? array.dtype)
+          : undefined,
+      attributes,
+    };
+  }
+  const consolidated = await metadata(".zmetadata");
+  if (consolidated?.metadata) {
+    const entries = Object.entries(consolidated.metadata) as [
+      string,
+      Record<string, any>,
+    ][];
+    const variables = entries
+      .filter(([key]) => key.endsWith("/.zarray") || key === ".zarray")
+      .slice(0, 512)
+      .map(([key, value]) => {
+        const name = key === ".zarray" ? "/" : key.slice(0, -8);
+        return variable(
+          name,
+          value,
+          consolidated.metadata[name === "/" ? ".zattrs" : `${name}/.zattrs`] ??
+            {},
+        );
+      });
+    return { variables, cors };
+  }
+  const v3 = await metadata("zarr.json");
+  if (v3?.node_type === "array")
+    return { variables: [variable("/", v3, v3.attributes ?? {})], cors };
+  if (v3?.consolidated_metadata?.metadata) {
+    const variables = Object.entries(v3.consolidated_metadata.metadata)
+      .filter(([, value]) => (value as any)?.node_type === "array")
+      .slice(0, 512)
+      .map(([name, value]) =>
+        variable(name, value as any, (value as any).attributes ?? {}),
+      );
+    return { variables, cors };
+  }
+  const v2 = await metadata(".zarray");
+  if (v2)
+    return {
+      variables: [variable("/", v2, (await metadata(".zattrs")) ?? {})],
+      cors,
+    };
+  return { variables: [], cors };
 }
 
 function detectKind(
@@ -192,9 +237,10 @@ function detectKind(
 export async function discoverRemoteSource(
   input: string,
   fetcher: RemoteFetcher = authorizedFetch,
+  hint?: "zarr",
 ): Promise<RemoteSourceDiscovery> {
   const url = validateRemoteUrl(input);
-  const kind = detectKind(url, null);
+  const kind = hint ?? detectKind(url, null);
   if (kind === "xyz")
     return {
       url: url.href,
@@ -217,14 +263,14 @@ export async function discoverRemoteSource(
     },
   );
   const contentType = response.headers.get("content-type");
-  const detectedKind = detectKind(url, contentType);
+  const detectedKind = hint ?? detectKind(url, contentType);
   const contentRange = response.headers.get("content-range");
   const rangeSize = contentRange?.match(/\/(\d+)$/)?.[1];
   const contentLength = response.headers.get("content-length");
   const rawSize = rangeSize ?? contentLength;
   const sizeBytes = rawSize === null ? Number.NaN : Number(rawSize);
   const corsHeader = response.headers.get("access-control-allow-origin");
-  const cors = corsHeader === "*" || corsHeader?.includes("127.0.0.1") === true;
+  let cors = corsHeader === "*" || corsHeader?.includes("127.0.0.1") === true;
   const byteRanges =
     response.status === 206 ||
     response.headers.get("accept-ranges")?.toLowerCase() === "bytes";
@@ -238,6 +284,7 @@ export async function discoverRemoteSource(
     issues.push("Byte-range access was not confirmed.");
   if (detectedKind === "unknown")
     issues.push("Earth Stories could not identify this URL's data format.");
+  let reachable = response.ok;
   let details: RemoteSourceDiscovery["details"] = {};
   if (response.ok && byteRanges && detectedKind === "pmtiles") {
     try {
@@ -245,11 +292,26 @@ export async function discoverRemoteSource(
     } catch {
       issues.push("PMTiles metadata could not be read.");
     }
-  } else if (response.ok && detectedKind === "zarr") {
+  } else if (detectedKind === "zarr") {
     try {
-      details = await discoverZarr(url, fetcher);
+      const found = await discoverZarr(url, fetcher);
+      details = { variables: found.variables };
+      if (found.variables.length) {
+        reachable = true;
+        cors = found.cors;
+        const index = issues.findIndex((issue) =>
+          issue.startsWith("The server returned HTTP"),
+        );
+        if (index >= 0) issues.splice(index, 1);
+        if (cors) {
+          const c = issues.indexOf("Browser CORS access was not confirmed.");
+          if (c >= 0) issues.splice(c, 1);
+        }
+      }
       if (!details.variables?.length)
-        issues.push("No consolidated Zarr variables were discovered.");
+        issues.push(
+          "No variables discovered. Enter the direct array URL for a nonconsolidated store.",
+        );
     } catch {
       issues.push("Zarr metadata could not be read.");
     }
@@ -261,7 +323,7 @@ export async function discoverRemoteSource(
     sizeBytes: Number.isFinite(sizeBytes) ? sizeBytes : null,
     cors,
     byteRanges,
-    reachable: response.ok,
+    reachable,
     issues,
     details,
   };

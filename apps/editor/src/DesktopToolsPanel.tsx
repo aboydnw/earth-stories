@@ -92,7 +92,13 @@ export function DesktopToolsPanel({ desktop }: { desktop: DesktopBridge }) {
                 <span>
                   <strong>{estimate.name}</strong>
                   <small>
-                    <span>{tool ? "Installed" : "Needs download"}</span>
+                    <span>
+                      {tool?.bundled
+                        ? "Included with app"
+                        : tool
+                          ? "Installed"
+                          : "Needs download"}
+                    </span>
                     <span>
                       {Math.ceil(
                         (tool?.apparentBytes ?? estimate.estimatedBytes) /
@@ -102,7 +108,7 @@ export function DesktopToolsPanel({ desktop }: { desktop: DesktopBridge }) {
                     </span>
                   </small>
                 </span>
-                {tool ? (
+                {tool && !tool.bundled ? (
                   <ActionButton
                     size="sm"
                     tone="danger"

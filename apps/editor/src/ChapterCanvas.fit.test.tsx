@@ -8,6 +8,8 @@ function render(ui: ReactElement) {
 
 import {
   cleanup,
+  act,
+  fireEvent,
   render as testingRender,
   screen,
 } from "@testing-library/react";
@@ -34,6 +36,7 @@ vi.mock("@earth-stories/viewer", async () => {
       fitRequestToken?: string;
       commitAutoFit?: boolean;
       onFitAvailabilityChange?: (available: boolean) => void;
+      onCameraChange?: (camera: Camera) => void;
       onFitCameraChange?: (camera: Camera) => void;
     }) => {
       React.useEffect(() => {
@@ -52,7 +55,20 @@ vi.mock("@earth-stories/viewer", async () => {
         <div
           data-testid="focused-viewer"
           data-fit-token={props.fitRequestToken ?? ""}
-        />
+        >
+          <button
+            onClick={() =>
+              props.onCameraChange?.({
+                center: [30, 20],
+                zoom: 7,
+                bearing: 10,
+                pitch: 20,
+              })
+            }
+          >
+            Move map
+          </button>
+        </div>
       );
     },
   };
@@ -68,7 +84,10 @@ const camera = {
   bearing: 0,
   pitch: 0,
 };
-const chapter = (id: string, sourceId: string): ProjectChapter => ({
+const chapter = (
+  id: string,
+  sourceId: string,
+): Extract<ProjectChapter, { type: "map" }> => ({
   id,
   type: "map",
   title: id,
@@ -141,4 +160,57 @@ describe("ChapterCanvas fit lifecycle", () => {
       expect.objectContaining({ center: [12, 34], zoom: 8 }),
     );
   });
+});
+
+it("automatically commits a tour stop view and flushes before switching stops", () => {
+  vi.useFakeTimers();
+  try {
+    const first = vi.fn(),
+      second = vi.fn();
+    let flush: (() => void) | null = null;
+    const register = (value: (() => void) | null) => {
+      flush = value;
+    };
+    const stop = { ...chapter("stop-one", "source"), type: "scrolly" as const };
+    const view = render(
+      <ChapterCanvas
+        selectedChapter={stop}
+        focusedManifest={manifest}
+        savedCamera={camera}
+        onCameraCommit={first}
+        registerCameraFlush={register}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Move map" }));
+    expect(first).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(700));
+    expect(first).toHaveBeenCalledWith({
+      center: [30, 20],
+      zoom: 7,
+      bearing: 10,
+      pitch: 20,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Undo view change" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move map" }));
+    act(() => flush?.());
+    expect(first).toHaveBeenLastCalledWith({
+      center: [30, 20],
+      zoom: 7,
+      bearing: 10,
+      pitch: 20,
+    });
+    view.rerender(
+      <ChapterCanvas
+        selectedChapter={{ ...stop, id: "stop-two" }}
+        focusedManifest={manifest}
+        savedCamera={camera}
+        onCameraCommit={second}
+        registerCameraFlush={register}
+      />,
+    );
+    act(() => vi.advanceTimersByTime(1000));
+    expect(second).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });

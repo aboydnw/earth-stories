@@ -64,6 +64,8 @@ it("gives each year slice a separate tile cache, including nonconsecutive indice
   );
   await waitFor(() => expect(mocks.layer).toHaveBeenCalled());
   const first = mocks.layer.mock.lastCall![0];
+  expect(first.maxRequests).toBe(6);
+  expect(first.maxCacheByteSize).toBe(128 * 1024 * 1024);
   view.rerender(<ZarrOverlay asset={asset} position={1} onError={onError} />);
   const last = mocks.layer.mock.lastCall![0];
   expect(first.selection).toEqual({ band: 1, time: 2 });

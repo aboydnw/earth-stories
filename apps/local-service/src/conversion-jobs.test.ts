@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ProjectStore } from "@earth-stories/project-store";
 import type { ConversionRuntime } from "./conversion-runtime.js";
 import { ConversionJobs } from "./conversion-jobs.js";
@@ -221,6 +221,8 @@ describe("ConversionJobs", () => {
 
     const retried = jobs.retry(created.id);
     expect(retried?.id).toBe(created.id);
+    expect(retried?.status).toBe("queued");
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(retried?.events).toHaveLength(1);
     expect(retried?.events[0]).toMatchObject({
       type: "provisioning-disclosure",
@@ -337,3 +339,121 @@ describe("ConversionJobs", () => {
     expect(jobs.get(created.id)?.events).toEqual([]);
   });
 });
+
+it.each(["success", "failure"])(
+  "serializes conversions and skips cancelled jobs after %s",
+  async (outcome) => {
+    const root = await mkdtemp(join(tmpdir(), "earth-stories-serial-jobs-"));
+    const store = new ProjectStore(root);
+    await store.initialize();
+    const project = await store.create({ title: "Batch" });
+    const assets = join(store.projectPath(project.id), "assets");
+    await mkdir(assets, { recursive: true });
+    await writeFile(join(assets, "places.geojson"), "{}");
+    let release!: () => void;
+    const started: string[] = [];
+    const runtime = {
+      execute: async (request: { requestId: string }) => {
+        started.push(request.requestId);
+        if (started.length === 1) {
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          if (outcome === "failure") throw new Error("First conversion failed");
+        }
+      },
+    } as unknown as ConversionRuntime;
+    const jobs = new ConversionJobs(store, runtime);
+    const input = {
+      operation: "prepare",
+      capability: "vector",
+      assetPath: "assets/places.geojson",
+      options: { target: "pmtiles" },
+    };
+    const first = await jobs.create(project.id, input);
+    const cancelled = await jobs.create(project.id, input);
+    const last = await jobs.create(project.id, input);
+    expect(started).toEqual([first.id]);
+    expect(last.status).toBe("queued");
+    expect(jobs.cancel(cancelled.id)).toBe(true);
+    release();
+    await jobs.whenIdle();
+    expect(first.status).toBe(outcome === "failure" ? "failed" : "succeeded");
+    expect(started).toEqual([first.id, last.id]);
+    expect(cancelled.status).toBe("cancelled");
+    expect(last.status).toBe("succeeded");
+  },
+);
+
+it.each([false, true])(
+  "releases the worker slot during approval and reacquires it behind running work (cancel: %s)",
+  async (cancel) => {
+    const root = await mkdtemp(join(tmpdir(), "earth-stories-approval-queue-"));
+    const store = new ProjectStore(root);
+    await store.initialize();
+    const project = await store.create({ title: "Approval queue" });
+    await mkdir(join(store.projectPath(project.id), "assets"), {
+      recursive: true,
+    });
+    await writeFile(
+      join(store.projectPath(project.id), "assets/places.geojson"),
+      "{}",
+    );
+    let approve!: () => void;
+    let finishSecond!: () => void;
+    const ran: string[] = [];
+    let calls = 0;
+    const runtime = {
+      acknowledgeProvisioning: () => {
+        approve();
+        return true;
+      },
+      execute: async (
+        _request: unknown,
+        emit: (event: any) => void,
+        _signal: AbortSignal,
+        wait: (approval: Promise<void>) => Promise<void>,
+      ) => {
+        if (++calls === 1) {
+          emit({ type: "provisioning-disclosure" });
+          await wait(
+            new Promise<void>((resolve) => {
+              approve = resolve;
+            }),
+          );
+          ran.push("first");
+        } else {
+          ran.push("second-start");
+          await new Promise<void>((resolve) => {
+            finishSecond = resolve;
+          });
+          ran.push("second-end");
+        }
+      },
+    } as unknown as ConversionRuntime;
+    const jobs = new ConversionJobs(store, runtime);
+    const input = {
+      operation: "inspect",
+      capability: "vector",
+      assetPath: "assets/places.geojson",
+    };
+    const first = await jobs.create(project.id, input);
+    await vi.waitFor(() =>
+      expect(jobs.get(first.id)?.status).toBe("awaiting-approval"),
+    );
+    const second = await jobs.create(project.id, input);
+    await vi.waitFor(() => expect(ran).toEqual(["second-start"]));
+    expect(jobs.acknowledge(first.id)).toBe(true);
+    await vi.waitFor(() => expect(jobs.get(first.id)?.status).toBe("queued"));
+    expect(jobs.get(second.id)?.status).toBe("running");
+    if (cancel) expect(jobs.cancel(first.id)).toBe(true);
+    finishSecond();
+    await jobs.whenIdle();
+    expect(ran).toEqual(
+      cancel
+        ? ["second-start", "second-end"]
+        : ["second-start", "second-end", "first"],
+    );
+    expect(jobs.get(first.id)?.status).toBe(cancel ? "cancelled" : "succeeded");
+  },
+);

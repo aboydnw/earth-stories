@@ -1,3 +1,5 @@
+import { mapReferencedSourceIds } from "@earth-stories/story-schema";
+import { scientificEvidenceEntries } from "@earth-stories/story-schema";
 import {
   resolveReaderPalette,
   contentForChapter,
@@ -114,7 +116,18 @@ function provenanceHtml(
             ? "Within the supplied freshness window"
             : "Freshness not claimed";
       const filters = archiveFilters(asset);
-      return `<section><h3>${escapeHtml(asset.label)}</h3><dl><dt>Publisher</dt><dd>${escapeHtml(value.publisher ?? asset.attribution ?? "Not provided")}</dd>${sourceUrl ? `<dt>Source</dt><dd><a href="${escapeHtml(sourceUrl)}">${escapeHtml(sourceUrl)}</a></dd>` : ""}${value.licenseName || licenseUrl ? `<dt>License</dt><dd>${licenseUrl ? `<a href="${escapeHtml(licenseUrl)}">${escapeHtml(value.licenseName ?? "License details")}</a>` : escapeHtml(value.licenseName ?? "")}</dd>` : ""}${updated ? `<dt>Data updated</dt><dd><time datetime="${escapeHtml(updated)}">${escapeHtml(updated)}</time> · ${freshness}</dd>` : ""}${value.accessedAt ? `<dt>Accessed</dt><dd><time datetime="${escapeHtml(value.accessedAt)}">${escapeHtml(value.accessedAt)}</time></dd>` : ""}${value.temporalCoverage ? `<dt>Temporal coverage</dt><dd>${escapeHtml(value.temporalCoverage.start ?? "Start not provided")} – ${escapeHtml(value.temporalCoverage.end ?? "End not provided")}</dd>` : ""}${value.spatialCoverage ? `<dt>Spatial coverage</dt><dd>${escapeHtml(value.spatialCoverage)}</dd>` : ""}</dl>${value.transformations.length ? `<h4>Transformations</h4><ol>${value.transformations.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ol>` : ""}${filters.length ? `<h4>Active display filters</h4><ul>${filters.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : ""}</section>`;
+      return `<section><h3>${escapeHtml(asset.label)}</h3><dl><dt>Publisher</dt><dd>${escapeHtml(value.publisher ?? asset.attribution ?? "Not provided")}</dd>${sourceUrl ? `<dt>Source</dt><dd><a href="${escapeHtml(sourceUrl)}">${escapeHtml(sourceUrl)}</a></dd>` : ""}${value.licenseName || licenseUrl ? `<dt>License</dt><dd>${licenseUrl ? `<a href="${escapeHtml(licenseUrl)}">${escapeHtml(value.licenseName ?? "License details")}</a>` : escapeHtml(value.licenseName ?? "")}</dd>` : ""}${updated ? `<dt>Data updated</dt><dd><time datetime="${escapeHtml(updated)}">${escapeHtml(updated)}</time> · ${freshness}</dd>` : ""}${value.accessedAt ? `<dt>Accessed</dt><dd><time datetime="${escapeHtml(value.accessedAt)}">${escapeHtml(value.accessedAt)}</time></dd>` : ""}${value.temporalCoverage ? `<dt>Temporal coverage</dt><dd>${escapeHtml(value.temporalCoverage.start ?? "Start not provided")} – ${escapeHtml(value.temporalCoverage.end ?? "End not provided")}</dd>` : ""}${value.spatialCoverage ? `<dt>Spatial coverage</dt><dd>${escapeHtml(value.spatialCoverage)}</dd>` : ""}</dl>${
+        scientificEvidenceEntries(value.scientificEvidence).length
+          ? `<h4>Scientific evidence · author supplied</h4><dl>${scientificEvidenceEntries(
+              value.scientificEvidence,
+            )
+              .map(
+                ([label, entry]) =>
+                  `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(entry)}</dd>`,
+              )
+              .join("")}</dl>`
+          : ""
+      }${value.transformations.length ? `<h4>Transformations</h4><ol>${value.transformations.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ol>` : ""}${filters.length ? `<h4>Active display filters</h4><ul>${filters.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : ""}</section>`;
     })
     .join("")}</details>`;
 }
@@ -338,7 +351,7 @@ export async function buildArchivalHtml({
               .filter(Boolean)
           : [];
       chapters.push(
-        `<section>${heading}${validSnapshot ? `<img src="${escapeHtml(snapshot)}" alt="Map snapshot for ${escapeHtml(chapter.title)}">` : `<div class="unavailable">Map snapshot unavailable.${chapter.type === "flyover" ? ` Flyover contains ${chapter.keyframes.length} camera keyframes.` : ` Camera: ${chapter.camera.center.join(", ")} at zoom ${chapter.camera.zoom}.`}</div>`}${chapter.caption ? `<p class="caption">${escapeHtml(chapter.caption)}</p>` : ""}${flyoverCaptions.length ? `<ol class="flyover-captions">${flyoverCaptions.map((caption) => `<li>${escapeHtml(caption)}</li>`).join("")}</ol>` : ""}${chapterProvenance([chapter.sourceId, ...(chapter.overlaySourceIds ?? [])], chapter.layerOverrides)}${narrative}</section>`,
+        `<section>${heading}${validSnapshot ? `<img src="${escapeHtml(snapshot)}" alt="Map snapshot for ${escapeHtml(chapter.title)}">` : `<div class="unavailable">Map snapshot unavailable.${chapter.type === "flyover" ? ` Flyover contains ${chapter.keyframes.length} camera keyframes.` : ` Camera: ${chapter.camera.center.join(", ")} at zoom ${chapter.camera.zoom}.`}</div>`}${"rasterTimeline" in chapter && chapter.rasterTimeline ? `<p class="caption">Raster frames: ${chapter.rasterTimeline.frames.map((f) => escapeHtml(f.label)).join(", ")}.${chapter.rasterTimeline.comparison ? ` Swipe: ${escapeHtml(chapter.rasterTimeline.frames.find((f) => f.id === chapter.rasterTimeline!.comparison!.leftFrameId)!.label)} (left), ${escapeHtml(chapter.rasterTimeline.frames.find((f) => f.id === chapter.rasterTimeline!.comparison!.rightFrameId)!.label)} (right).` : ""}</p>` : ""}${chapter.caption ? `<p class="caption">${escapeHtml(chapter.caption)}</p>` : ""}${flyoverCaptions.length ? `<ol class="flyover-captions">${flyoverCaptions.map((caption) => `<li>${escapeHtml(caption)}</li>`).join("")}</ol>` : ""}${chapterProvenance(mapReferencedSourceIds(chapter), chapter.layerOverrides)}${narrative}</section>`,
       );
       continue;
     }

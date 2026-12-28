@@ -50,3 +50,31 @@ it("protects images used only in sequences or companion art and counts each chap
     ),
   ).toEqual(["a", "b", "c"]);
 });
+
+it("counts a raster used only as a noninitial timeline frame", () => {
+  expect(
+    sourceChapterIds(
+      {
+        artworkScenes: [],
+        chapters: [
+          {
+            id: "annual",
+            type: "map",
+            title: "Annual",
+            narrative: "",
+            sourceId: "first",
+            camera: { center: [0, 0], zoom: 2, bearing: 0, pitch: 0 },
+            rasterTimeline: {
+              initialFrameId: "a",
+              frames: [
+                { id: "a", sourceId: "first", label: "2019" },
+                { id: "b", sourceId: "later", label: "2025" },
+              ],
+            },
+          },
+        ],
+      },
+      "later",
+    ),
+  ).toEqual(["annual"]);
+});

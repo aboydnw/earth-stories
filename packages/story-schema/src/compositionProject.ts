@@ -1,3 +1,4 @@
+import { usesScientificMaps } from "./scientificMaps.js";
 import { usesManualStorytelling } from "./manualStorytelling.js";
 import { z } from "zod";
 import type { ContentBinding } from "./contentBindings.js";
@@ -26,7 +27,10 @@ export type ComposedProject = Omit<
   StoryProject,
   "schema" | "chapters" | "contentBindings"
 > & {
-  schema: "earth-stories/project/v5" | "earth-stories/project/v6";
+  schema:
+    | "earth-stories/project/v5"
+    | "earth-stories/project/v6"
+    | "earth-stories/project/v7";
   content: ContentBlock[];
   chapters: ChapterGroup[];
 };
@@ -89,7 +93,11 @@ export const composedProjectSchema: z.ZodType<ComposedProject> = z.lazy(() => {
   return z
     .object({
       ...fields,
-      schema: z.enum(["earth-stories/project/v5", "earth-stories/project/v6"]),
+      schema: z.enum([
+        "earth-stories/project/v5",
+        "earth-stories/project/v6",
+        "earth-stories/project/v7",
+      ]),
       chapters: z
         .array(
           z
@@ -128,6 +136,15 @@ export const composedProjectSchema: z.ZodType<ComposedProject> = z.lazy(() => {
     })
     .strict()
     .superRefine((project, ctx) => {
+      if (
+        usesScientificMaps(project) &&
+        project.schema !== "earth-stories/project/v7"
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["schema"],
+          message: "Scientific map fields require project v7",
+        });
       const blocks = new Map(project.content.map((b) => [b.id, b]));
       const owners = new Set<string>();
       const chapterIds = new Set<string>();
@@ -182,9 +199,11 @@ export function toComposedProject(input: StoryProject): ComposedProject {
     );
   return composedProjectSchema.parse({
     ...project,
-    schema: usesManualStorytelling(project)
-      ? "earth-stories/project/v6"
-      : "earth-stories/project/v5",
+    schema: usesScientificMaps(project)
+      ? "earth-stories/project/v7"
+      : usesManualStorytelling(project)
+        ? "earth-stories/project/v6"
+        : "earth-stories/project/v5",
     content: project.chapters.flatMap(blocksFor),
     chapters: project.chapters.map((c) => ({
       id: c.id,

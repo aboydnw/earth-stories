@@ -6,7 +6,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from categorical import detect_categories
 from models import EarthStoriesConversionProtocolV1
@@ -245,7 +245,7 @@ def prepare_multidim(
             destination.write(values, 1)
             destination.set_band_description(1, variable_name)
         run_tool(["rio", "cogeo", "create", str(temporary), str(output), "--quiet"])
-        run_tool(["rio", "cogeo", "validate", str(output)])
+        run_tool(["rio", "cogeo", "validate", str(output), "--strict"])
     finally:
         dataset.close()
         temporary.unlink(missing_ok=True)
@@ -256,11 +256,55 @@ def prepare_multidim(
     ]
 
 
+def raster_is_map_ready(path: Path) -> bool:
+    """Require valid COG layout and enough overview coverage for map display."""
+    import rasterio
+    from rio_cogeo.cogeo import cog_validate
+
+    try:
+        valid, _, _ = cog_validate(str(path), strict=True, quiet=True)
+        if not valid:
+            return False
+        with rasterio.open(path) as dataset:
+            if not dataset.crs or not dataset.count:
+                return False
+            if max(dataset.width, dataset.height) <= 512:
+                return True
+            return all(
+                dataset.overviews(band)
+                and max(dataset.width, dataset.height) / max(dataset.overviews(band)) <= 1024
+                for band in dataset.indexes
+            )
+    except Exception:
+        return False
+
+
 def prepare_raster(
-    path: Path, output: Path
+    path: Path, output: Path, optimize_if_needed: bool = False,
+    on_verifying: Callable[[], None] | None = None,
 ) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
-    run_tool(["rio", "cogeo", "create", str(path), str(output), "--quiet"])
-    run_tool(["rio", "cogeo", "validate", str(output)])
+    # Keep the source grid, values, palette and nodata; nearest overviews also
+    # preserve class codes in thematic rasters. Do not reproject to Web Mercator.
+    if optimize_if_needed:
+        import rasterio
+        with rasterio.open(path) as dataset:
+            if not dataset.crs:
+                raise ValueError("This TIFF has no coordinate reference system (CRS). Define its CRS before importing it as map data.")
+            if not dataset.count or not dataset.width or not dataset.height:
+                raise ValueError("This TIFF has no usable raster bands or dimensions.")
+    if optimize_if_needed and raster_is_map_ready(path):
+        import shutil
+        shutil.copyfile(path, output)
+    else:
+        run_tool([
+            "rio", "cogeo", "create", str(path), str(output),
+            "--cog-profile", "deflate", "--blocksize", "512",
+            "--overview-resampling", "nearest", "--resampling", "nearest",
+            "--forward-band-tags", "--forward-ns-tags", "--quiet",
+        ])
+    if on_verifying is not None:
+        on_verifying()
+    run_tool(["rio", "cogeo", "validate", str(output), "--strict"])
     try:
         categories = detect_categories(output)
     except Exception:
@@ -272,7 +316,8 @@ def prepare_raster(
 
 
 def prepare_vector(
-    path: Path, output: Path, options: dict[str, Any]
+    path: Path, output: Path, options: dict[str, Any],
+    on_verifying: Callable[[], None] | None = None,
 ) -> tuple[list[dict[str, str]], list[str]]:
     target = str(options.get("target", "geoparquet"))
     warnings: list[str] = []
@@ -317,6 +362,10 @@ def prepare_vector(
             [{"name": "GDAL", "version": tool_version(["ogrinfo", "--version"])}],
             warnings,
         )
+    if target == "pmtiles" and path.suffix.lower() == ".zip":
+        from shapefile import prepare_shapefile
+        prepare_shapefile(path, output, run_tool, on_verifying)
+        return ([{"name": "GDAL", "version": tool_version(["ogr2ogr", "--version"])}], warnings)
     if target == "pmtiles":
         command = ["ogr2ogr", "-f", "PMTiles", str(output), str(path)]
         run_tool(command)
@@ -445,6 +494,29 @@ def main(raw: dict[str, Any]) -> None:
 
     tools: list[dict[str, str]] = []
     warnings: list[str] = []
+    if options.get("workspaceImport"):
+        from import_formats import inspect_input, prepare_input
+        if request.capability.value == "pointcloud":
+            tools = [{"name": "PDAL", "version": tool_version(["pdal", "--version"])}]
+        else:
+            from osgeo import gdal
+            tools = [{"name": "GDAL", "version": gdal.VersionInfo("--version")}]
+            if request.capability.value == "multidim":
+                import xarray
+                tools.append({"name": "xarray", "version": xarray.__version__})
+        if request.operation.value == "inspect":
+            output = inspect_input(path)
+        elif request.operation.value == "prepare":
+            output_path = Path(str(options["outputPath"]))
+            prepare_input(path, output_path, options["configuration"])
+            emit({"protocol": PROTOCOL, "requestId": request_id, "type": "progress", "stage": "verifying", "completed": 0, "total": 1, "unit": "steps", "message": "Checking prepared dataset"})
+            if not output_path.is_file() or output_path.stat().st_size == 0:
+                raise ValueError("Prepared output is missing or empty")
+            output = {"path": str(output_path), "sizeBytes": output_path.stat().st_size}
+        else:
+            raise ValueError("Unsupported workspace import operation")
+        emit({"protocol": PROTOCOL, "requestId": request_id, "type": "result", "status": "succeeded", "output": output, "tools": tools, "warnings": warnings})
+        return
     if request.operation.value in ("inspect", "configure"):
         if request.capability.value == "multidim":
             output, tools = inspect_multidim(path)
@@ -457,9 +529,26 @@ def main(raw: dict[str, Any]) -> None:
         output_path = Path(str(options["outputPath"]))
         output_path.parent.mkdir(parents=True, exist_ok=True)
         if request.capability.value == "raster":
-            tools, categories = prepare_raster(path, output_path)
+            tools, categories = prepare_raster(
+                path, output_path,
+                optimize_if_needed=bool(options.get("optimizeIfNeeded")),
+                on_verifying=lambda: emit({
+                    "protocol": PROTOCOL, "requestId": request_id,
+                    "type": "progress", "stage": "verifying",
+                    "completed": 0, "total": 1, "unit": "steps",
+                    "message": "Validating Cloud Optimized GeoTIFF structure",
+                }),
+            )
         elif request.capability.value == "vector":
-            tools, warnings = prepare_vector(path, output_path, options)
+            tools, warnings = prepare_vector(
+                path, output_path, options,
+                on_verifying=lambda: emit({
+                    "protocol": PROTOCOL, "requestId": request_id,
+                    "type": "progress", "stage": "verifying",
+                    "completed": 0, "total": 1, "unit": "steps",
+                    "message": "Validating PMTiles output",
+                }),
+            )
         elif request.capability.value == "pointcloud":
             tools = prepare_pointcloud(path, output_path)
         elif request.capability.value == "multidim":
@@ -471,6 +560,11 @@ def main(raw: dict[str, Any]) -> None:
         output = {"path": str(output_path), "sizeBytes": output_path.stat().st_size}
         if categories:
             output["categories"] = categories
+        if request.capability.value == "raster":
+            import rasterio
+            from rasterio.enums import ColorInterp
+            with rasterio.open(output_path) as prepared:
+                output["hasColorTable"] = ColorInterp.palette in prepared.colorinterp
     else:
         if request.capability.value == "raster":
             run_tool(["rio", "cogeo", "validate", str(path)])

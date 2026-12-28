@@ -1,3 +1,7 @@
+import {
+  datasetImportSchema,
+  type DatasetImportOptions,
+} from "@earth-stories/story-schema";
 import type {
   ArtworkRevisionSummary,
   ArtworkRestore,
@@ -9,6 +13,8 @@ import type {
   PublicationManifest,
 } from "@earth-stories/story-schema";
 import {
+  projectSourceSchema,
+  type ProjectSource,
   conversionJobEventSchema,
   storyProjectSchema,
   type ConversionCapability,
@@ -127,6 +133,7 @@ export interface RemoteSourceDiscovery {
       dimensions: string[];
       shape: number[];
       dataType?: string;
+      attributes?: Record<string, unknown>;
     }>;
   };
 }
@@ -167,11 +174,14 @@ export function getExamples(): Promise<ExampleCatalog> {
   return request("/api/examples");
 }
 
-export function discoverSource(url: string): Promise<RemoteSourceDiscovery> {
+export function discoverSource(
+  url: string,
+  kind?: "zarr",
+): Promise<RemoteSourceDiscovery> {
   return request("/api/discover", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({ url, ...(kind ? { kind } : {}) }),
   });
 }
 
@@ -277,6 +287,28 @@ export async function startConversion(
         headers: { "content-type": "application/json" },
         body: JSON.stringify(input),
       },
+    ),
+  );
+}
+
+export async function useOriginalWorkspaceRaster(
+  id: string,
+): Promise<ProjectSource> {
+  return projectSourceSchema.parse(
+    await request<unknown>(
+      `/api/data-library/${encodeURIComponent(id)}/use-original`,
+      { method: "POST" },
+    ),
+  );
+}
+
+export async function startWorkspaceRasterPreparation(
+  id: string,
+): Promise<ConversionJobSnapshot> {
+  return parseConversionJob(
+    await request<unknown>(
+      `/api/data-library/${encodeURIComponent(id)}/prepare`,
+      { method: "POST" },
     ),
   );
 }
@@ -599,20 +631,31 @@ export async function listWorkspaceData() {
   return z
     .object({
       sources: projectSourceSchema.array(),
+      imports: datasetImportSchema.array().optional(),
+      pendingRasterIds: z.array(z.string()).optional(),
+      pendingPreparationIds: z.array(z.string()).optional(),
       invalidEntries: z.object({ id: z.string(), reason: z.string() }).array(),
     })
     .parse(await request<unknown>("/api/data-library"));
 }
-export async function uploadWorkspaceData(file: File) {
-  return request<import("@earth-stories/story-schema").ProjectSource>(
-    `/api/data-library?filename=${encodeURIComponent(file.name)}`,
-    {
-      method: "POST",
-      headers: { "content-type": file.type || "application/octet-stream" },
-      body: file,
-    },
+export const createUploadBatch = () =>
+  request<{ id: string }>("/api/data-upload-batches", { method: "POST" });
+export const cancelUploadBatch = (id: string) =>
+  request<{ removed: string[] }>(
+    `/api/data-upload-batches/${encodeURIComponent(id)}/cancel`,
+    { method: "POST" },
   );
+export const finishUploadBatch = (id: string) =>
+  request(`/api/data-upload-batches/${encodeURIComponent(id)}/finish`, {
+    method: "POST",
+  });
+
+export async function deleteWorkspaceData(id: string): Promise<void> {
+  await request(`/api/data-library/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }
+export { uploadDataset as uploadWorkspaceData } from "./uploadDataset";
 export async function connectWorkspaceData(
   source: import("@earth-stories/story-schema").ProjectSource,
 ) {
@@ -693,3 +736,20 @@ export const generationSource = (id: string) =>
   request<StoryProject>(
     `/api/generation/jobs/${encodeURIComponent(id)}/source`,
   );
+
+export async function startWorkspaceImport(
+  id: string,
+  operation: "inspect" | "prepare",
+  options?: DatasetImportOptions,
+): Promise<ConversionJobSnapshot> {
+  return parseConversionJob(
+    await request<unknown>(
+      `/api/data-library/${encodeURIComponent(id)}/import/${operation}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        ...(options ? { body: JSON.stringify(options) } : {}),
+      },
+    ),
+  );
+}

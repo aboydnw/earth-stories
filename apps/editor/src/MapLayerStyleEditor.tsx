@@ -1,3 +1,4 @@
+import { CategoryFields } from "./CategoryFields";
 import { SourceDetailsEditor } from "./SourceDetailsEditor";
 import { useEffect, useState } from "react";
 import {
@@ -343,6 +344,14 @@ export function MapLayerStyleEditor({
                       }
                     />
                   </>
+                )}
+                {source.kind === "cog" && (
+                  <CategoryFields
+                    key={`${chapter.id}:${id}`}
+                    value={style}
+                    raster
+                    onChange={(patch) => update(id, patch)}
+                  />
                 )}
                 <CheckboxField
                   label="Show legend"

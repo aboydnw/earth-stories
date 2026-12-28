@@ -71,3 +71,9 @@ describe("mapAttribution", () => {
     );
   });
 });
+
+it("identifies the displayed swipe pair in captured attribution", () => {
+  const map = document.createElement("div");
+  map.dataset.rasterCaption = "2019 (left) · 2025 (right)";
+  expect(mapAttribution(map)).toContain("2019 (left) · 2025 (right)");
+});

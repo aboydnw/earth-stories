@@ -316,8 +316,18 @@
   inset: 0;
 }
 .story-map-scene.is-pending {
-  visibility: hidden;
+  opacity: 0;
+  z-index: 1;
   pointer-events: none;
+  transition: opacity 400ms ease;
+}
+.story-map-scene.is-entering {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-map-scene.is-pending {
+    transition: none;
+  }
 }
 .story-map__preparing {
   position: absolute;
@@ -1519,4 +1529,41 @@
     margin: 0;
     box-shadow: none;
   }
+}
+
+.story-map__raster-controls {
+  position: absolute;
+  bottom: 3rem;
+  left: 1rem;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: calc(100% - 5rem);
+  padding: 0.6rem;
+  background: var(--story-paper, #fff);
+  color: var(--story-ink);
+  border-radius: 0.4rem;
+  font-size: 0.8rem;
+}
+.story-map__raster-controls label {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.story-map__raster-controls select {
+  max-width: 10rem;
+}
+.story-map__swipe-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid white;
+  box-shadow: -1px 0 2px #0008;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.story-map__raster-controls.is-timeline {
+  bottom: 7.5rem;
 }

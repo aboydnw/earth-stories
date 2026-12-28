@@ -130,8 +130,8 @@ it does not prove platform trust or clean-machine behavior.
 `.github/workflows/desktop-artifacts.yml` builds macOS, Windows, and Linux
 artifacts on a version tag or manual dispatch. It runs the test and typecheck
 suites before packaging, verifies each platform's unpacked resources against
-the staged manifest, and retains the output for review. macOS verification
-checks both arm64 and x64 application bundles, including the packaged icon;
+the staged manifest, and retains the output for review. Separate macOS arm64 and x64 jobs
+check the matching application bundle and its packaged icon;
 Windows and Linux use their own unpacked resource directories. The Windows
 check also requires the NSIS-generated `elevate.exe` helper, without allowing
 arbitrary extra files. These resource checks do not validate executable
@@ -141,8 +141,8 @@ and Windows signing use separate repository secrets when provisioned
 `DESKTOP_WIN_CSC_*` for Windows), and each is exposed only to its own
 packaging step. Secrets are never available to pull-request code. CI packages
 macOS with `package:mac:signed`. That command fails before building when its
-configured signing inputs are absent, forces code signing, and verifies both
-unpacked applications for the expected Developer ID/team, hardened runtime,
+configured signing inputs are absent, forces code signing, and verifies the matching
+unpacked application for the expected Developer ID/team, hardened runtime,
 architecture, Gatekeeper assessment, and a stapled ticket. Its scoped report
 still records `releaseReady: false`; installer/archive and target-machine checks
 remain separate. See [the signed candidate procedure](macos-signed-candidate.md).
@@ -205,3 +205,36 @@ launcher with `--no-sandbox` because this host cannot launch Chrome's normal san
 Production capture retains normal Chrome sandboxing. This evidence does not validate
 packaged macOS/Windows capture, signing, distribution or target-machine support.
 Those gates above remain open and need their own installed-app capture evidence.
+
+## Bundled raster validation
+
+- [ ] Record per-platform installer and expanded raster sizes; reassess the
+      previous 250 MiB target against the approved bundled-raster experience.
+- [ ] Review the archive's 98 Linux raster package records (other platforms may
+      differ), package licenses and the pixi-unpack BSD notice; retain the full
+      original package license content included in the archive.
+- [ ] Validate signing/notarization and execution of the unpacker and extracted
+      native libraries on clean macOS arm64/x64 and Windows x64 machines.
+- [ ] Disable networking on first launch, import a TIFF, restart, import another,
+      and verify neither operation requests installation or changes resources.
+- [ ] Exercise insufficient disk space, interrupted setup, damaged bundle,
+      target mismatch and reinstall/upgrade recovery without touching projects.
+
+Linux automated packaging and conversion evidence belongs in the PR; it does
+not check off these target-machine release gates.
+
+## Expanded data-import runtimes (PR #63)
+
+The packaging hook now requires matching `raster`, `multidim` and `pointcloud`
+archives. Linux x64 generated-fixture operations cover CSV/TSV, GPKG vectors and
+rasters, KML/KMZ, FlatGeobuf, static/timed GPX, regular NetCDF/HDF5 slices and
+LAS-to-COPC/existing-COPC reuse. Browser proofs cover preview and exported maps;
+these are development proofs, not signed installed-app certification.
+
+Before release, repeat native fixture operations and first-use extraction in the
+installed application on macOS arm64/x64 and Windows x64. Confirm each runtime's
+upstream notices, scratch-space behavior, cancellation, update cleanup and no
+network/package prompt. Do not infer those platform passes from Linux packaging
+or a successful version probe. The new archives add approximately 528 MiB
+compressed in aggregate on Linux; installer size and extracted disk use need to
+remain visible in release review.

@@ -235,6 +235,7 @@ export function beginLocalService(
     const conversionJobs = new ConversionJobs(
       store,
       new ConversionRuntime({
+        bundledWorker: resolved.conversion.bundledWorker,
         pixi: resolved.conversion.pixiExecutable,
         manifestDirectory: resolved.conversion.manifestDirectory,
         resolveManifestDirectory: resolved.conversion.resolveManifestDirectory,

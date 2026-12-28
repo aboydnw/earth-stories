@@ -86,10 +86,13 @@ export async function captureMapSnapshots(
     try {
       const output = document.createElement("canvas");
       output.width = first.width;
-      const attribution =
+      const sourceAttribution =
         map
           ?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib")
           ?.innerText.trim() ?? "";
+      const attribution = [map?.dataset.rasterCaption, sourceAttribution]
+        .filter(Boolean)
+        .join(" · ");
       const ratio = first.width / (first.clientWidth || first.width);
       const footerHeight = attribution ? Math.round(32 * ratio) : 0;
       output.height = first.height + footerHeight;

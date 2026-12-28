@@ -14,7 +14,7 @@ import {
 import { request as httpRequest, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectStore } from "@earth-stories/project-store";
 import { resolveLocalServiceConfig, type CredentialStore } from "./config.js";
 import { ConversionJobs } from "./conversion-jobs.js";
@@ -746,6 +746,7 @@ it("adds shared data without a story, attaches without a client save, and serves
     const source = (await response.json()) as { id: string; path: string };
     expect(await (await fetch(`${origin}/api/data-library`)).json()).toEqual({
       sources: [source],
+      imports: [],
       invalidEntries: [],
     });
     const story = await store.create({ title: "Shared map" });
@@ -927,5 +928,305 @@ it("exposes artwork recovery summaries and validates preview requests without sa
   } finally {
     server.closeAllConnections();
     await new Promise<void>((r) => server.close(() => r()));
+  }
+});
+
+it.each(["tif", "zip"])(
+  "automatically starts %s preparation, blocks raw preview/attachment, and downloads the exact original",
+  async (extension) => {
+    const { config, store, jobs } = await setup();
+    const { createLocalServer } = await import("./server.js");
+    const server = createLocalServer(store, config, jobs);
+    const port = await listen(server);
+    const origin = `http://127.0.0.1:${port}`;
+    try {
+      const response = await fetch(
+        `${origin}/api/data-library?filename=survey.${extension}`,
+        { method: "POST", headers: { origin }, body: "original pixels" },
+      );
+      const source = (await response.json()) as { id: string };
+      await jobs.conversion.whenIdle();
+      // This fixture's worker returns no output: the dataset remains recoverable, not map-ready.
+      const listed = await (await fetch(`${origin}/api/data-library`)).json();
+      expect(listed.pendingPreparationIds).toEqual([source.id]);
+      expect(listed.pendingRasterIds).toEqual(
+        extension === "tif" ? [source.id] : [],
+      );
+      expect(jobs.conversion.workspaceJob(source.id)?.status).toBe("failed");
+      const raw = await fetch(
+        `${origin}/api/data-library/${source.id}/content`,
+      );
+      expect(raw.status).toBe(409);
+      const story = await store.create({ title: "No raw raster" });
+      expect(
+        (
+          await fetch(
+            `${origin}/api/data-library/${source.id}/stories/${story.id}`,
+            { method: "POST", headers: { origin } },
+          )
+        ).status,
+      ).toBe(409);
+      const download = await fetch(
+        `${origin}/api/data-library/${source.id}/original`,
+      );
+      expect(download.status).toBe(200);
+      expect(download.headers.get("content-disposition")).toContain(
+        "attachment;",
+      );
+      expect(download.headers.get("content-disposition")).toContain(
+        `survey.${extension}`,
+      );
+      expect(await download.text()).toBe("original pixels");
+      const activeJob = jobs.conversion.workspaceJob(source.id)!;
+      const jobLookup = vi
+        .spyOn(jobs.conversion, "workspaceJob")
+        .mockReturnValueOnce({ ...activeJob, status: "running" });
+      expect(
+        (
+          await fetch(`${origin}/api/data-library/${source.id}/use-original`, {
+            method: "POST",
+            headers: { origin },
+          })
+        ).status,
+      ).toBe(409);
+      jobLookup.mockRestore();
+      if (extension === "zip") {
+        expect(
+          (
+            await fetch(
+              `${origin}/api/data-library/${source.id}/use-original`,
+              { method: "POST", headers: { origin } },
+            )
+          ).status,
+        ).toBe(400);
+        expect(
+          (await fetch(`${origin}/api/data-library/${source.id}/content`))
+            .status,
+        ).toBe(409);
+        return;
+      }
+      expect(
+        (
+          await fetch(`${origin}/api/data-library/${source.id}/use-original`, {
+            method: "POST",
+            headers: { origin },
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        await (
+          await fetch(`${origin}/api/data-library/${source.id}/content`)
+        ).text(),
+      ).toBe("original pixels");
+      expect(
+        (
+          await fetch(
+            `${origin}/api/data-library/${source.id}/stories/${story.id}`,
+            { method: "POST", headers: { origin } },
+          )
+        ).status,
+      ).toBe(200);
+      expect(
+        (await (await fetch(`${origin}/api/data-library`)).json())
+          .pendingRasterIds,
+      ).toBeUndefined();
+      expect(
+        (
+          await fetch(`${origin}/api/data-library/${source.id}/original`)
+        ).headers.get("content-disposition"),
+      ).toContain("attachment;");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  },
+);
+
+it("deletes unused workspace data but reports the stories that still reference it", async () => {
+  const { config, store, jobs } = await setup();
+  const { createLocalServer } = await import("./server.js");
+  const server = createLocalServer(store, config, jobs);
+  const port = await listen(server);
+  const origin = `http://127.0.0.1:${port}`;
+  try {
+    const source = (await (
+      await fetch(`${origin}/api/data-library?filename=places.json`, {
+        method: "POST",
+        headers: { origin },
+        body: "{}",
+      })
+    ).json()) as { id: string };
+    const story = await store.create({ title: "My story" });
+    await fetch(`${origin}/api/data-library/${source.id}/stories/${story.id}`, {
+      method: "POST",
+      headers: { origin },
+    });
+    const blocked = await fetch(`${origin}/api/data-library/${source.id}`, {
+      method: "DELETE",
+      headers: { origin },
+    });
+    expect(blocked.ok).toBe(false);
+    expect(await blocked.text()).toContain("My story");
+    const current = await store.read(story.id);
+    await store.save(story.id, { ...current, sources: [] });
+    expect(
+      (
+        await fetch(`${origin}/api/data-library/${source.id}`, {
+          method: "DELETE",
+          headers: { origin },
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      (await (await fetch(`${origin}/api/data-library`)).json()).sources,
+    ).toEqual([]);
+    expect(
+      (await fetch(`${origin}/api/data-library/${source.id}/original`)).ok,
+    ).toBe(false);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+it("serves and attaches imports without library scans while preserving deletion guards", async () => {
+  const { config, store, jobs } = await setup();
+  const { WorkspaceImports } = await import("@earth-stories/project-store");
+  const imports = new WorkspaceImports(store.root);
+  const item = await imports.importFile(
+    "points.csv",
+    (async function* () {
+      yield Buffer.from("x,y\n1,2\n");
+    })(),
+    1024,
+  );
+  const story = await store.create({ title: "Import checks" });
+  const { createLocalServer } = await import("./server.js");
+  const server = createLocalServer(store, config, jobs);
+  const origin = `http://127.0.0.1:${await listen(server)}`;
+  // Tile requests and attachment must never depend on a library-wide scan.
+  const scan = vi
+    .spyOn(WorkspaceImports.prototype, "list")
+    .mockRejectedValue(new Error("Unexpected library scan"));
+  const base = `${origin}/api/data-library/${item.id}`;
+  try {
+    expect((await fetch(`${base}/content`)).status).toBe(409);
+    expect(
+      (
+        await fetch(`${base}/stories/${story.id}`, {
+          method: "POST",
+          headers: { origin },
+        })
+      ).status,
+    ).toBe(409);
+    await imports.prepare(
+      item.id,
+      "pmtiles",
+      async (_input, output) => {
+        await writeFile(output, "PMTiles fixture");
+        return "Test conversion";
+      },
+      new AbortController().signal,
+    );
+    const range = await fetch(`${base}/content`, {
+      headers: { range: "bytes=0-6" },
+    });
+    expect(range.status).toBe(206);
+    expect(await range.text()).toBe("PMTiles");
+    expect(
+      (
+        await fetch(`${base}/stories/${story.id}`, {
+          method: "POST",
+          headers: { origin },
+        })
+      ).status,
+    ).toBe(200);
+    // Deletion intentionally scans references to protect related datasets.
+    scan.mockRestore();
+    // Prepared imports still retain import.json; deletion must use source guards.
+    const blocked = await fetch(base, {
+      method: "DELETE",
+      headers: { origin },
+    });
+    expect(await blocked.json()).toMatchObject({
+      error: expect.stringContaining("Import checks"),
+    });
+    expect(blocked.status).toBe(400);
+    expect((await store.read(story.id)).sources).toHaveLength(1);
+    const pending = await imports.importFile(
+      "other.csv",
+      (async function* () {
+        yield Buffer.from("x,y\n");
+      })(),
+      1024,
+    );
+    const removed = await fetch(`${origin}/api/data-library/${pending.id}`, {
+      method: "DELETE",
+      headers: { origin },
+    });
+    expect(await removed.json()).toEqual({ deleted: pending.id });
+    expect(removed.status).toBe(200);
+    expect(await imports.exists(pending.id)).toBe(false);
+  } finally {
+    scan.mockRestore();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+it("cancels a whole upload batch including ready and partially copied files, preserving existing data", async () => {
+  const { config, store, jobs } = await setup();
+  const { createLocalServer } = await import("./server.js");
+  const server = createLocalServer(store, config, jobs);
+  const origin = `http://127.0.0.1:${await listen(server)}`;
+  const post = (path: string, body?: string) =>
+    fetch(origin + path, { method: "POST", headers: { origin }, body });
+  try {
+    const existing = await (
+      await post("/api/data-library?filename=existing.geojson", "{}")
+    ).json();
+    const { id } = await (await post("/api/data-upload-batches")).json();
+    const ready = await (
+      await post(`/api/data-library?filename=ready.geojson&batchId=${id}`, "{}")
+    ).json();
+    const pending = httpRequest(
+      `${origin}/api/data-library?filename=partial.tif&batchId=${id}`,
+      { method: "POST", headers: { origin, "content-length": "1000000" } },
+    );
+    pending.on("error", () => {});
+    pending.write(Buffer.alloc(256));
+    await waitUntil(
+      async () =>
+        (await readdir(join(store.root, ".data-library"))).some((name) =>
+          name.startsWith(".pending-"),
+        ),
+      2000,
+    );
+    const cancelled = await post(`/api/data-upload-batches/${id}/cancel`);
+    expect(cancelled.status).toBe(200);
+    expect(await cancelled.json()).toEqual({ removed: [ready.id] });
+    pending.destroy();
+    expect(
+      (await (await fetch(origin + "/api/data-library")).json()).sources.map(
+        (source: any) => source.id,
+      ),
+    ).toEqual([existing.id]);
+    expect(
+      (await readdir(join(store.root, ".data-library"))).filter((name) =>
+        name.startsWith(".pending-"),
+      ),
+    ).toEqual([]);
+    expect(
+      (
+        await post(
+          `/api/data-library?filename=late.geojson&batchId=${id}`,
+          "{}",
+        )
+      ).ok,
+    ).toBe(false);
+    expect((await post(`/api/data-upload-batches/${id}/cancel`)).ok).toBe(true);
+    expect(
+      (await fetch(`${origin}/api/data-library/${existing.id}/original`)).ok,
+    ).toBe(true);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });

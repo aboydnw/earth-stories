@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
-import { CaretRight } from "@phosphor-icons/react";
+import { ActionButton } from "./ActionButton.js";
 
 export function WorkspaceRow({
-  number,
   title,
   description,
   meta,
@@ -10,8 +9,8 @@ export function WorkspaceRow({
   disabled,
   actions,
   onOpen,
+  openLabel = "Open",
 }: {
-  number: string;
   title: string;
   description: string;
   meta: ReactNode;
@@ -19,27 +18,44 @@ export function WorkspaceRow({
   disabled?: boolean;
   actions?: ReactNode;
   onOpen: () => void;
+  openLabel?: string;
 }) {
   return (
     <div className="project-list__row">
-      <button
-        type="button"
-        className="project-list__open"
-        disabled={disabled}
-        onClick={onOpen}
-      >
-        <span className="project-list__number">{number}</span>
-        <span>
-          <strong>
+      <div className="project-list__details">
+        <div className="project-list__title">
+          <ActionButton
+            type="button"
+            variant="ghost"
+            disabled={disabled}
+            onClick={onOpen}
+            justifyContent="flex-start"
+            whiteSpace="normal"
+            height="auto"
+            minWidth={0}
+            maxWidth="100%"
+            textAlign="left"
+            fontSize="lg"
+          >
             {title}
-            {badge}
-          </strong>
-          <small>{description}</small>
-        </span>
-        <em>{meta}</em>
-        <CaretRight size={18} className="project-list__arrow" />
-      </button>
-      {actions ? <div className="project-list__actions">{actions}</div> : null}
+          </ActionButton>
+          {badge}
+        </div>
+        <small>{description}</small>
+        <span className="project-list__meta">{meta}</span>
+      </div>
+      <div className="project-list__actions">
+        <ActionButton
+          type="button"
+          variant="ghost"
+          disabled={disabled}
+          onClick={onOpen}
+          aria-label={`${openLabel} ${title}`}
+        >
+          {openLabel}
+        </ActionButton>
+        <div className="project-list__menu">{actions}</div>
+      </div>
     </div>
   );
 }
@@ -52,31 +68,43 @@ export function DataSourceRow({
   leading,
   badge,
   onOpen,
+  actions,
 }: {
   label: string;
   kind: string;
   delivery: ReactNode;
-  usage: string;
+  usage: ReactNode;
   leading?: ReactNode;
   badge?: ReactNode;
   onOpen: () => void;
+  actions?: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      className="data-list__row"
-      aria-label={`${label}, ${kind}, ${usage}`}
-      onClick={onOpen}
-    >
-      <span className="data-list__name">
+    <div className="data-list__entry">
+      <button
+        type="button"
+        className="data-list__name"
+        aria-label={`${label}, ${kind}`}
+        onClick={onOpen}
+      >
         {leading}
         <strong>{label}</strong>
         {badge}
-      </span>
+      </button>
       <span className="data-list__type">{kind}</span>
-      <span>{delivery}</span>
-      <span>{usage}</span>
-      <CaretRight size={18} />
-    </button>
+      <span className="data-list__delivery">{delivery}</span>
+      <span className="data-list__usage">{usage}</span>
+      <div className="data-list__actions">
+        <ActionButton
+          type="button"
+          variant="ghost"
+          onClick={onOpen}
+          aria-label={`View ${label}`}
+        >
+          View
+        </ActionButton>
+        {actions}
+      </div>
+    </div>
   );
 }

@@ -579,3 +579,15 @@ on notarized hardened-runtime Pixi execution. Font provenance is resolved, as
 recorded above. Release additionally remains blocked on the LGPL-2.1 GEOS
 analysis in `docs/release/offline-runtime-sbom.md` and the unresolved
 per-platform Pixi/conda redistribution review.
+
+## December 2026 raster packaging amendment
+
+The approved import experience includes the common raster environment in the
+installer. `pixi-pack` creates a platform-specific archive from the committed
+lock; its pinned unpacker prepares a stable writable prefix using only bundled
+bytes. Raster jobs run Python directly, with the environment paths set by the
+service. Other capabilities keep lazy Pixi provisioning. All bundled files are
+in the resource integrity inventory. This changes distribution mechanics, not
+the outstanding signing, redistribution, clean-machine and platform release
+gates. The earlier 250 MiB installer budget is a measurement/reassessment item,
+not a reason to silently omit the approved raster bundle.

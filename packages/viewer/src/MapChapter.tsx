@@ -1,3 +1,5 @@
+import { useRasterTimeline } from "./useRasterTimeline.js";
+import type { SwipeRange } from "./SwipeExtension.js";
 import { MapLayerStack } from "./MapLayerStack.js";
 import { LayerAssetContext } from "./LayerStackContext.js";
 import { syncMapLayerOrder, layerStackAnchor } from "./mapLayerOrder.js";
@@ -64,6 +66,7 @@ export interface MapChapterProps {
   chapter: Extract<PublicationChapter, { type: "map" | "scrolly" }>;
   asset: PublicationAsset | null;
   overlayAssets?: PublicationAsset[];
+  timelineAssets?: PublicationAsset[];
   basemapStyle: string;
   runtimePolicy?: PublicationRuntimePolicy;
   controlled?: boolean;
@@ -76,9 +79,12 @@ export interface MapChapterProps {
   snapshotMode?: boolean;
   onMapReady?: (map: maplibregl.Map | null) => void;
   onCameraChange?: (camera: Camera) => void;
+  onCameraSettled?: () => void;
+  cameraNavigationKey?: string;
   onFitAvailabilityChange?: (available: boolean) => void;
   onFitCameraChange?: (camera: Camera) => void;
   onReady?: () => void;
+  onColorRampAvailable?: (available: boolean) => void;
 }
 
 const DEFAULT_RUNTIME_POLICY: PublicationRuntimePolicy = {
@@ -163,9 +169,11 @@ const ignoreTimeBounds = () => undefined;
 function AssetLayer({
   asset,
   onError: reportErrorToParent,
+  swipeRange,
   onBounds,
   map,
   onReady,
+  onColorRampAvailable,
   autoFit,
   onAutoFitCameraChange,
   temporalPosition,
@@ -174,9 +182,11 @@ function AssetLayer({
 }: {
   asset: PublicationAsset;
   onError: (message: string) => void;
+  swipeRange?: SwipeRange;
   onBounds?: (bounds: [number, number, number, number]) => void;
   map?: maplibregl.Map | null;
   onReady?: () => void;
+  onColorRampAvailable?: (available: boolean) => void;
   autoFit?: boolean;
   onAutoFitCameraChange?: () => void;
   temporalPosition: number;
@@ -188,12 +198,15 @@ function AssetLayer({
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   const reportReady = useCallback(() => onReadyRef.current?.(), []);
+  const reportErrorRef = useRef(reportErrorToParent);
+  reportErrorRef.current = reportErrorToParent;
+  const strictReady = !!swipeRange;
   const onError = useCallback(
     (message: string) => {
-      reportErrorToParent(message);
-      reportReady();
+      reportErrorRef.current(message);
+      if (!strictReady) reportReady();
     },
-    [reportErrorToParent, reportReady],
+    [strictReady, reportReady],
   );
   const presentation = asset.presentation;
   const dataColor = categoryColor(presentation);
@@ -289,9 +302,11 @@ function AssetLayer({
         <CogOverlay
           asset={asset}
           url={assetUrl}
+          swipeRange={swipeRange}
           onError={onError}
           onBounds={onBounds}
           onReady={reportReady}
+          onColorRampAvailable={onColorRampAvailable}
           projectionDefinitions={runtimePolicy.projectionDefinitions}
           offline={runtimePolicy.offline}
         />
@@ -456,6 +471,7 @@ export function MapChapter({
   chapter,
   asset: sourceAsset,
   overlayAssets: sourceOverlays = [],
+  timelineAssets = [],
   basemapStyle,
   runtimePolicy = DEFAULT_RUNTIME_POLICY,
   controlled = false,
@@ -468,13 +484,23 @@ export function MapChapter({
   snapshotMode = false,
   onMapReady,
   onCameraChange,
+  onCameraSettled,
+  cameraNavigationKey,
   onFitAvailabilityChange,
   onFitCameraChange,
   onReady,
+  onColorRampAvailable,
 }: MapChapterProps) {
   const asset = useMemo(
     () => resolveMapAsset(sourceAsset, chapter.layerOverrides),
     [sourceAsset, chapter.layerOverrides],
+  );
+  const raster = useRasterTimeline(
+    asset ? chapter.rasterTimeline : undefined,
+    timelineAssets,
+    asset,
+    chapter.id,
+    snapshotMode,
   );
   const overlayAssets = useMemo(
     () =>
@@ -553,7 +579,8 @@ export function MapChapter({
     camera: chapter.camera,
     transition: chapter.transition,
     enabled: interaction.followCamera,
-    navigationKey: chapter.id,
+    navigationKey: cameraNavigationKey ?? chapter.id,
+    onSettled: onCameraSettled,
     motion,
   });
   useEffect(() => {
@@ -652,7 +679,11 @@ export function MapChapter({
     }),
     [chapter.camera],
   );
-  const mapAssets = asset ? [asset, ...overlayAssets] : overlayAssets;
+  const mapAssets = raster.enabled
+    ? [...raster.entries.map((e) => e.asset), ...overlayAssets]
+    : asset
+      ? [asset, ...overlayAssets]
+      : overlayAssets;
   const orderedAssetIds = mapAssets.map((item) => item.id);
   useEffect(() => {
     if (!mapInstance?.getStyle) return;
@@ -664,7 +695,13 @@ export function MapChapter({
     };
   }, [mapInstance, orderedAssetIds.join("\0")]);
   // Overlay legends are opt-in, preserving publications authored before local styles.
-  const legendAssets = mapAssets.filter(
+  const legendAssets = (
+    raster.enabled
+      ? asset
+        ? [asset, ...overlayAssets]
+        : overlayAssets
+      : mapAssets
+  ).filter(
     (item) =>
       item.presentation.legendVisible &&
       (item.id === sourceAsset?.id ||
@@ -676,7 +713,9 @@ export function MapChapter({
   const globeEnabled = Boolean(chapter.camera.globe) && !globeSuppressed;
   const mapAssetEntries = mapAssets.map((item) => ({
     item,
-    key: `${item.id}:${item.href}`,
+    key:
+      raster.entries.find((e) => e.asset.id === item.id)?.key ??
+      `${item.id}:${item.href}`,
   }));
   const zarrStepCount =
     asset?.kind === "zarr" ? (asset.zarr?.timesteps.length ?? 0) : 0;
@@ -706,7 +745,12 @@ export function MapChapter({
             ),
           )
         : "";
-  const dataReady = mapAssetEntries.every(({ key }) => readyAssets.has(key));
+  const dataReady =
+    mapAssetEntries.every(({ key }) => readyAssets.has(key)) &&
+    (!raster.enabled ||
+      (!raster.pending &&
+        !raster.error &&
+        raster.displayed.join("\0") === raster.requested.join("\0")));
   const markReady = useCallback((key: string) => {
     setReadyAssets((current) => {
       if (current.has(key)) return current;
@@ -737,13 +781,23 @@ export function MapChapter({
   );
   useEffect(() => {
     if (ready && dataReady) onReadyRef.current?.();
-  }, [dataReady, ready]);
+  }, [dataReady, ready, chapter.id]);
 
   return (
     <div
       className="story-map"
       aria-label={`Map for ${chapter.title}`}
       data-map-ready={ready && dataReady ? "true" : "false"}
+      data-raster-caption={
+        raster.enabled
+          ? raster.displayed
+              .map(
+                (id, i) =>
+                  `${raster.frames.find((f) => f.id === id)?.label ?? ""}${raster.displayed.length === 2 ? (i === 0 ? " (left)" : " (right)") : ""}`,
+              )
+              .join(" · ")
+          : undefined
+      }
       onPointerDownCapture={(event) => {
         if (
           motion &&
@@ -898,10 +952,27 @@ export function MapChapter({
               <AssetLayer
                 key={key}
                 asset={mapAsset}
-                onError={reportError}
+                swipeRange={
+                  raster.entries.find((e) => e.asset.id === mapAsset.id)?.range
+                }
+                onError={
+                  raster.enabled &&
+                  raster.entries.some((entry) => entry.asset.id === mapAsset.id)
+                    ? (message) => raster.fail(message, mapAsset.id)
+                    : reportError
+                }
                 onBounds={mapAsset.id === asset?.id ? fitToBounds : undefined}
                 map={mapInstance}
-                onReady={() => markReady(key)}
+                onReady={() => {
+                  markReady(key);
+                  const entry = raster.entries.find(
+                    (e) => e.asset.id === mapAsset.id,
+                  );
+                  if (entry) raster.ready(entry.frameId);
+                }}
+                onColorRampAvailable={
+                  mapAsset.id === asset?.id ? onColorRampAvailable : undefined
+                }
                 autoFit={autoFit}
                 onAutoFitCameraChange={
                   mapAsset.id === asset?.id ? commitCopcFit : undefined
@@ -935,15 +1006,17 @@ export function MapChapter({
           <strong>Legend</strong>
           {legendAssets.map((asset) => (
             <div key={asset.id}>
-              {Object.keys(asset.presentation.categoryColors).length ? (
+              {asset.presentation.rasterMode !== "continuous" &&
+              Object.keys(asset.presentation.categoryColors).length ? (
                 <b>{asset.label}</b>
               ) : null}
-              {Object.keys(asset.presentation.categoryColors).length ? (
+              {asset.presentation.rasterMode !== "continuous" &&
+              Object.keys(asset.presentation.categoryColors).length ? (
                 Object.entries(asset.presentation.categoryColors).map(
                   ([value, color]) => (
                     <span className="story-map__legend-item" key={value}>
                       <i style={{ background: hexOpacity(color, 0.9) }} />
-                      {value}
+                      {asset.presentation.categoryLabels?.[value] || value}
                     </span>
                   ),
                 )
@@ -960,6 +1033,115 @@ export function MapChapter({
             </div>
           ))}
         </aside>
+      ) : null}
+      {raster.enabled && !snapshotMode ? (
+        <>
+          <div
+            className={`story-map__raster-controls${raster.requested.length === 1 ? " is-timeline" : ""}`}
+          >
+            <label>
+              Display{" "}
+              <select
+                aria-label="Raster display"
+                value={raster.requested.length === 2 ? "compare" : "timeline"}
+                onChange={(e) =>
+                  raster.request(
+                    e.target.value === "compare"
+                      ? [raster.frames[0]!.id, raster.frames[1]!.id]
+                      : [raster.requested[0]!],
+                  )
+                }
+              >
+                <option value="timeline">Timeline</option>
+                <option value="compare">Swipe comparison</option>
+              </select>
+            </label>
+            {raster.requested.length === 2 ? (
+              <>
+                {raster.requested.map((id, index) => (
+                  <label key={index}>
+                    {index === 0 ? "Left" : "Right"}
+                    <select
+                      aria-label={index === 0 ? "Left raster" : "Right raster"}
+                      value={id}
+                      onChange={(e) =>
+                        raster.request(
+                          raster.requested.map((value, i) =>
+                            i === index ? e.target.value : value,
+                          ),
+                        )
+                      }
+                    >
+                      {raster.frames
+                        .filter((f) => f.id !== raster.requested[1 - index])
+                        .map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.label}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                ))}
+                <label>
+                  Divider
+                  <input
+                    aria-label="Comparison divider"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={raster.position * 100}
+                    onChange={(e) =>
+                      raster.setPosition(Number(e.target.value) / 100)
+                    }
+                  />
+                </label>
+              </>
+            ) : null}
+            <span role="status">
+              {raster.displayed
+                .map((id) => raster.frames.find((f) => f.id === id)?.label)
+                .join(" | ")}
+              {raster.pending ? " · Loading selected raster…" : ""}
+            </span>
+            {raster.error ? (
+              <span role="alert" data-error-detail={raster.error}>
+                The selected raster could not be displayed.{" "}
+                <button type="button" onClick={raster.retry}>
+                  Retry
+                </button>
+              </span>
+            ) : null}
+          </div>
+          {raster.requested.length === 1 ? (
+            <TemporalControls
+              position={raster.index / (raster.frames.length - 1)}
+              label={raster.frames[raster.index]?.label ?? "Year"}
+              playing={raster.playing}
+              playDisabled={!!raster.error}
+              speed={raster.speed}
+              stepCount={raster.frames.length}
+              timesteps={raster.frames.map((f, index) => ({
+                index,
+                label: f.label,
+              }))}
+              onScrub={(p) =>
+                raster.request([
+                  raster.frames[Math.round(p * (raster.frames.length - 1))]!.id,
+                ])
+              }
+              onStep={raster.step}
+              onToggle={raster.toggle}
+              onSpeed={raster.setSpeed}
+            />
+          ) : null}
+        </>
+      ) : null}
+      {raster.enabled && raster.displayed.length === 2 ? (
+        <div
+          className="story-map__swipe-line"
+          aria-hidden="true"
+          style={{ left: `${raster.position * 100}%` }}
+        />
       ) : null}
       {(zarrStepCount > 1 ||
         (asset?.kind === "trajectory" && trajectoryTimeBounds)) && (
@@ -1001,11 +1183,13 @@ export function MapChapter({
         >
           <strong>Map source unavailable</strong>
           <span>
-            {snapshotMode
-              ? "This dataset could not be displayed in the snapshot."
-              : "This dataset could not be displayed. The rest of the story is still available."}
+            {raster.enabled
+              ? "A map layer could not be displayed. Available raster frames remain usable."
+              : snapshotMode
+                ? "This dataset could not be displayed in the snapshot."
+                : "This dataset could not be displayed. The rest of the story is still available."}
           </span>
-          {asset && /^https?:\/\//i.test(asset.href) ? (
+          {!raster.enabled && asset && /^https?:\/\//i.test(asset.href) ? (
             <a href={asset.href} target="_blank" rel="noreferrer">
               Open source
             </a>

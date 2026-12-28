@@ -585,6 +585,7 @@ export async function runElectronDesktop(): Promise<void> {
     }
     paths = { ...paths, projectsDirectory: selectedWorkspace };
     desktopTools = new DesktopTools({
+      bundledRasterRequired: app.isPackaged,
       appVersion: app.getVersion(),
       masterDirectory: paths.conversionManifestDirectory,
       toolsDirectory: paths.toolsDirectory,

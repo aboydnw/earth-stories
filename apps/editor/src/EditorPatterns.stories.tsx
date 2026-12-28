@@ -1,12 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-  CloudArrowDown,
-  Database,
-  MapTrifold,
-  PencilSimple,
-  Trash,
-} from "@phosphor-icons/react";
-import { DataSourceRow, IconButton, WorkspaceRow } from "@earth-stories/ui";
+import { CloudArrowDown, Database, MapTrifold } from "@phosphor-icons/react";
+import { DataSourceRow, OverflowMenu, WorkspaceRow } from "@earth-stories/ui";
 import {
   defaultSourceProvenance,
   type ProjectChapter,
@@ -31,37 +25,52 @@ export const WorkspaceRows: Story = {
   render: () => (
     <div className="project-list" style={{ maxWidth: 940 }}>
       <WorkspaceRow
-        number="07"
         title="Lower Mekong floodplain"
         description="A long project description wraps without displacing its chapter count or actions."
-        meta="7 chapters"
+        meta="7 chapters · Updated Dec 17, 2026"
         badge={<mark className="project-list__tag">Example</mark>}
         onOpen={() => undefined}
         actions={
-          <>
-            <IconButton
-              size="sm"
-              variant="ghost"
-              label="Rename Lower Mekong floodplain"
-            >
-              <PencilSimple />
-            </IconButton>
-            <IconButton
-              size="sm"
-              variant="ghost"
-              label="Remove Lower Mekong floodplain"
-            >
-              <Trash />
-            </IconButton>
-          </>
+          <OverflowMenu
+            label="More options for Lower Mekong floodplain"
+            actions={[
+              { label: "Rename", onSelect: () => undefined },
+              { label: "Show project folder", onSelect: () => undefined },
+              {
+                label: "Remove story…",
+                danger: true,
+                onSelect: () => undefined,
+              },
+            ]}
+          />
         }
       />
       <WorkspaceRow
-        number="00"
         title="Project needs repair"
         description="A referenced project file is missing."
         meta="Unavailable"
+        actions={
+          <OverflowMenu
+            label="More options for Project needs repair"
+            actions={[
+              { label: "Rename", disabled: true },
+              { label: "Show project folder", onSelect: () => undefined },
+              {
+                label: "Remove story…",
+                danger: true,
+                onSelect: () => undefined,
+              },
+            ]}
+          />
+        }
         disabled
+        onOpen={() => undefined}
+      />
+      <WorkspaceRow
+        title="An editable bundled example"
+        description="Create a local copy to begin editing."
+        meta="Map + prose · Available offline"
+        openLabel="Use example"
         onOpen={() => undefined}
       />
     </div>

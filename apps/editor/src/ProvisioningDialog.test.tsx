@@ -33,7 +33,7 @@ describe("ProvisioningDialog", () => {
 
     const text = document.body.textContent ?? "";
     expect(text).toContain("669 MB apparent file size");
-    expect(text).toContain("not available offline");
+    expect(text).toContain("available offline after setup");
     expect(text).toContain("/profile/tools/raster");
     expect(text).toContain("GDAL >=3.10,<4");
     expect(text).toContain("Pixi (BSD-3-Clause)");

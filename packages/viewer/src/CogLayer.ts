@@ -1,3 +1,6 @@
+import { swipeExtension, type SwipeRange } from "./SwipeExtension.js";
+import { validateRasterBand } from "./cogPipeline.js";
+import { categoricalPixels } from "./categoricalPixels.js";
 import type { Layer } from "@deck.gl/core";
 import { COGLayer, type COGLayerProps } from "@developmentseed/deck.gl-geotiff";
 import { CreateTexture } from "@developmentseed/deck.gl-raster/gpu-modules";
@@ -6,6 +9,17 @@ import type { PublicationAsset } from "@earth-stories/story-schema";
 import type { GeoTIFF } from "@developmentseed/geotiff";
 import { resolveCogLayerProjection } from "./cogProjection.js";
 import { colormapStops, type ColormapName } from "@earth-stories/story-schema";
+
+/** HTTP range readers wrap AbortError in a SourceError with a cause. */
+function isCancelledRead(cause: unknown): boolean {
+  const visited = new Set<object>();
+  while (cause && typeof cause === "object" && !visited.has(cause)) {
+    visited.add(cause);
+    if ("name" in cause && cause.name === "AbortError") return true;
+    cause = "cause" in cause ? cause.cause : undefined;
+  }
+  return false;
+}
 
 function shaderColor(hex: string) {
   return [1, 3, 5].map(
@@ -73,11 +87,20 @@ export function buildCogLayers(
   source: GeoTIFF | string,
   onError: (message: string) => void,
   rescale: [number, number] | null = asset.presentation.rescale,
-  onGeoTiffLoad?: () => void,
+  onViewportReady?: () => void,
   projectionDefinitions: Array<{ epsg: number; definition: string }> = [],
   offline = false,
+  swipeRange: SwipeRange = [0, 1],
 ): Layer[] {
   const { presentation } = asset;
+  const reportTileError = (cause: unknown) => {
+    if (!isCancelledRead(cause))
+      onError(
+        cause instanceof Error
+          ? cause.message
+          : "The COG tile could not be read.",
+      );
+  };
   const resolveAssetEpsg = (epsg: number) =>
     resolveCogLayerProjection(
       epsg,
@@ -86,19 +109,26 @@ export function buildCogLayers(
       projectionDefinitions,
       offline,
     );
-  if (!rescale)
+  const categorical =
+    presentation.rasterMode === "categorical" ||
+    (presentation.rasterMode !== "continuous" &&
+      Object.keys(presentation.categoryColors).length > 0);
+  if (!rescale && !categorical)
     return [
       new COGLayer({
-        id: `${asset.id}-cog`,
+        id: `${asset.id}-cog-${JSON.stringify([presentation.rasterMode, presentation.rasterBand, rescale, presentation.categoryColors, presentation.color])}`,
         geotiff: source,
         epsgResolver: resolveAssetEpsg,
-        onGeoTIFFLoad: onGeoTiffLoad,
+        onViewportLoad: onViewportReady,
+        onTileError: reportTileError,
+        extensions: [swipeExtension],
+        ...{ swipeRange },
         opacity: presentation.opacity,
         maxError: 0.03,
       }),
     ];
 
-  const [minimum, maximum] = rescale;
+  const [minimum, maximum] = rescale ?? [0, 1];
   const range = maximum - minimum || 1;
   type CogTile = { texture: Texture; width: number; height: number };
   const getTileData: COGLayerProps<CogTile>["getTileData"] = async (
@@ -110,19 +140,49 @@ export function buildCogLayers(
         boundless: false,
         signal: options.signal ?? new AbortController().signal,
       });
+      options.signal?.throwIfAborted();
       const { width, height } = tile.array;
-      const bandIndex = Math.max(0, presentation.rasterBand - 1);
-      const bandCount = Math.max(1, tile.array.count);
+      validateRasterBand(presentation.rasterBand, tile.array.count);
+      const bandIndex = presentation.rasterBand - 1;
+      const bandCount = tile.array.count;
       const source =
         tile.array.layout === "band-separate"
-          ? (tile.array.bands[bandIndex] ?? tile.array.bands[0]!)
+          ? tile.array.bands[bandIndex]!
           : tile.array.data;
+      if (categorical) {
+        const values = Array.from({ length: width * height }, (_, index) =>
+          Number(
+            source[
+              tile.array.layout === "band-separate"
+                ? index
+                : index * bandCount + bandIndex
+            ],
+          ),
+        );
+        return {
+          texture: options.device.createTexture({
+            data: categoricalPixels(
+              values,
+              presentation.categoryColors,
+              presentation.color,
+              tile.array.nodata,
+              tile.array.mask,
+            ),
+            format: "rgba8unorm",
+            width,
+            height,
+            sampler: { minFilter: "nearest", magFilter: "nearest" },
+          }),
+          width,
+          height,
+        };
+      }
       const normalized = new Uint8Array(width * height);
       for (let index = 0; index < normalized.length; index += 1) {
         const sourceIndex =
           tile.array.layout === "band-separate"
             ? index
-            : index * bandCount + Math.min(bandIndex, bandCount - 1);
+            : index * bandCount + bandIndex;
         const value = Number(source[sourceIndex]);
         const valid =
           Number.isFinite(value) &&
@@ -146,34 +206,37 @@ export function buildCogLayers(
         height,
       };
     } catch (cause) {
-      if (!(cause instanceof Error && cause.name === "AbortError"))
-        onError(
-          cause instanceof Error
-            ? cause.message
-            : "The COG tile could not be read.",
-        );
+      // Deck cancels obsolete tiles during fitting, zooming, and navigation.
+      if (!options.signal?.aborted) reportTileError(cause);
       throw cause;
     }
   };
   const renderTile: COGLayerProps<CogTile>["renderTile"] = (data) => ({
     renderPipeline: [
       { module: CreateTexture, props: { textureName: data.texture } },
-      {
-        module: colorize(
-          presentation.colormap,
-          presentation.colormapReversed,
-          presentation.categoryColors,
-          rescale,
-        ),
-      },
+      ...(!categorical
+        ? [
+            {
+              module: colorize(
+                presentation.colormap,
+                presentation.colormapReversed,
+                {},
+                rescale,
+              ),
+            },
+          ]
+        : []),
     ],
   });
   return [
     new COGLayer({
-      id: `${asset.id}-cog`,
+      id: `${asset.id}-cog-${JSON.stringify([presentation.rasterMode, presentation.rasterBand, rescale, presentation.categoryColors, presentation.color])}`,
       geotiff: source,
       epsgResolver: resolveAssetEpsg,
-      onGeoTIFFLoad: onGeoTiffLoad,
+      onViewportLoad: onViewportReady,
+      onTileError: reportTileError,
+      extensions: [swipeExtension],
+      ...{ swipeRange },
       opacity: presentation.opacity,
       getTileData,
       renderTile,
