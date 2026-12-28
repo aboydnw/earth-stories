@@ -1,3 +1,4 @@
+import { greatSaltLakeStory } from "./greatSaltLakeExample.js";
 import { portedExampleStories } from "./portedExamples.js";
 import {
   createDefaultSourceProvenance,
@@ -1056,6 +1057,7 @@ const exampleStories = [
   stormTrack,
   earthquakeStory,
   electricGridStory,
+  greatSaltLakeStory,
   ...earthObservationStories,
   ...portedExampleStories,
 ];
