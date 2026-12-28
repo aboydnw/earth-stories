@@ -12,7 +12,7 @@ on Linux, so the development VM cannot cut this release.
 
 The release version is the `version` field in `apps/desktop/package.json`.
 electron-builder names every artifact from it, and the metadata commands below
-refuse artifacts that carry any other version. It is `0.1.0-pilot.1` today; for
+refuse artifacts that carry any other version. It is `0.1.0-pilot.2` today; for
 the next pilot, bump it in a committed change _before_ building, and use the
 same value everywhere below.
 
@@ -25,19 +25,21 @@ yarn install
 yarn typecheck && yarn test && yarn check:independence && yarn check:ui
 yarn build
 yarn workspace @earth-stories/desktop package:mac
+# Apple Silicon uses mac-arm64; Intel uses mac.
+APP_DIRECTORY=mac
+if [ "$(node -p 'process.arch')" = arm64 ]; then APP_DIRECTORY=mac-arm64; fi
 yarn workspace @earth-stories/desktop verify:resources \
-  --resources "build/artifacts/mac-arm64/Earth Stories.app/Contents/Resources" \
-  --icon build/icon.icns
-yarn workspace @earth-stories/desktop verify:resources \
-  --resources "build/artifacts/mac/Earth Stories.app/Contents/Resources" \
+  --resources "build/artifacts/$APP_DIRECTORY/earth-stories.app/Contents/Resources" \
   --icon build/icon.icns
 ```
 
-`package:mac` builds arm64 and x64 into `apps/desktop/build/artifacts`. It sets
+`package:mac` builds the architecture of the current Mac into
+`apps/desktop/build/artifacts`. Run separately on Apple Silicon and Intel Macs;
+verify only the matching unpacked application on each machine. It sets
 `CSC_IDENTITY_AUTO_DISCOVERY=false` so electron-builder does not reach into the
 keychain and sign with an unrelated identity.
 
-The resource checks inspect both unpacked Mac applications, including the
+The resource check inspects the matching unpacked Mac application, including the
 packaged icon's bytes. Yarn runs workspace scripts from `apps/desktop`, so
 their path arguments are relative to that directory. The verifier's default
 resource location is the Linux unpacked build; use the explicit Mac paths above.
@@ -51,12 +53,12 @@ for the other commands in this checklist.
 ```bash
 yarn workspace @earth-stories/desktop release:metadata \
   --artifacts build/artifacts \
-  --version 0.1.0-pilot.1 \
+  --version 0.1.0-pilot.2 \
   --notices build/resources/credits/THIRD_PARTY_NOTICES.md
 
 yarn workspace @earth-stories/desktop release:verify \
   --artifacts build/artifacts \
-  --version 0.1.0-pilot.1 \
+  --version 0.1.0-pilot.2 \
   --notices build/resources/credits/THIRD_PARTY_NOTICES.md
 ```
 
@@ -121,18 +123,18 @@ Do not publish publicly while that question is open.
 ## 5. Publish as a pre-release
 
 ```bash
-gh release create v0.1.0-pilot.1 \
+gh release create v0.1.0-pilot.2 \
   --repo aboydnw/earth-stories \
   --prerelease \
-  --title "Earth Stories 0.1.0-pilot.1 (unsigned macOS pilot)" \
+  --title "Earth Stories 0.1.0-pilot.2 (unsigned macOS pilot)" \
   --notes-file docs/release/pilot-release-notes.md \
-  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.1-mac-arm64.dmg \
-  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.1-mac-x64.dmg \
-  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.1-mac-arm64.zip \
-  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.1-mac-x64.zip \
-  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.1-SHA256SUMS.txt \
-  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.1-release-manifest.json \
-  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.1-THIRD_PARTY_NOTICES.md
+  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.2-mac-arm64.dmg \
+  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.2-mac-x64.dmg \
+  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.2-mac-arm64.zip \
+  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.2-mac-x64.zip \
+  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.2-SHA256SUMS.txt \
+  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.2-release-manifest.json \
+  apps/desktop/build/artifacts/earth-stories-0.1.0-pilot.2-THIRD_PARTY_NOTICES.md
 ```
 
 The macOS target builds a `.dmg` and a `.zip` for each architecture, and the
@@ -149,8 +151,8 @@ the build is unsigned and intended for named testers.
 Decided before publishing, not after something goes wrong:
 
 ```bash
-gh release delete v0.1.0-pilot.1 --repo aboydnw/earth-stories --yes
-git push --delete origin v0.1.0-pilot.1
+gh release delete v0.1.0-pilot.2 --repo aboydnw/earth-stories --yes
+git push --delete origin v0.1.0-pilot.2
 ```
 
 Tell every tester directly when a build is withdrawn. There is no update
@@ -167,3 +169,17 @@ python3 apps/desktop/scripts/make-icon.py apps/desktop/build
 
 It needs Python with Pillow. The output is committed, so this is only necessary
 when the mark itself changes.
+
+## Automated unsigned candidate builds
+
+The Desktop artifacts workflow accepts an explicit `unsigned_macos_pilot=true`
+manual input. It builds Apple Silicon and Intel candidates using the existing
+unsigned command, without signing credentials, and uploads installers, checksums,
+and notices for 14 days. Signed all-platform packaging remains
+the default for ordinary dispatches and version tags. This option requires a
+`-pilot.N` package version and does not create a tag or GitHub release.
+
+Workflow artifacts can be downloaded by signed-in users with repository read
+access. They are not a personal-only handoff. Review redistribution obligations
+before dispatching; install and validate the exact DMG before handing it to testers.
+The existing signing, redistribution and installed-app gates remain separate.

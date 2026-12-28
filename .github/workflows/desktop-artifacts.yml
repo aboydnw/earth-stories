@@ -2,6 +2,11 @@ name: Desktop artifacts
 
 on:
   workflow_dispatch:
+    inputs:
+      unsigned_macos_pilot:
+        description: "Build unsigned macOS pilot candidates only (no release publication)"
+        type: boolean
+        default: false
   push:
     tags:
       - "desktop-v*"
@@ -11,6 +16,7 @@ permissions:
 
 jobs:
   package:
+    if: ${{ !inputs.unsigned_macos_pilot }}
     name: Package ${{ matrix.platform }}${{ matrix.arch && format(' ({0})', matrix.arch) || '' }}
     strategy:
       fail-fast: false
@@ -81,5 +87,61 @@ jobs:
         with:
           name: earth-stories-${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) || '' }}-${{ github.ref_name }}
           path: apps/desktop/build/artifacts/*
+          if-no-files-found: error
+          retention-days: 14
+
+  macos-pilot:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.unsigned_macos_pilot }}
+    name: Unsigned macOS pilot (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            app-directory: mac-arm64
+          - runner: macos-15-intel
+            arch: x64
+            app-directory: mac
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+      - run: yarn install --immutable
+      - name: Validate pilot version and architecture
+        run: |
+          test "$(node -p 'process.arch')" = "$EXPECTED_ARCH"
+          node --input-type=module -e 'import fs from "node:fs"; const {version} = JSON.parse(fs.readFileSync("apps/desktop/package.json")); if (!/^\d+\.\d+\.\d+-pilot\.\d+$/.test(version)) throw Error("A pilot version is required"); fs.appendFileSync(process.env.GITHUB_ENV, `PILOT_VERSION=${version}\n`);'
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+      - run: yarn typecheck
+      - run: yarn test
+      - run: yarn check:independence && yarn check:ui
+      - name: Package unsigned pilot
+        run: yarn workspace @earth-stories/desktop package:mac
+      - name: Verify packaged resources
+        run: yarn workspace @earth-stories/desktop verify:resources --resources "build/artifacts/$APP_DIRECTORY/earth-stories.app/Contents/Resources" --icon build/icon.icns
+        env:
+          APP_DIRECTORY: ${{ matrix['app-directory'] }}
+      - name: Verify renderer and preload boundary
+        run: yarn workspace @earth-stories/desktop smoke:electron:mac
+      - name: Generate and verify candidate checksums
+        run: |
+          yarn workspace @earth-stories/desktop release:metadata --artifacts build/artifacts --version "$PILOT_VERSION" --notices build/resources/credits/THIRD_PARTY_NOTICES.md
+          yarn workspace @earth-stories/desktop release:verify --artifacts build/artifacts --version "$PILOT_VERSION" --notices build/resources/credits/THIRD_PARTY_NOTICES.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: earth-stories-unsigned-pilot-${{ matrix.arch }}-${{ github.sha }}
+          path: |
+            apps/desktop/build/artifacts/*.dmg
+            apps/desktop/build/artifacts/*.zip
+            apps/desktop/build/artifacts/*.blockmap
+            apps/desktop/build/artifacts/*-SHA256SUMS.txt
+            apps/desktop/build/artifacts/*-release-manifest.json
+            apps/desktop/build/artifacts/*-THIRD_PARTY_NOTICES.md
           if-no-files-found: error
           retention-days: 14
