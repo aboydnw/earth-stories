@@ -48,7 +48,9 @@ jobs:
           cache: yarn
       - run: yarn install --immutable
       - run: yarn typecheck
-      - run: yarn test
+      # Bound concurrent workers on hosted runners; UI integration tests need
+      # more than the default five seconds on the Intel Mac runner.
+      - run: yarn test --maxWorkers=2 --testTimeout=15000
       - name: Check macOS runner architecture
         if: matrix.platform == 'macOS'
         run: test "$(node -p 'process.arch')" = "$EXPECTED_ARCH"
@@ -119,7 +121,9 @@ jobs:
         env:
           EXPECTED_ARCH: ${{ matrix.arch }}
       - run: yarn typecheck
-      - run: yarn test
+      # Bound concurrent workers on hosted runners; UI integration tests need
+      # more than the default five seconds on the Intel Mac runner.
+      - run: yarn test --maxWorkers=2 --testTimeout=15000
       - run: yarn check:independence && yarn check:ui
       - name: Package unsigned pilot
         run: yarn workspace @earth-stories/desktop package:mac
