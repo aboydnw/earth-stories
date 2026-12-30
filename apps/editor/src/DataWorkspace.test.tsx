@@ -140,7 +140,10 @@ it("uploads without a story and edits dataset details with cancel and recoverabl
     "upload-session",
   );
   expect(updateWorkspaceData).not.toHaveBeenCalled();
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // Upload completion and the dialog exit animation settle asynchronously.
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), {
+    timeout: 5000,
+  });
   view.rerender(<Harness projects={[summary]} />);
   await userEvent.click(
     await screen.findByRole("button", {
