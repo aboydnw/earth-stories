@@ -23,6 +23,11 @@ offline.
 
 The initial catalog contains:
 
+- **When the water moves**, a Great Salt Lake ecological story with satellite
+  images, NLCD comparisons, lake levels, wetland habitats, chlorophyll and shrimp
+  observations, and modeled snow-water comparisons. See the
+  [source inventory and refresh notes](examples-great-salt-lake.md);
+
 - **Antakya from above**, a connected public COG story using OpenAerialMap
   imagery;
 - **Lines on a shared planet**, a vector PMTiles story using geoBoundaries CGAZ
