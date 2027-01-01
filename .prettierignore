@@ -8,3 +8,6 @@ fixtures/manual-map-led/assets/*.geojson
 
 # Reproducible compact GPS payload; hash recorded in adjacent provenance.json.
 apps/local-service/src/example-assets/example-storks-year/stork-track.json
+
+# Reproducible evidence geometry; hashes recorded in adjacent evidence.json.
+apps/local-service/src/example-assets/example-great-salt-lake/*.geojson

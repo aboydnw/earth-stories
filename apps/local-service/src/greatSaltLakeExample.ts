@@ -1,6 +1,7 @@
+import { expandGreatSaltLake } from "./greatSaltLakeEcology.js";
 import { storyProjectSchema } from "@earth-stories/story-schema";
 
-export const greatSaltLakeStory = storyProjectSchema.parse({
+const landCoverStory = storyProjectSchema.parse({
   schema: "earth-stories/project/v7",
   id: "example-great-salt-lake",
   metadata: {
@@ -29,7 +30,7 @@ export const greatSaltLakeStory = storyProjectSchema.parse({
       text: "#172c35",
       mutedText: "#4d6170",
       accent: "#466b9f",
-      accentText: "#ffffff",
+      accentText: "#325778",
     },
     geolibreContinuation: false,
   },
@@ -516,3 +517,5 @@ export const greatSaltLakeStory = storyProjectSchema.parse({
     },
   ],
 });
+
+export const greatSaltLakeStory = expandGreatSaltLake(landCoverStory);

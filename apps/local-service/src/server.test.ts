@@ -1231,7 +1231,7 @@ it("cancels a whole upload batch including ready and partially copied files, pre
   }
 });
 
-it("opens the editable Great Salt Lake example and copies each bundled raster", async () => {
+it("opens the editable Great Salt Lake example and copies each bundled evidence asset", async () => {
   const { config, store, jobs } = await setup();
   const { createLocalServer } = await import("./server.js");
   const server = createLocalServer(store, config, jobs);
@@ -1246,26 +1246,32 @@ it("opens the editable Great Salt Lake example and copies each bundled raster", 
     );
     expect(created.status).toBe(201);
     const project = await store.read("example-great-salt-lake");
-    expect(project.sources.map(({ id }) => id)).toEqual([
-      "nlcd-1986",
-      "nlcd-2022",
-      "nlcd-2025",
-    ]);
+    expect(project.sources.map(({ id }) => id)).toEqual(
+      expect.arrayContaining(["nlcd-1986", "nlcd-2022", "nlcd-2025"]),
+    );
     for (const source of project.sources) {
-      if (source.kind !== "cog") throw new Error("Expected bundled raster");
-      const copied = await readFile(
-        store.assetPath(project.id, source.locator),
-      );
+      const assetPath =
+        "path" in source
+          ? source.path
+          : "locator" in source
+            ? source.locator
+            : undefined;
+      if (!assetPath) throw new Error("Expected bundled asset");
+      const copied = await readFile(store.assetPath(project.id, assetPath));
       const bundled = await readFile(
         new URL(
-          `./example-assets/${project.id}/${source.locator.split("/").at(-1)}`,
+          `./example-assets/${project.id}/${assetPath.split("/").at(-1)}`,
           import.meta.url,
         ),
       );
       expect(copied.equals(bundled)).toBe(true);
       expect(copied.length).toBeGreaterThan(0);
     }
-    const maps = project.chapters.filter((chapter) => chapter.type === "map");
+    const maps = project.chapters
+      .filter((chapter) => chapter.type === "map")
+      .filter((chapter) =>
+        ["playback", "extremes", "recent"].includes(chapter.id),
+      );
     expect(
       maps.map((chapter) => chapter.rasterTimeline?.initialFrameId),
     ).toEqual(["year-1986", "year-1986", "year-2022"]);

@@ -1,3 +1,4 @@
+import { lakeEvidence } from "./greatSaltLakeEvidence.js";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +20,8 @@ const EXAMPLE_ASSET_FILES: Record<string, string[]> = {
     "nlcd_1986.tif",
     "nlcd_2022.tif",
     "nlcd_2025.tif",
+    ...lakeEvidence.assets.map((asset) => asset.file),
+    "evidence.json",
   ],
   "example-ocean-floor": ["context.geojson"],
   "example-high-places": ["context.geojson"],
