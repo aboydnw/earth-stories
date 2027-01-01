@@ -21,6 +21,7 @@ from urllib3.util.retry import Retry
 SESSION = requests.Session()
 SESSION.mount("https://", HTTPAdapter(max_retries=Retry(total=4, backoff_factor=1, status_forcelist=[429,500,502,503,504])))
 import rasterio
+from PIL import Image
 from rasterio.transform import from_origin
 from rasterio.windows import transform as window_transform
 from bs4 import BeautifulSoup
@@ -75,31 +76,38 @@ for file, url, match, credit, date in photos:
     src = urljoin(url, images[0]['src'])
     if file == 'pelican.jpg':
         src = src.replace('/styles/scale_width_480/public/', '/').split('?')[0]
-    (OUT/file).write_bytes(fetch(src))
+    raw = fetch(src)
+    transformations = ['Copied the published image without editing']
+    if file == 'pelican.jpg':
+        with Image.open(io.BytesIO(raw)) as image:
+            image.thumbnail((2000, 2000), Image.Resampling.LANCZOS)
+            image.convert('RGB').save(OUT/file, 'JPEG', quality=85, optimize=True)
+        transformations = ['Resized the original 5184 x 3456 image proportionally to 2000 x 1333 using Lanczos; JPEG quality 85, optimized; no crop or content changes']
+    else:
+        (OUT/file).write_bytes(raw)
     record(file, url, credit, 'Photograph / satellite image, not a quantitative data layer',
-           ['Copied the published image without editing', 'Media page identifies the image as public domain'], date, date, 'Public Domain')
+           transformations + ['Media page identifies the image as public domain'], date, date, 'Public Domain')
 
-# USGS daily gauge history: omit incomplete months; never fill gaps.
+# Preserve sparse early observations and show the full period within the chart's row limit.
 url = ('https://waterservices.usgs.gov/nwis/dv/?format=json&sites=10010000'
        '&startDT=1984-01-01&endDT=2025-12-31&parameterCd=62614&siteStatus=all')
 d = json.loads(fetch(url))['value']['timeSeries']
 assert len(d) == 1
-s = d[0]
-assert s['variable']['unit']['unitCode'] == 'ft'
-rows = [dict(date=v['dateTime'][:10], elevation_ft=float(v['value']), qualifiers=';'.join(v['qualifiers']))
-        for v in s['values'][0]['value'] if float(v['value']) != float(s['variable']['noDataValue'])]
+series = d[0]
+assert series['variable']['unit']['unitCode'] == 'ft'
+rows = [dict(date=v['dateTime'][:10], elevation_ft=float(v['value']))
+        for v in series['values'][0]['value'] if float(v['value']) != float(series['variable']['noDataValue'])]
 f = pd.DataFrame(rows)
-f['month'] = f.date.str[:7]
-monthly = f.groupby('month', sort=True).agg(elevation_ft=('elevation_ft','mean'), days=('date','count'))
-# Include only complete calendar months; monthly means do not preserve daily extremes.
-monthly = monthly[[r.days == pd.Period(m, freq='M').days_in_month for m, r in monthly.iterrows()]]
-table('lake-levels.csv', ['month','elevation_ft','observed_days'],
-      [(m,round(r.elevation_ft,3),int(r.days)) for m,r in monthly.iterrows()])
+f['year'] = f.date.str[:4]
+annual = f.groupby('year', sort=True).agg(low=('elevation_ft','min'), high=('elevation_ft','max'), days=('date','nunique'))
+table('lake-levels.csv', ['year','Observed low','Observed high','observed_days','minimum_elevation_ft','maximum_elevation_ft'],
+      [(year,round(r.low-4200,3),round(r.high-4200,3),int(r.days),r.low,r.high) for year,r in annual.iterrows()])
 record('lake-levels.csv', url, 'USGS NWIS, station 10010000',
-       'Monthly mean of daily lake surface elevation, feet above NGVD 1929',
-       ['Parameter 62614; selected 1984-2025', 'Omitted no-data samples and incomplete calendar months; no gap filling',
-        'Arithmetic mean of daily values, rounded to 0.001 ft; observed-day count retained; monthly means are not daily extremes'],
-       rows[0]['date'], rows[-1]['date'], 'Public Domain')
+       'Annual observed low and high lake elevation, feet relative to 4200 ft NGVD 1929',
+       ['Parameter 62614; selected 1984-2025; kept sparse early observations',
+        'Omitted no-data samples only; no interpolation. Annual extrema summarize available observations, not guaranteed true annual extrema',
+        'Subtract 4200 ft NGVD 1929 from observed annual minima and maxima for plotting; retain absolute elevations and observed-day counts'],
+       min(r['date'] for r in rows),max(r['date'] for r in rows),'Public Domain')
 
 # The daily-model workbook has ambiguous GPP units. Use clearly labeled field data only.
 url = 'https://raw.githubusercontent.com/RDRamsey/GSL/main/GSL_MCD43A4_Final.xlsx'
@@ -116,10 +124,28 @@ table('chlorophyll-field.csv', ['date','station','chlorophyll_ug_l','longitude',
 g = f.groupby('Station').agg(chlorophyll_ug_l=('chla_ugL','median'), sample_count=('chla_ugL','count'))
 table('chlorophyll-stations.csv', ['station','median_chlorophyll_ug_l','sample_count'],
       [(name,round(r.chlorophyll_ug_l,3),int(r.sample_count)) for name,r in g.iterrows()])
+# Transparent geographic windows, not inferred station prefixes or official bay boundaries.
+def region(longitude, latitude):
+    if -112.23 <= longitude <= -111.98 and 40.88 <= latitude <= 41.10:
+        return 'Farmington'
+    if -112.42 <= longitude <= -112.05 and 41.25 <= latitude <= 41.45:
+        return 'Bear River'
+    return 'Other'
+f['region'] = [region(r.Longitude,r.Latitude) for r in f.itertuples()]
+regional = f.groupby('region').agg(median=('chla_ugL','median'), samples=('chla_ugL','count'))
+groups = [dict(region=name, median_chlorophyll_ug_l=round(float(regional.loc[name,'median']),3), sample_count=int(regional.loc[name,'samples'])) for name in ['Farmington','Bear River','Other']]
+table('chlorophyll-regions.csv',['region','median_chlorophyll_ug_l','sample_count'],
+      [(r['region'],r['median_chlorophyll_ug_l'],r['sample_count']) for r in groups])
+record('chlorophyll-regions.csv',url,'Ramsey, Brothers, Cobo and Wurtsbaugh (2025), doi:10.3390/rs17030430',
+       'Median measured chlorophyll-a by illustrative geographic window, with observation counts; not area-weighted bay estimates',
+       ['Assigned each observation by original coordinates, not station names',
+        'Farmington window: longitude [-112.23,-111.98], latitude [40.88,41.10]; Bear River window: longitude [-112.42,-112.05], latitude [41.25,41.45]; all other locations: Other',
+        'Windows are illustrative and not official bay boundaries. Sample-weighted medians pool unequal sampling dates; no causal or whole-bay inference'],
+       f.date.min().strftime('%Y-%m-%d'),f.date.max().strftime('%Y-%m-%d'))
 features=[]
 for r in f.itertuples():
     features.append(dict(type='Feature',geometry=dict(type='Point',coordinates=[r.Longitude,r.Latitude]),
-                         properties=dict(station=r.Station,chlorophyll_ug_l=float(r.chla_ugL),
+                         properties=dict(station=r.Station,region=r.region,chlorophyll_ug_l=float(r.chla_ugL),
                                          date=r.date.strftime('%Y-%m-%d'))))
 (OUT/'chlorophyll-stations.geojson').write_text(json.dumps(dict(type='FeatureCollection',features=features),separators=(',',':'),allow_nan=False)+'\n')
 for file in ['chlorophyll-field.csv','chlorophyll-stations.csv','chlorophyll-stations.geojson']:
@@ -196,7 +222,7 @@ for year in [2022,2023]:
             'Cropped native 30-arcsecond WGS84 grid to [-113.5,39.5,-110,43]; region includes land outside the lake watershed',
             'Wrote lossless COG with nearest-neighbor overviews, retained -9999 no-data'],f'{year}-04-01',f'{year}-04-01','Public Domain')
 
-manifest=dict(accessedAt=a.accessed,assets=assets,inputs=inputs,
+manifest=dict(accessedAt=a.accessed,assets=assets,inputs=inputs,chlorophyllGroups=groups,
               limitations=['No eBird rasters: access and redistribution terms not cleared.',
                            'No OpenET extracts: account/API access not supplied.',
                            'No gridded chlorophyll: daily station workbook column says GPP (mgO2/Ld), conflicting with repository description; use field measurements instead.',

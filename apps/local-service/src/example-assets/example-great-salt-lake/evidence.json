@@ -7,13 +7,13 @@
       "publisher": "Sandra Uecker / USFWS",
       "outputMeaning": "Photograph / satellite image, not a quantitative data layer",
       "transformations": [
-        "Copied the published image without editing",
+        "Resized the original 5184 x 3456 image proportionally to 2000 x 1333 using Lanczos; JPEG quality 85, optimized; no crop or content changes",
         "Media page identifies the image as public domain"
       ],
       "start": "2021-06-13",
       "end": "2021-06-13",
       "license": "Public Domain",
-      "sha256": "198e687de046274dc48e41c3a77208e87d4e93a63efcf7fe97fe1eb3c3c114e1"
+      "sha256": "6157fb448ae706c3ac25309e92b3fbfc45946f03947e7ee9c2d6a38a8d28ecef"
     },
     {
       "file": "shore.jpg",
@@ -61,16 +61,31 @@
       "file": "lake-levels.csv",
       "sourceUrl": "https://waterservices.usgs.gov/nwis/dv/?format=json&sites=10010000&startDT=1984-01-01&endDT=2025-12-31&parameterCd=62614&siteStatus=all",
       "publisher": "USGS NWIS, station 10010000",
-      "outputMeaning": "Monthly mean of daily lake surface elevation, feet above NGVD 1929",
+      "outputMeaning": "Annual observed low and high lake elevation, feet relative to 4200 ft NGVD 1929",
       "transformations": [
-        "Parameter 62614; selected 1984-2025",
-        "Omitted no-data samples and incomplete calendar months; no gap filling",
-        "Arithmetic mean of daily values, rounded to 0.001 ft; observed-day count retained; monthly means are not daily extremes"
+        "Parameter 62614; selected 1984-2025; kept sparse early observations",
+        "Omitted no-data samples only; no interpolation. Annual extrema summarize available observations, not guaranteed true annual extrema",
+        "Subtract 4200 ft NGVD 1929 from observed annual minima and maxima for plotting; retain absolute elevations and observed-day counts"
       ],
       "start": "1984-01-01",
       "end": "2025-12-31",
       "license": "Public Domain",
-      "sha256": "a3e15f3be242e650ca2c2b3c12d71fe6c2f48d849078435e5e42afdf7e8f4206"
+      "sha256": "328af16168a77410616b6f6b2a628b0bc8685853a3ec5be9c5735487a4a39fb3"
+    },
+    {
+      "file": "chlorophyll-regions.csv",
+      "sourceUrl": "https://raw.githubusercontent.com/RDRamsey/GSL/main/GSL_MCD43A4_Final.xlsx",
+      "publisher": "Ramsey, Brothers, Cobo and Wurtsbaugh (2025), doi:10.3390/rs17030430",
+      "outputMeaning": "Median measured chlorophyll-a by illustrative geographic window, with observation counts; not area-weighted bay estimates",
+      "transformations": [
+        "Assigned each observation by original coordinates, not station names",
+        "Farmington window: longitude [-112.23,-111.98], latitude [40.88,41.10]; Bear River window: longitude [-112.42,-112.05], latitude [41.25,41.45]; all other locations: Other",
+        "Windows are illustrative and not official bay boundaries. Sample-weighted medians pool unequal sampling dates; no causal or whole-bay inference"
+      ],
+      "start": "2006-05-17",
+      "end": "2021-10-27",
+      "license": null,
+      "sha256": "55c2d663c7798aa44f10526dff546c2c697bdd1fe1c8666774ca3cfe3e8e187a"
     },
     {
       "file": "chlorophyll-field.csv",
@@ -115,7 +130,7 @@
       "start": "2006-05-17",
       "end": "2021-10-27",
       "license": null,
-      "sha256": "3184b1cfe057766fc522d501dfd4cfdc1b34d3ac9b6adcb7b060cf7f54d258af"
+      "sha256": "3c057300c299728f97f763a4c23af8e357d55409aa33274c7b9b671af2786442"
     },
     {
       "file": "shrimp-sampling.csv",
@@ -473,6 +488,23 @@
     {
       "url": "https://noaadata.apps.nsidc.org/NOAA/G02158/masked/2023/04_Apr/SNODAS_20230401.tar",
       "sha256": "549ec9fc195db2998c10bbc56f2c5dc9e51919196ad2a899dcf57cbb00f575bc"
+    }
+  ],
+  "chlorophyllGroups": [
+    {
+      "region": "Farmington",
+      "median_chlorophyll_ug_l": 138.45,
+      "sample_count": 24
+    },
+    {
+      "region": "Bear River",
+      "median_chlorophyll_ug_l": 116.2,
+      "sample_count": 16
+    },
+    {
+      "region": "Other",
+      "median_chlorophyll_ug_l": 13.287,
+      "sample_count": 94
     }
   ],
   "limitations": [

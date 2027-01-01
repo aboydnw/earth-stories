@@ -23,19 +23,32 @@ Exact URLs, original-response hashes, output hashes, dates and transformations
 are in `apps/local-service/src/example-assets/example-great-salt-lake/evidence.json`.
 `greatSaltLakeEvidence.ts` is generated metadata for source provenance.
 
-| Evidence                                              | Treatment and limits                                                                                                                                                                                                                                                                                       |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| USGS Annual NLCD 1986, 2022, 2025                     | Existing categorical COGs and comparisons retained; class changes are not measurements of depth or precise exposed lakebed area.                                                                                                                                                                           |
-| FWS pelican photograph; USGS shore and Landsat images | Copied published public-domain images, credited individually. Photographs are not georeferenced quantitative layers. Pelicans are fish eaters; the text distinguishes them from shrimp-dependent birds.                                                                                                    |
-| USGS gauge 10010000, parameter 62614                  | Monthly arithmetic means of daily elevation, 1984–2025, in feet above NGVD 1929. Only complete calendar months retained. No gap filling; the chart explicitly describes lines across gaps and smoothing of extremes.                                                                                       |
-| National Wetlands Inventory                           | All polygons intersecting a small Bear River delta window, fetched by object-ID batches to avoid truncation. WGS84 geometry generalized by the service at 0.00015 degrees. Mixed-date classification, not current inundation; original ACRES is not clipped area.                                          |
-| Ramsey et al. 2025 field workbook                     | Original dated chlorophyll-a measurements (µg/L), individual sample coordinates, and station medians with counts. Unequal sampling is not a controlled spatial comparison. No interpolation or model output. Factual values extracted; no license invented for the research repository.                    |
-| Utah DWR 2025–26 shrimp sampling                      | Complete numerical rows from the completed sampling season, including cysts and life stages per liter. Notice-only rows omitted. No harvest-poundage data substituted for population measurements.                                                                                                         |
-| NOAA/NSIDC SNODAS April 1, 2022 and 2023              | Product 11034 snow water equivalent, native 30-arcsecond grid. Stored meters/1000 interpreted as millimeters. Regional crop [-113.5, 39.5, -110, 43], not a watershed mask. Lossless COGs retain nodata. Shared display scale 0–1,000 mm saturates higher values. Not snow depth or predicted lake inflow. |
+| Evidence                                              | Treatment and limits                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| USGS Annual NLCD 1986, 2022, 2025                     | Existing categorical COGs and comparisons retained; class changes are not measurements of depth or precise exposed lakebed area.                                                                                                                                                                                                                                                                                      |
+| FWS pelican photograph; USGS shore and Landsat images | Published public-domain images, credited individually. The pelican is resized proportionally to 2000 × 1333 with Lanczos and JPEG quality 85 (about 358 KB); other images are copied unchanged. Photographs are not georeferenced quantitative layers. Pelicans are fish eaters; the text distinguishes them from shrimp-dependent birds.                                                                             |
+| USGS gauge 10010000, parameter 62614                  | Annual observed lows and highs, 1984–2025, plotted relative to 4,200 ft NGVD 1929 (42 rows). Sparse early observations remain, including the 1986 high. Absolute elevations and observed-day counts are retained. Sampling frequency varies; these are observed ranges, not guaranteed annual extrema. The plotting reference is not a recovery target.                                                               |
+| National Wetlands Inventory                           | All polygons intersecting a small Bear River delta window, fetched by object-ID batches to avoid truncation. WGS84 geometry generalized by the service at 0.00015 degrees. Mixed-date classification, not current inundation; original ACRES is not clipped area.                                                                                                                                                     |
+| Ramsey et al. 2025 field workbook                     | Original dated chlorophyll-a measurements (µg/L), individual sample coordinates, station medians, and three coordinate-based summary windows with counts. Unequal sampling is not a controlled spatial comparison. No interpolation or model output. Factual values extracted; no license invented for the research repository.                                                                                       |
+| Utah DWR 2025–26 shrimp sampling                      | Complete numerical rows from the completed sampling season, including cysts and life stages per liter. Notice-only rows omitted. No harvest-poundage data substituted for population measurements.                                                                                                                                                                                                                    |
+| NOAA/NSIDC SNODAS April 1, 2022 and 2023              | Product 11034 snow water equivalent, native 30-arcsecond grid. Stored meters/1000 interpreted as millimeters. Regional crop [-113.5, 39.5, -110, 43], not a watershed mask. Lossless COGs retain nodata. Year toggling shows the same location in both frames; no initial swipe split between desert and mountains. Shared display scale 0–1,000 mm saturates higher values. Not snow depth or predicted lake inflow. |
 
 Salinity, causeway management and dust sections link to primary evidence and
 state what the imagery cannot establish. No causal link is inferred from
 noncontemporaneous chlorophyll, shrimp, snow and land-cover data.
+
+## Chlorophyll grouping
+
+Assign each observation using its original coordinates: Farmington Bay window
+(longitude -112.23 to -111.98, latitude 40.88 to 41.10), Bear River Bay window
+(longitude -112.42 to -112.05, latitude 41.25 to 41.45), and all other locations.
+These are illustrative rectangular windows, not official bay polygons or
+station-prefix assignments. The groups contain 24, 16 and 94 observations,
+respectively, with medians 138.45, 116.2 and 13.287 µg/L. Those unequal samples
+span different dates; pooling them does not yield an area-weighted bay estimate.
+Counts shown in the story come from the generated metadata. Per-observation
+map properties retain the group assignment; original station summaries remain
+available separately.
 
 ## Conditional elements not bundled
 
@@ -56,7 +69,7 @@ live updates. The example is a dated snapshot, not a monitoring dashboard.
 ## Rebuilding the evidence
 
 Use Python with `requests`, `pandas`, `openpyxl`, `beautifulsoup4`, `numpy` and
-`rasterio` (GDAL COG support). These are maintainer-only dependencies, never
+`rasterio` (GDAL COG support), and `Pillow`. These are maintainer-only dependencies, never
 requirements for desktop users. Run from the repository root:
 
 ```sh
@@ -70,7 +83,10 @@ refreshing. Format the generated TypeScript and JSON with the repository's
 Prettier version. The script does not regenerate the existing NLCD rasters.
 
 Tests cover source copying, evidence hashes, chart columns, all eight themes,
-focused preview compilation and whole-story compilation. Desktop visual
+focused preview compilation and whole-story compilation. Integration tests also
+pass every chart CSV through the shared viewer’s `tablePoints`, assert the full
+record reaches the chart, preserve known historical extremes, and recompute
+coordinate-based sample counts and medians. Desktop visual
 validation remains a separate check from those tests.
 
 ## Original land-cover evidence and reproduction
